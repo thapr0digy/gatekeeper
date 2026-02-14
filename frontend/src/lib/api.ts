@@ -1,0 +1,299 @@
+import {
+  User,
+  Application,
+  Role,
+  AccessRequest,
+  AuditLog,
+  ApiResponse,
+  PaginatedResponse,
+} from "./types";
+
+const API_BASE = "/api";
+
+async function fetchApi<T>(
+  endpoint: string,
+  options?: RequestInit
+): Promise<ApiResponse<T>> {
+  const headers: HeadersInit = {
+    "Content-Type": "application/json",
+    ...options?.headers,
+  };
+
+  try {
+    const response = await fetch(`${API_BASE}${endpoint}`, {
+      ...options,
+      headers,
+      credentials: "include",
+    });
+
+    if (response.status === 401) {
+      // Attempt to refresh the token
+      const refreshResp = await fetch(`${API_BASE}/v1/auth/refresh`, {
+        method: "POST",
+        credentials: "include",
+      });
+      if (refreshResp.ok) {
+        // Retry the original request
+        const retryResponse = await fetch(`${API_BASE}${endpoint}`, {
+          ...options,
+          headers,
+          credentials: "include",
+        });
+        if (retryResponse.ok) {
+          const retryData = await retryResponse.json();
+          return { data: retryData.data ?? retryData };
+        }
+      }
+      if (typeof window !== "undefined" && window.location.pathname !== "/login") {
+        window.location.href = "/login";
+      }
+      return { error: "Unauthorized" };
+    }
+
+    const body = await response.json();
+
+    if (!response.ok) {
+      const msg = body.error?.message || body.error || "An error occurred";
+      return { error: msg };
+    }
+
+    // Unwrap the standard API envelope { success, data }
+    return { data: body.data ?? body };
+  } catch (error) {
+    return { error: error instanceof Error ? error.message : "Network error" };
+  }
+}
+
+// Auth
+export async function getCurrentUser(): Promise<ApiResponse<User>> {
+  return fetchApi<User>("/v1/users/me");
+}
+
+export async function logout(): Promise<void> {
+  await fetch(`${API_BASE}/v1/auth/logout`, {
+    method: "POST",
+    credentials: "include",
+  });
+  window.location.href = "/login";
+}
+
+// Current user's roles
+export async function getMyRoles(): Promise<ApiResponse<Role[]>> {
+  return fetchApi<Role[]>("/v1/users/me/roles");
+}
+
+// Users
+export async function getUsers(
+  page = 1,
+  perPage = 20
+): Promise<ApiResponse<PaginatedResponse<User>>> {
+  return fetchApi<PaginatedResponse<User>>(
+    `/v1/users?page=${page}&per_page=${perPage}`
+  );
+}
+
+export async function getUser(id: string): Promise<ApiResponse<User>> {
+  return fetchApi<User>(`/v1/users/${id}`);
+}
+
+export async function getDirectReports(userId: string): Promise<ApiResponse<User[]>> {
+  return fetchApi<User[]>(`/v1/users/${userId}/direct-reports`);
+}
+
+export async function getUserRoles(userId: string): Promise<ApiResponse<Role[]>> {
+  return fetchApi<Role[]>(`/v1/users/${userId}/roles`);
+}
+
+export async function updateUser(
+  id: string,
+  data: Partial<User>
+): Promise<ApiResponse<User>> {
+  return fetchApi<User>(`/v1/users/${id}`, {
+    method: "PATCH",
+    body: JSON.stringify(data),
+  });
+}
+
+// Applications
+export async function getApplications(): Promise<ApiResponse<Application[]>> {
+  return fetchApi<Application[]>("/v1/applications");
+}
+
+export async function getApplication(
+  id: string
+): Promise<ApiResponse<Application>> {
+  return fetchApi<Application>(`/v1/applications/${id}`);
+}
+
+export async function createApplication(
+  data: Partial<Application>
+): Promise<ApiResponse<Application>> {
+  return fetchApi<Application>("/v1/applications", {
+    method: "POST",
+    body: JSON.stringify(data),
+  });
+}
+
+export async function updateApplication(
+  id: string,
+  data: Partial<Application>
+): Promise<ApiResponse<Application>> {
+  return fetchApi<Application>(`/v1/applications/${id}`, {
+    method: "PATCH",
+    body: JSON.stringify(data),
+  });
+}
+
+export async function deleteApplication(
+  id: string
+): Promise<ApiResponse<{ message: string; deleted_application: string }>> {
+  return fetchApi<{ message: string; deleted_application: string }>(`/v1/applications/${id}`, {
+    method: "DELETE",
+  });
+}
+
+export async function createRole(data: {
+  application_id: string;
+  name: string;
+  description?: string;
+  permission?: string;
+}): Promise<ApiResponse<Role>> {
+  return fetchApi<Role>("/v1/roles", {
+    method: "POST",
+    body: JSON.stringify(data),
+  });
+}
+
+// Roles
+export async function getRoles(
+  applicationId?: string
+): Promise<ApiResponse<Role[]>> {
+  const query = applicationId ? `?application_id=${applicationId}` : "";
+  return fetchApi<Role[]>(`/v1/roles${query}`);
+}
+
+export async function getRole(id: string): Promise<ApiResponse<Role>> {
+  return fetchApi<Role>(`/v1/roles/${id}`);
+}
+
+// Access Requests
+export async function getAccessRequests(
+  status?: string
+): Promise<ApiResponse<AccessRequest[]>> {
+  const query = status ? `?status=${status}` : "";
+  return fetchApi<AccessRequest[]>(`/v1/access-requests${query}`);
+}
+
+export async function getMyAccessRequests(): Promise<
+  ApiResponse<AccessRequest[]>
+> {
+  return fetchApi<AccessRequest[]>("/v1/access-requests/me");
+}
+
+export async function getPendingApprovals(): Promise<
+  ApiResponse<AccessRequest[]>
+> {
+  return fetchApi<AccessRequest[]>("/v1/access-requests/pending-approvals");
+}
+
+export async function createAccessRequest(data: {
+  role_id: string;
+  justification: string;
+  expires_at?: string;
+}): Promise<ApiResponse<AccessRequest>> {
+  return fetchApi<AccessRequest>("/v1/access-requests", {
+    method: "POST",
+    body: JSON.stringify(data),
+  });
+}
+
+export async function cancelAccessRequest(id: string): Promise<ApiResponse<void>> {
+  return fetchApi<void>(`/v1/access-requests/${id}`, {
+    method: "DELETE",
+  });
+}
+
+export async function approveAccessRequest(
+  id: string,
+  notes?: string
+): Promise<ApiResponse<AccessRequest>> {
+  return fetchApi<AccessRequest>(`/v1/access-requests/${id}/review`, {
+    method: "POST",
+    body: JSON.stringify({ action: "approve", notes }),
+  });
+}
+
+export async function denyAccessRequest(
+  id: string,
+  rejectionMessage: string,
+  notes?: string
+): Promise<ApiResponse<AccessRequest>> {
+  return fetchApi<AccessRequest>(`/v1/access-requests/${id}/review`, {
+    method: "POST",
+    body: JSON.stringify({
+      action: "reject",
+      rejection_message: rejectionMessage,
+      notes
+    }),
+  });
+}
+
+export async function revokeAccessRequest(
+  id: string
+): Promise<ApiResponse<AccessRequest>> {
+  return fetchApi<AccessRequest>(`/v1/access-requests/${id}/revoke`, {
+    method: "POST",
+  });
+}
+
+// Audit Logs
+export async function getAuditLogs(
+  page = 1,
+  perPage = 50
+): Promise<ApiResponse<PaginatedResponse<AuditLog>>> {
+  try {
+    const response = await fetch(`/api/v1/audit-logs?page=${page}&per_page=${perPage}`, {
+      credentials: "include",
+    });
+
+    if (response.status === 401) {
+      const refreshResp = await fetch("/api/v1/auth/refresh", {
+        method: "POST",
+        credentials: "include",
+      });
+      if (refreshResp.ok) {
+        const retryResponse = await fetch(`/api/v1/audit-logs?page=${page}&per_page=${perPage}`, {
+          credentials: "include",
+        });
+        if (retryResponse.ok) {
+          const body = await retryResponse.json();
+          return {
+            data: {
+              data: body.data || [],
+              total: body.meta?.total || 0,
+              page: body.meta?.page || page,
+              per_page: body.meta?.per_page || perPage,
+            },
+          };
+        }
+      }
+      return { error: "Unauthorized" };
+    }
+
+    const body = await response.json();
+    if (!response.ok) {
+      return { error: body.error?.message || "An error occurred" };
+    }
+
+    return {
+      data: {
+        data: body.data || [],
+        total: body.meta?.total || 0,
+        page: body.meta?.page || page,
+        per_page: body.meta?.per_page || perPage,
+      },
+    };
+  } catch (error) {
+    return { error: error instanceof Error ? error.message : "Network error" };
+  }
+}

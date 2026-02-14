@@ -1,0 +1,63 @@
+# Bun configuration for Gatekeeper Frontend - Layer 3 Optimized
+# https://bun.sh/docs/runtime/bunfig
+
+[install]
+# Optimize package installs
+cache = true
+exact = false
+dev = true
+peer = true
+optional = true
+# Performance optimizations
+concurrent = 4
+progress = true
+
+# Registry and security
+registry = "https://registry.npmjs.org/"
+scopes = {}
+
+[install.lockfile]
+# Generate human-readable lockfile for easier diffs
+print = "yarn"
+save = true
+
+[build]
+# TypeScript and JSX configuration
+target = "browser"
+format = "esm"
+sourcemap = "linked"
+minify = false
+# Advanced build optimizations
+splitting = true
+external = ["react", "react-dom"]
+# JSX optimizations
+jsx = "automatic"
+jsxFactory = "React.createElement"
+jsxFragment = "React.Fragment"
+
+[run]
+# Runtime optimizations
+# Enable Bun's faster module resolution
+bun = true
+# Hot module replacement optimizations
+hot = true
+
+[test]
+# Use Bun's built-in test runner
+timeout = 5000
+coverage = true
+# Test performance optimizations
+root = "./src"
+
+[define]
+# Environment variable definitions for better performance
+NODE_ENV = "development"
+
+[loader]
+# File type optimizations
+".svg" = "file"
+".png" = "file"
+".jpg" = "file"
+".jpeg" = "file"
+".gif" = "file"
+".webp" = "file"

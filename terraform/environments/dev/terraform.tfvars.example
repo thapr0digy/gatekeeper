@@ -1,0 +1,60 @@
+# Example terraform.tfvars for development environment
+# Copy this file to terraform.tfvars and fill in your values
+
+# =============================================================================
+# GitHub Configuration
+# =============================================================================
+github_owner = "lindosecurity"
+# github_token should be set via environment variable TF_VAR_github_token
+
+# GitHub User Role Assignments
+user_role_assignments = {
+  # "github-username" = ["team-name", "another-team"]
+}
+
+# GitHub Team Maintainers
+team_maintainers = {
+  # "dev-team" = ["tech-lead-username"]
+}
+
+# =============================================================================
+# GCP Cloud Identity Groups Configuration
+# =============================================================================
+gcp_customer_id = "C01234567"         # Google Workspace customer ID
+gcp_domain      = "lindosecurity.com" # Your domain
+
+# GCP User Team Assignments
+gcp_user_team_assignments = {
+  # "john.doe@lindosecurity.com" = ["dev-team"]
+}
+
+# GCP Team Managers
+gcp_team_managers = {
+  # "dev-team" = ["tech-lead@lindosecurity.com"]
+}
+
+# =============================================================================
+# Digital Ocean Configuration
+# =============================================================================
+# do_token should be set via environment variable TF_VAR_do_token
+
+# DO User Team Assignments
+# Note: Product and Support teams are excluded from DO
+do_user_team_assignments = {
+  # "john.doe@lindosecurity.com"    = ["dev-team"]
+  # "jane.smith@lindosecurity.com"  = ["dev-team", "security-team"]
+  # "bob.wilson@lindosecurity.com"  = ["infra-team"]
+  # "alice.jones@lindosecurity.com" = ["qa-team"]
+  # "intern1@lindosecurity.com"     = ["dev-interns-team"]
+  # "data1@lindosecurity.com"       = ["data-and-automation-team"]
+}
+
+# DO Team Admins
+do_team_admins = {
+  # "dev-team"                 = ["tech-lead@lindosecurity.com"]
+  # "dev-interns-team"         = ["dev-manager@lindosecurity.com"]
+  # "infra-team"               = ["infra-lead@lindosecurity.com"]
+  # "qa-team"                  = ["qa-lead@lindosecurity.com"]
+  # "security-team"            = ["security-lead@lindosecurity.com"]
+  # "data-and-automation-team" = ["data-lead@lindosecurity.com"]
+}

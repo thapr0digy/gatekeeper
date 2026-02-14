@@ -1,0 +1,35 @@
+{
+  "name": "gatekeeper-frontend",
+  "version": "0.1.0",
+  "private": true,
+  "scripts": {
+    "dev": "bun --bun next dev",
+    "dev:bun": "bun build src/app/page.tsx --outdir ./dist --target browser --watch --sourcemap",
+    "build": "bun --bun next build",
+    "build:analyze": "bun --bun next build && bun run analyze",
+    "start": "bun --bun next start",
+    "test": "bun test",
+    "test:watch": "bun test --watch",
+    "test:coverage": "bun test --coverage",
+    "lint": "bun --bun oxlint",
+    "lint:fix": "bun --bun oxlint --fix",
+    "analyze": "bun scripts/analyze-bundle.js"
+  },
+  "dependencies": {
+    "next": "16.1.6",
+    "react": "^19.0.0",
+    "react-dom": "^19.0.0"
+  },
+  "devDependencies": {
+    "@types/node": "^22",
+    "@types/react": "^19",
+    "@types/react-dom": "^19",
+    "autoprefixer": "^10.4.19",
+    "eslint": "^9",
+    "eslint-config-next": "16.1.6",
+    "oxlint": "^1.43.0",
+    "postcss": "^8.4.38",
+    "tailwindcss": "^3.4.3",
+    "typescript": "^5"
+  }
+}
