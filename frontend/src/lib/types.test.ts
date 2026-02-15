@@ -1,3 +1,4 @@
+import { describe, it, expect } from 'bun:test';
 import { Application, User } from './types';
 
 describe('Application Type', () => {

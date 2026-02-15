@@ -305,6 +305,30 @@ UPDATE applications SET owner_ids = ? WHERE id = ?;
 - **UUID Validation**: All owner_ids must reference valid user UUIDs
 - **Migration Safety**: Existing single owners automatically converted to arrays
 
+## Application Group Mappings Table
+
+Maps application roles to Google Workspace groups for group-based access control.
+
+```sql
+CREATE TABLE application_group_mappings (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    application_id UUID NOT NULL REFERENCES applications(id) ON DELETE CASCADE,
+    role_id UUID NOT NULL REFERENCES roles(id) ON DELETE CASCADE,
+    google_group_email VARCHAR(255) NOT NULL,
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    UNIQUE(application_id, role_id)
+);
+CREATE INDEX idx_application_group_mappings_app_role ON application_group_mappings(application_id, role_id);
+CREATE INDEX idx_application_group_mappings_group_email ON application_group_mappings(google_group_email);
+```
+
+**Key Fields:**
+- `application_id` + `role_id` - Unique pair mapping one role to one Google group
+- `google_group_email` - The Google Workspace group email (e.g. `github-dev-team@lindosecurity.com`)
+
+**Seeded on startup** for the GitHub application with the naming convention `github-<team>@<domain>`.
+
 ## Entity Relationships
 
 ```
@@ -319,9 +343,11 @@ users (1) ─── (many) audit_logs
 
 applications (1) ─── (many) roles
 applications (1) ─── (many) access_requests (via role)
+applications (1) ─── (many) application_group_mappings
 
 roles (1) ─── (many) user_roles
 roles (1) ─── (many) access_requests
+roles (1) ─── (many) application_group_mappings
 ```
 
 ## Three-Factor Classification Schema

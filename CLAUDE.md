@@ -13,11 +13,13 @@ Gatekeeper is an access control management platform that integrates with Google 
 - **Access Requests**: Self-service access request workflow with manager and owner approval
 - **Real-time Risk Assessment**: Dynamic criticality calculation with automatic access duration limits
 - **Advanced Approval Workflows**: Group-based approvals with delegation and analytics (ready for activation)
+- **Google Workspace Group-Based Access Control**: Application roles mapped to Google groups with Terraform-managed membership
 - **GitHub Integration**: Automated access revocation on employee termination
 - **Rippling Integration**: HR data sync (roles, hierarchy, GitHub usernames)
 - **Okta Integration**: Provision access to third-party apps
 - **Audit Logging**: Complete compliance trail with detailed access history
 - **Terraform Integration**: Infrastructure-as-code for role management
+- **Admin Group Scripts UI**: Dynamic gcloud command generation with copy-to-clipboard
 
 ## Tech Stack
 
@@ -85,6 +87,7 @@ bun install
 - **[Integrations](docs/integrations.md)** - Google, Rippling, Okta, GitHub clients
 - **[Deployment](docs/deployment.md)** - Docker, CI/CD, and production setup
 - **[Development Guide](docs/development-guide.md)** - Step-by-step build instructions
+- **[Group-Based Access Control](docs/group-based-access-control.md)** - Google Workspace group integration, setup, and testing
 - **[Future Business Impact Assessment](docs/future-business-impact-assessment.md)** - Data-driven impact analysis service plan
 - **[Risk Classification System](docs/critical-classification-system.md)** - Data-driven system for deriving application risk profiles
 
@@ -113,10 +116,11 @@ gatekeeper/
 6. **Real-time UI**: Live criticality preview with automatic calculations
 7. **Multiple System Owners**: PostgreSQL array-based multiple owners with GIN indexes
 8. **Workspace Integration Framework**: Complete Google Workspace integration (60+ endpoints ready for activation)
+9. **Group-Based Access Control**: Application roles mapped to Google Workspace groups with Terraform-managed membership (GitHub pilot)
 
 **In Progress**
-9. **Access Requests**: Request workflow with dual approval (manager + owner)
-10. **Audit Logging**: Detailed access history and compliance trails
+10. **Access Requests**: Request workflow with dual approval (manager + owner)
+11. **Audit Logging**: Detailed access history and compliance trails
 
 **Ready for Activation**
 11. **Google Workspace Sync**: Organization sync with delta sync and conflict resolution

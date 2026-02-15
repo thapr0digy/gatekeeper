@@ -69,6 +69,7 @@ func main() {
 	refreshTokenRepo := repositories.NewRefreshTokenRepository(db)
 	baseAssignmentRepo := repositories.NewBaseAssignmentRepository(db)
 	userRoleRepo := repositories.NewUserRoleRepository(db)
+	appGroupMappingRepo := repositories.NewApplicationGroupMappingRepository(db)
 	terraformResourceRepo := repositories.NewTerraformResourceRepository(db)
 	terraformSyncOperationRepo := repositories.NewTerraformSyncOperationRepository(db)
 
@@ -115,7 +116,7 @@ func main() {
 	)
 
 	// Seed default data
-	seedService := services.NewSeedService(appRepo, roleRepo, userRepo, wsClient)
+	seedService := services.NewSeedService(appRepo, roleRepo, userRepo, wsClient, appGroupMappingRepo, cfg.GoogleDomain)
 	if err := seedService.SeedDefaults(context.Background()); err != nil {
 		log.Fatalf("Failed to seed defaults: %v", err)
 	}
@@ -178,6 +179,17 @@ func main() {
 		terraformSyncConfig,
 		nil, // logger - will use default
 	)
+
+	// Initialize Google Workspace group-based access event service
+	terraformGroupConfig := &services.TerraformConfig{
+		WorkDir:     cfg.TerraformDir,
+		GitHubOrg:   cfg.GitHubOrg,
+		GitHubToken: cfg.GitHubToken,
+		AutoApply:   false, // Start with plan-only mode for safety
+		Environment: cfg.Env,
+	}
+	terraformGroupService := services.NewTerraformService(terraformGroupConfig, userRepo, roleRepo, auditLogRepo)
+	accessEventService := services.NewDirectAccessEventService(userRepo, appGroupMappingRepo, terraformGroupService, auditLogRepo)
 
 	// Workspace services (activated for group-based admin access)
 	workspaceConflictResolutionService := services.NewWorkspaceConflictResolutionService(
@@ -274,12 +286,13 @@ func main() {
 		workspacePermissionSyncService, workspaceAuthService,
 	)
 	userHandler := handlers.NewUserHandler(userRepo, roleRepo)
-	accessRequestHandler := handlers.NewAccessRequestHandler(requestRepo, roleRepo, userRepo, appRepo, auditLogRepo)
+	accessRequestHandler := handlers.NewAccessRequestHandler(requestRepo, roleRepo, userRepo, appRepo, auditLogRepo, accessEventService)
 	applicationHandler := handlers.NewApplicationHandler(appRepo, userRepo, tfGenService)
 	roleHandler := handlers.NewRoleHandler(roleRepo, appRepo)
 	baseAssignmentHandler := handlers.NewBaseAssignmentHandler(baseAssignmentRepo, appRepo, userRepo)
 	auditLogHandler := handlers.NewAuditLogHandler(auditLogRepo)
 	terraformSyncHandler := handlers.NewTerraformSyncHandler(terraformSyncService, terraformSyncWorker, terraformSyncOperationRepo, terraformResourceRepo, nil)
+	groupScriptsHandler := handlers.NewGroupScriptsHandler(appGroupMappingRepo, cfg.GoogleDomain)
 
 	// Admin migration handler (optional - only if workspace auth service is available)
 	var adminMigrationHandler *handlers.AdminMigrationHandler
@@ -398,6 +411,9 @@ func main() {
 
 	// Audit log routes
 	mux.Handle("GET /api/v1/audit-logs", authMiddleware.ThenFunc(auditLogHandler.List))
+
+	// Group scripts routes (admin only)
+	mux.Handle("GET /api/v1/admin/group-scripts", authMiddleware.ThenFunc(requireAdmin(groupScriptsHandler.GetScripts)))
 
 	// Terraform sync routes (admin only)
 	mux.Handle("POST /api/v1/admin/terraform/sync", authMiddleware.ThenFunc(requireAdmin(terraformSyncHandler.TriggerSync)))

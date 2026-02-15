@@ -15,6 +15,10 @@ const navItems = [
   { href: "/audit", label: "Audit Log" },
 ];
 
+const adminNavItems = [
+  { href: "/admin/group-scripts", label: "Group Scripts" },
+];
+
 export function Nav() {
   const pathname = usePathname();
   const { user } = useAuth();
@@ -46,6 +50,19 @@ export function Nav() {
             </Link>
             <div className="hidden sm:ml-8 sm:flex sm:space-x-4">
               {navItems.map((item) => (
+                <Link
+                  key={item.href}
+                  href={item.href}
+                  className={`inline-flex items-center px-3 py-2 text-sm font-medium ${
+                    isActive(item.href)
+                      ? "text-blue-600 border-b-2 border-blue-600"
+                      : "text-gray-500 hover:text-gray-700"
+                  }`}
+                >
+                  {item.label}
+                </Link>
+              ))}
+              {user?.is_admin && adminNavItems.map((item) => (
                 <Link
                   key={item.href}
                   href={item.href}

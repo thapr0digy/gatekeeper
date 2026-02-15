@@ -2,6 +2,7 @@ package services
 
 import (
 	"context"
+	"fmt"
 	"log"
 	"strings"
 
@@ -16,7 +17,9 @@ type SeedService struct {
 	appRepo         repositories.ApplicationRepository
 	roleRepo        repositories.RoleRepository
 	userRepo        repositories.UserRepository
+	mappingRepo     repositories.ApplicationGroupMappingRepository
 	workspaceClient *google.WorkspaceClient
+	domain          string
 }
 
 // NewSeedService creates a new SeedService.
@@ -25,12 +28,16 @@ func NewSeedService(
 	roleRepo repositories.RoleRepository,
 	userRepo repositories.UserRepository,
 	workspaceClient *google.WorkspaceClient,
+	mappingRepo repositories.ApplicationGroupMappingRepository,
+	domain string,
 ) *SeedService {
 	return &SeedService{
 		appRepo:         appRepo,
 		roleRepo:        roleRepo,
 		userRepo:        userRepo,
+		mappingRepo:     mappingRepo,
 		workspaceClient: workspaceClient,
+		domain:          domain,
 	}
 }
 
@@ -39,6 +46,7 @@ type seedRole struct {
 	Description       string
 	TerraformResource string
 	Permission        string
+	GroupPrefix       string // e.g. "github-dev-team" → "github-dev-team@domain"
 }
 
 // SeedDefaults seeds the database with known applications and roles.
@@ -286,8 +294,8 @@ func (s *SeedService) seedGatekeeperApplication(ctx context.Context) error {
 	}
 
 	roles := []seedRole{
-		{"Gatekeeper User", "Standard user access to Gatekeeper", "", "user"},
-		{"Gatekeeper Admin", "Administrator access to Gatekeeper", "", "admin"},
+		{"Gatekeeper User", "Standard user access to Gatekeeper", "", "user", ""},
+		{"Gatekeeper Admin", "Administrator access to Gatekeeper", "", "admin", ""},
 	}
 
 	var gatekeeperUserRole *models.Role
@@ -403,14 +411,14 @@ func (s *SeedService) seedGitHubApplication(ctx context.Context) error {
 
 	// Define the known GitHub team roles
 	roles := []seedRole{
-		{"data-and-automation-team", "Data and Automation Team", "github_team.data-and-automation-team", "push"},
-		{"dev-interns-team", "Dev Interns Team", "github_team.dev-interns-team", "pull"},
-		{"dev-team", "Dev Team", "github_team.dev-team", "push"},
-		{"infra-team", "Infra Team", "github_team.infra-team", "maintain"},
-		{"product-team", "Product Team", "github_team.product-team", "pull"},
-		{"qa-team", "QA Team", "github_team.qa-team", "push"},
-		{"security-team", "Security Team", "github_team.security-team", "admin"},
-		{"support-team", "Support Team", "github_team.support-team", "pull"},
+		{"data-and-automation-team", "Data and Automation Team", "github_team.data-and-automation-team", "push", "github-data-team"},
+		{"dev-interns-team", "Dev Interns Team", "github_team.dev-interns-team", "pull", ""},
+		{"dev-team", "Dev Team", "github_team.dev-team", "push", "github-dev-team"},
+		{"infra-team", "Infra Team", "github_team.infra-team", "maintain", "github-infra-team"},
+		{"product-team", "Product Team", "github_team.product-team", "pull", "github-product-team"},
+		{"qa-team", "QA Team", "github_team.qa-team", "push", "github-qa-team"},
+		{"security-team", "Security Team", "github_team.security-team", "admin", "github-security-team"},
+		{"support-team", "Support Team", "github_team.support-team", "pull", "github-support-team"},
 	}
 
 	for _, sr := range roles {
@@ -429,6 +437,11 @@ func (s *SeedService) seedGitHubApplication(ctx context.Context) error {
 				return err
 			}
 			log.Printf("Seed: created role %q (id=%s)", role.Name, role.ID)
+
+			// Seed group mapping for this role
+			if sr.GroupPrefix != "" && s.domain != "" {
+				s.seedGroupMapping(ctx, app.ID, role.ID, sr.GroupPrefix)
+			}
 		} else {
 			// Update description and terraform resource if changed
 			updated := false
@@ -456,8 +469,47 @@ func (s *SeedService) seedGitHubApplication(ctx context.Context) error {
 			} else {
 				log.Printf("Seed: role %q already up to date (id=%s)", existing.Name, existing.ID)
 			}
+
+			// Ensure group mapping exists for existing roles
+			if sr.GroupPrefix != "" && s.domain != "" {
+				s.seedGroupMapping(ctx, app.ID, existing.ID, sr.GroupPrefix)
+			}
 		}
 	}
 
 	return nil
+}
+
+// seedGroupMapping creates a group mapping if one doesn't already exist.
+func (s *SeedService) seedGroupMapping(ctx context.Context, appID, roleID, groupPrefix string) {
+	if s.mappingRepo == nil {
+		return
+	}
+
+	groupEmail := fmt.Sprintf("%s@%s", groupPrefix, s.domain)
+
+	// Check if mapping already exists
+	existing, err := s.mappingRepo.GetByApplicationRole(ctx, appID, roleID)
+	if err == nil && existing != nil {
+		if existing.GoogleGroupEmail != groupEmail {
+			existing.GoogleGroupEmail = groupEmail
+			if err := s.mappingRepo.Update(ctx, existing); err != nil {
+				log.Printf("Seed: failed to update group mapping for role %s: %v", roleID, err)
+			} else {
+				log.Printf("Seed: updated group mapping -> %s", groupEmail)
+			}
+		}
+		return
+	}
+
+	mapping := &models.ApplicationGroupMapping{
+		ApplicationID:    appID,
+		RoleID:           roleID,
+		GoogleGroupEmail: groupEmail,
+	}
+	if err := s.mappingRepo.Create(ctx, mapping); err != nil {
+		log.Printf("Seed: failed to create group mapping %s: %v", groupEmail, err)
+	} else {
+		log.Printf("Seed: created group mapping %s (id=%s)", groupEmail, mapping.ID)
+	}
 }

@@ -6,19 +6,23 @@ import (
 	"strconv"
 	"time"
 
+	"log"
+
 	"github.com/yourorg/gatekeeper/internal/middleware"
 	"github.com/yourorg/gatekeeper/internal/models"
 	"github.com/yourorg/gatekeeper/internal/repositories"
+	"github.com/yourorg/gatekeeper/internal/services"
 	"github.com/yourorg/gatekeeper/pkg/response"
 )
 
 // AccessRequestHandler handles access request HTTP endpoints.
 type AccessRequestHandler struct {
-	requestRepo  repositories.AccessRequestRepository
-	roleRepo     repositories.RoleRepository
-	userRepo     repositories.UserRepository
-	appRepo      repositories.ApplicationRepository
-	auditLogRepo repositories.AuditLogRepository
+	requestRepo      repositories.AccessRequestRepository
+	roleRepo         repositories.RoleRepository
+	userRepo         repositories.UserRepository
+	appRepo          repositories.ApplicationRepository
+	auditLogRepo     repositories.AuditLogRepository
+	accessEventSvc   services.AccessEventService
 }
 
 // NewAccessRequestHandler creates a new AccessRequestHandler.
@@ -28,13 +32,15 @@ func NewAccessRequestHandler(
 	userRepo repositories.UserRepository,
 	appRepo repositories.ApplicationRepository,
 	auditLogRepo repositories.AuditLogRepository,
+	accessEventSvc services.AccessEventService,
 ) *AccessRequestHandler {
 	return &AccessRequestHandler{
-		requestRepo:  requestRepo,
-		roleRepo:     roleRepo,
-		userRepo:     userRepo,
-		appRepo:      appRepo,
-		auditLogRepo: auditLogRepo,
+		requestRepo:    requestRepo,
+		roleRepo:       roleRepo,
+		userRepo:       userRepo,
+		appRepo:        appRepo,
+		auditLogRepo:   auditLogRepo,
+		accessEventSvc: accessEventSvc,
 	}
 }
 
@@ -372,12 +378,17 @@ func (h *AccessRequestHandler) Review(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	// If fully approved, grant the role
+	// If fully approved, grant the role and sync group membership
 	if request.Status == models.RequestStatusApproved {
 		if err := h.roleRepo.AssignToUser(r.Context(), request.RequesterID, request.RoleID, reviewerID); err != nil {
-			// Log error but don't fail the request
-			// The approval is recorded, role assignment can be retried
-			_ = err
+			log.Printf("Failed to assign role %s to user %s: %v", request.RoleID, request.RequesterID, err)
+		}
+
+		// Trigger Google Workspace group membership sync
+		if h.accessEventSvc != nil {
+			if err := h.accessEventSvc.PublishGranted(r.Context(), request.RequesterID, request.RoleID, request.ApplicationID); err != nil {
+				log.Printf("Failed to sync group membership for user %s role %s: %v", request.RequesterID, request.RoleID, err)
+			}
 		}
 	}
 

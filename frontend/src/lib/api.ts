@@ -246,6 +246,27 @@ export async function revokeAccessRequest(
   });
 }
 
+// Admin: Group Scripts
+export interface GroupScriptsData {
+  domain: string;
+  groups: Array<{
+    email: string;
+    display_name: string;
+    description: string;
+    app_name: string;
+    role_name: string;
+  }>;
+  scripts: {
+    create: string;
+    verify: string;
+    rollback: string;
+  };
+}
+
+export async function getGroupScripts(): Promise<ApiResponse<GroupScriptsData>> {
+  return fetchApi<GroupScriptsData>("/v1/admin/group-scripts");
+}
+
 // Audit Logs
 export async function getAuditLogs(
   page = 1,

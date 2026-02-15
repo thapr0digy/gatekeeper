@@ -12,6 +12,7 @@ type ApplicationGroupMappingRepository interface {
 	Create(ctx context.Context, mapping *models.ApplicationGroupMapping) error
 	GetByID(ctx context.Context, id string) (*models.ApplicationGroupMapping, error)
 	GetByApplicationRole(ctx context.Context, applicationID, roleID string) (*models.ApplicationGroupMapping, error)
+	ListAll(ctx context.Context) ([]*models.ApplicationGroupMapping, error)
 	ListByApplication(ctx context.Context, applicationID string) ([]*models.ApplicationGroupMapping, error)
 	ListByGroupEmail(ctx context.Context, groupEmail string) ([]*models.ApplicationGroupMapping, error)
 	Update(ctx context.Context, mapping *models.ApplicationGroupMapping) error
@@ -52,6 +53,15 @@ func (r *applicationGroupMappingRepository) GetByApplicationRole(ctx context.Con
 		return nil, err
 	}
 	return &mapping, nil
+}
+
+func (r *applicationGroupMappingRepository) ListAll(ctx context.Context) ([]*models.ApplicationGroupMapping, error) {
+	var mappings []*models.ApplicationGroupMapping
+	err := r.db.WithContext(ctx).
+		Preload("Application").
+		Preload("Role").
+		Find(&mappings).Error
+	return mappings, err
 }
 
 func (r *applicationGroupMappingRepository) ListByApplication(ctx context.Context, applicationID string) ([]*models.ApplicationGroupMapping, error) {

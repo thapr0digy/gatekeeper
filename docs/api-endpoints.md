@@ -974,3 +974,41 @@ POST /api/v1/admin/migrate/sync-from-groups
 Synchronizes admin permissions from Google Workspace groups to Gatekeeper.
 
 **Authentication:** Required (Admin only)
+
+## Admin Group Scripts API
+
+### Get Group Scripts
+```http
+GET /api/v1/admin/group-scripts
+```
+Returns dynamically generated gcloud commands for managing Google Workspace access groups based on configured application group mappings.
+
+**Authentication:** Required (Admin only)
+
+**Response:**
+```json
+{
+  "data": {
+    "domain": "lindosecurity.com",
+    "groups": [
+      {
+        "email": "github-dev-team@lindosecurity.com",
+        "display_name": "Github Dev Team",
+        "description": "GitHub - dev-team access",
+        "app_name": "GitHub",
+        "role_name": "dev-team"
+      }
+    ],
+    "scripts": {
+      "create": "#!/bin/bash\n# Create Google Workspace groups...",
+      "verify": "#!/bin/bash\n# Verify Google Workspace groups...",
+      "rollback": "#!/bin/bash\n# Emergency rollback..."
+    }
+  }
+}
+```
+
+**Script types:**
+- `create` - gcloud commands to create all mapped Google Workspace groups
+- `verify` - gcloud commands to check that all required groups exist
+- `rollback` - Emergency script to remove all members from access groups
