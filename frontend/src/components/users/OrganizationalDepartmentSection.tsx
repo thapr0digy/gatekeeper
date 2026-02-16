@@ -1,7 +1,9 @@
 "use client";
 
 import { useState } from "react";
+import { ChevronRight } from "lucide-react";
 import { User } from "@/lib/types";
+import { Badge } from "@/components/ui/badge";
 import { OrganizationalUserRow } from "./OrganizationalUserRow";
 
 interface UserNode {
@@ -20,7 +22,6 @@ export function OrganizationalDepartmentSection({
 }: OrganizationalDepartmentSectionProps) {
   const [expanded, setExpanded] = useState(true);
 
-  // Count total users in this department hierarchy
   function countUsers(nodes: UserNode[]): number {
     return nodes.reduce((total, node) => {
       return total + 1 + countUsers(node.directReports);
@@ -30,28 +31,19 @@ export function OrganizationalDepartmentSection({
   const totalUsers = countUsers(topLevelUsers);
 
   return (
-    <div className="border border-gray-200 rounded-xl overflow-hidden shadow-md bg-white">
-      {/* Parent Department Header */}
+    <div className="border border-slate-200 rounded-xl overflow-hidden shadow-sm bg-white">
       <button
         onClick={() => setExpanded(!expanded)}
-        className="w-full flex items-center justify-between py-4 px-6 bg-blue-600 hover:bg-blue-700 transition-all duration-200 text-white"
+        className="w-full flex items-center justify-between py-4 px-6 bg-indigo-600 hover:bg-indigo-700 transition-colors text-white"
       >
         <div className="flex items-center gap-3">
-          <svg
-            className={`w-5 h-5 text-white transition-transform duration-200 ${expanded ? "rotate-90" : ""}`}
-            fill="none"
-            stroke="currentColor"
-            viewBox="0 0 24 24"
-          >
-            <path
-              strokeLinecap="round"
-              strokeLinejoin="round"
-              strokeWidth={2}
-              d="M9 5l7 7-7 7"
-            />
-          </svg>
+          <ChevronRight
+            className={`h-5 w-5 text-white transition-transform duration-200 ${expanded ? "rotate-90" : ""}`}
+          />
           <span className="text-lg font-bold text-white">{parentDepartment}</span>
-          <span className="text-sm text-blue-100 bg-blue-500 px-3 py-1 rounded-full">({totalUsers} users)</span>
+          <Badge className="bg-indigo-500 text-indigo-100 border-transparent hover:bg-indigo-500">
+            {totalUsers} users
+          </Badge>
         </div>
       </button>
 
@@ -65,7 +57,7 @@ export function OrganizationalDepartmentSection({
             />
           ))}
           {topLevelUsers.length === 0 && (
-            <div className="py-4 px-6 text-gray-500 text-sm text-center">
+            <div className="py-4 px-6 text-slate-500 text-sm text-center">
               No users in this department
             </div>
           )}

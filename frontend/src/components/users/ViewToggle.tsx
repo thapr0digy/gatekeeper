@@ -1,5 +1,7 @@
 "use client";
 
+import { Button } from "@/components/ui/button";
+
 interface ViewToggleProps {
   view: "table" | "hierarchy";
   onViewChange: (view: "table" | "hierarchy") => void;
@@ -7,29 +9,23 @@ interface ViewToggleProps {
 
 export function ViewToggle({ view, onViewChange }: ViewToggleProps) {
   return (
-    <div className="inline-flex rounded-md shadow-sm" role="group">
-      <button
-        type="button"
+    <div className="inline-flex rounded-md" role="group">
+      <Button
+        variant={view === "table" ? "default" : "outline"}
+        size="sm"
         onClick={() => onViewChange("table")}
-        className={`px-4 py-2 text-sm font-medium rounded-l-md border ${
-          view === "table"
-            ? "bg-blue-600 text-white border-blue-600"
-            : "bg-white text-gray-700 border-gray-300 hover:bg-gray-50"
-        }`}
+        className="rounded-r-none"
       >
         Table View
-      </button>
-      <button
-        type="button"
+      </Button>
+      <Button
+        variant={view === "hierarchy" ? "default" : "outline"}
+        size="sm"
         onClick={() => onViewChange("hierarchy")}
-        className={`px-4 py-2 text-sm font-medium rounded-r-md border-t border-b border-r ${
-          view === "hierarchy"
-            ? "bg-blue-600 text-white border-blue-600"
-            : "bg-white text-gray-700 border-gray-300 hover:bg-gray-50"
-        }`}
+        className="rounded-l-none border-l-0"
       >
         Hierarchy View
-      </button>
+      </Button>
     </div>
   );
 }

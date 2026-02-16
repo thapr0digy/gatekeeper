@@ -17,7 +17,6 @@ interface UserHierarchyViewProps {
 export function UserHierarchyView({ users, searchQuery }: UserHierarchyViewProps) {
   const [directReportsCache, setDirectReportsCache] = useState<Record<string, User[]>>({});
 
-  // Filter users based on search query
   const filteredUsers = useMemo(() => {
     if (!searchQuery) return users;
     const query = searchQuery.toLowerCase();
@@ -30,7 +29,6 @@ export function UserHierarchyView({ users, searchQuery }: UserHierarchyViewProps
     );
   }, [users, searchQuery]);
 
-  // Identify managers (users whose ID appears as another user's manager_id)
   const managerIds = useMemo(() => {
     const ids = new Set<string>();
     users.forEach((u) => {
@@ -41,9 +39,7 @@ export function UserHierarchyView({ users, searchQuery }: UserHierarchyViewProps
     return ids;
   }, [users]);
 
-  // Build organizational hierarchy starting from top-level executives
   const organizationalHierarchy = useMemo(() => {
-    // Create a map for quick user lookup
     const userMap = new Map<string, User>();
     const usedUserIds = new Set<string>();
 
@@ -51,16 +47,13 @@ export function UserHierarchyView({ users, searchQuery }: UserHierarchyViewProps
       userMap.set(user.id, user);
     });
 
-    // Find top-level department executives (VPs and direct reports of CEO/C-level) - exclude CEO and C-level
     const departmentHeads = filteredUsers.filter((user) => {
-      // Skip CEO and other C-level executives
       if (user.job_title?.includes('CEO') ||
           user.job_title?.includes('Chief') ||
           user.department === 'Executive') {
         return false;
       }
 
-      // Include VPs and ALL users whose manager is CEO/C-level or not in filtered list
       return user.job_title?.includes('VP') ||
              !user.manager_id ||
              !userMap.has(user.manager_id) ||
@@ -69,11 +62,9 @@ export function UserHierarchyView({ users, searchQuery }: UserHierarchyViewProps
              userMap.get(user.manager_id)?.department === 'Executive';
     });
 
-    // Recursively build hierarchy for each top-level user
     function buildUserHierarchy(user: User): UserNode {
       usedUserIds.add(user.id);
 
-      // Find direct reports for this user
       const directReports = filteredUsers
         .filter((u) => u.manager_id === user.id && !usedUserIds.has(u.id))
         .map((report) => buildUserHierarchy(report));
@@ -84,10 +75,8 @@ export function UserHierarchyView({ users, searchQuery }: UserHierarchyViewProps
       };
     }
 
-    // Build hierarchy for all department heads
     const departmentHierarchy = departmentHeads.map(buildUserHierarchy);
 
-    // Find any remaining users not included in the hierarchy
     const remainingUsers = filteredUsers.filter(user =>
       !usedUserIds.has(user.id) &&
       !user.job_title?.includes('CEO') &&
@@ -95,16 +84,13 @@ export function UserHierarchyView({ users, searchQuery }: UserHierarchyViewProps
       user.department !== 'Executive'
     );
 
-    // Add remaining users as individual nodes (orphaned users)
     const remainingNodes = remainingUsers.map(user => ({
       user,
       directReports: [] as UserNode[]
     }));
 
-    // Combine all hierarchies
     const allHierarchies = [...departmentHierarchy, ...remainingNodes];
 
-    // Group by parent department for organization
     const departmentGroups: Record<string, UserNode[]> = {};
 
     allHierarchies.forEach((node) => {
@@ -117,7 +103,6 @@ export function UserHierarchyView({ users, searchQuery }: UserHierarchyViewProps
       departmentGroups[parentDept].push(node);
     });
 
-    // Sort departments alphabetically, but put "Unassigned" last
     const sortedParentDepts = Object.keys(departmentGroups).sort((a, b) => {
       if (a === "Unassigned") return 1;
       if (b === "Unassigned") return -1;
@@ -139,7 +124,7 @@ export function UserHierarchyView({ users, searchQuery }: UserHierarchyViewProps
 
   if (filteredUsers.length === 0) {
     return (
-      <div className="text-center py-8 text-gray-500">
+      <div className="text-center py-8 text-slate-500">
         {searchQuery ? "No users match your search" : "No users found"}
       </div>
     );
