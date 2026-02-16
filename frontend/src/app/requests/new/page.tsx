@@ -5,6 +5,12 @@ import { useRouter } from "next/navigation";
 import { ProtectedLayout } from "@/components/protected-layout";
 import { getApplications, getApplication, getRoles, getMyRoles, createAccessRequest } from "@/lib/api";
 import { Application, Role, ExpirationOption, CriticalityLevel } from "@/lib/types";
+import { cn } from "@/lib/utils";
+import { Button } from "@/components/ui/button";
+import { Badge } from "@/components/ui/badge";
+import { Card, CardHeader, CardContent } from "@/components/ui/card";
+import { Label } from "@/components/ui/label";
+import { Textarea } from "@/components/ui/textarea";
 
 // Default expiration options by criticality (in case API doesn't return them)
 const defaultExpirationOptions: Record<CriticalityLevel, ExpirationOption[]> = {
@@ -26,9 +32,9 @@ const defaultExpirationOptions: Record<CriticalityLevel, ExpirationOption[]> = {
 };
 
 const criticalityInfo: Record<CriticalityLevel, { label: string; color: string }> = {
-  critical: { label: "Critical", color: "bg-red-100 text-red-800 border-red-200" },
-  sensitive: { label: "Sensitive", color: "bg-orange-100 text-orange-800 border-orange-200" },
-  standard: { label: "Standard", color: "bg-green-100 text-green-800 border-green-200" },
+  critical: { label: "Critical", color: "border-red-200 bg-red-50 text-red-700" },
+  sensitive: { label: "Sensitive", color: "border-orange-200 bg-orange-50 text-orange-700" },
+  standard: { label: "Standard", color: "border-green-200 bg-green-50 text-green-700" },
 };
 
 export default function NewRequestPage() {
@@ -136,165 +142,169 @@ export default function NewRequestPage() {
     <ProtectedLayout>
       <div className="max-w-2xl mx-auto space-y-6">
         <div>
-          <h1 className="text-2xl font-bold text-gray-900">
+          <h1 className="text-2xl font-bold text-slate-900">
             Request New Access
           </h1>
-          <p className="text-gray-600">
+          <p className="text-slate-600">
             Submit a request for access to an application role
           </p>
         </div>
 
-        <form onSubmit={handleSubmit} className="card space-y-6">
-          {error && (
-            <div className="p-3 bg-red-50 border border-red-200 rounded-md text-red-700 text-sm">
-              {error}
-            </div>
-          )}
+        <Card>
+          <CardHeader>
+            <form id="access-request-form" onSubmit={handleSubmit} className="space-y-6">
+              {error && (
+                <div className="p-3 bg-red-50 border border-red-200 rounded-md text-red-700 text-sm">
+                  {error}
+                </div>
+              )}
 
-          <div>
-            <label htmlFor="application" className="label">
-              Application
-            </label>
-            {loading ? (
-              <div className="input bg-gray-100">Loading...</div>
-            ) : (
-              <select
-                id="application"
-                value={selectedApp}
-                onChange={(e) => {
-                  setSelectedApp(e.target.value);
-                  setSelectedRole("");
-                }}
-                className="input"
-                required
-              >
-                <option value="">Select an application</option>
-                {applications.map((app) => (
-                  <option key={app.id} value={app.id}>
-                    {app.name}
-                  </option>
-                ))}
-              </select>
-            )}
-          </div>
-
-          <div>
-            <label htmlFor="role" className="label">
-              Role
-            </label>
-            {(() => {
-              const availableRoles = roles.filter((role) => !myRoleIds.has(role.id));
-              return (
-                <>
+              <div className="space-y-2">
+                <Label htmlFor="application">Application</Label>
+                {loading ? (
+                  <div className="flex h-9 w-full rounded-md border border-input bg-slate-100 px-3 py-2 text-sm text-muted-foreground">
+                    Loading...
+                  </div>
+                ) : (
                   <select
-                    id="role"
-                    value={selectedRole}
-                    onChange={(e) => setSelectedRole(e.target.value)}
-                    className="input"
+                    id="application"
+                    value={selectedApp}
+                    onChange={(e) => {
+                      setSelectedApp(e.target.value);
+                      setSelectedRole("");
+                    }}
+                    className="flex h-9 w-full rounded-md border border-input bg-transparent px-3 py-2 text-sm shadow-sm focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50"
                     required
-                    disabled={!selectedApp || availableRoles.length === 0}
                   >
-                    <option value="">
-                      {!selectedApp
-                        ? "Select an application first"
-                        : availableRoles.length === 0
-                        ? "No roles available to request"
-                        : "Select a role"}
-                    </option>
-                    {availableRoles.map((role) => (
-                      <option key={role.id} value={role.id}>
-                        {role.description || role.name}
+                    <option value="">Select an application</option>
+                    {applications.map((app) => (
+                      <option key={app.id} value={app.id}>
+                        {app.name}
                       </option>
                     ))}
                   </select>
-                  {selectedApp && availableRoles.length === 0 && roles.length > 0 && (
-                    <p className="mt-1 text-sm text-amber-600">
-                      You already have access to all roles in this application
-                    </p>
-                  )}
-                </>
-              );
-            })()}
-          </div>
-
-          <div>
-            <label htmlFor="justification" className="label">
-              Justification
-            </label>
-            <textarea
-              id="justification"
-              value={justification}
-              onChange={(e) => setJustification(e.target.value)}
-              className="input min-h-[100px]"
-              placeholder="Explain why you need this access..."
-              required
-            />
-          </div>
-
-          {selectedAppDetails && (
-            <div>
-              <label className="label">Access Duration</label>
-              <div className="mb-2">
-                <span className={`inline-flex items-center text-xs px-2 py-1 rounded-full border ${criticalityInfo[selectedAppDetails.criticality_level || "standard"].color}`}>
-                  {criticalityInfo[selectedAppDetails.criticality_level || "standard"].label} System
-                </span>
+                )}
               </div>
+
               <div className="space-y-2">
-                {getExpirationOptions(selectedAppDetails).map((option) => (
-                  <label
-                    key={option.hours}
-                    className={`flex items-center p-3 border rounded-lg cursor-pointer transition-colors ${
-                      selectedExpirationHours === option.hours
-                        ? "border-blue-500 bg-blue-50"
-                        : "border-gray-200 hover:border-gray-300"
-                    }`}
-                  >
-                    <input
-                      type="radio"
-                      name="expiration"
-                      value={option.hours}
-                      checked={selectedExpirationHours === option.hours}
-                      onChange={() => setSelectedExpirationHours(option.hours)}
-                      className="h-4 w-4 text-blue-600 border-gray-300 focus:ring-blue-500"
-                    />
-                    <span className="ml-3 text-sm text-gray-900">
-                      {option.label}
-                      {option.is_default && (
-                        <span className="ml-2 text-xs text-gray-500">(recommended)</span>
+                <Label htmlFor="role">Role</Label>
+                {(() => {
+                  const availableRoles = roles.filter((role) => !myRoleIds.has(role.id));
+                  return (
+                    <>
+                      <select
+                        id="role"
+                        value={selectedRole}
+                        onChange={(e) => setSelectedRole(e.target.value)}
+                        className="flex h-9 w-full rounded-md border border-input bg-transparent px-3 py-2 text-sm shadow-sm focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50"
+                        required
+                        disabled={!selectedApp || availableRoles.length === 0}
+                      >
+                        <option value="">
+                          {!selectedApp
+                            ? "Select an application first"
+                            : availableRoles.length === 0
+                            ? "No roles available to request"
+                            : "Select a role"}
+                        </option>
+                        {availableRoles.map((role) => (
+                          <option key={role.id} value={role.id}>
+                            {role.description || role.name}
+                          </option>
+                        ))}
+                      </select>
+                      {selectedApp && availableRoles.length === 0 && roles.length > 0 && (
+                        <p className="mt-1 text-sm text-amber-600">
+                          You already have access to all roles in this application
+                        </p>
                       )}
-                    </span>
-                  </label>
-                ))}
+                    </>
+                  );
+                })()}
               </div>
-              <p className="mt-2 text-xs text-gray-500">
-                Access will automatically expire after the selected duration
-              </p>
-            </div>
-          )}
 
-          <div className="flex gap-3">
-            <button
-              type="submit"
-              disabled={
-                submitting ||
-                !selectedApp ||
-                !selectedRole ||
-                !justification.trim() ||
-                !selectedExpirationHours
-              }
-              className="btn-primary flex-1 disabled:opacity-50 disabled:cursor-not-allowed"
-            >
-              {submitting ? "Submitting..." : "Submit Request"}
-            </button>
-            <button
-              type="button"
-              onClick={() => router.back()}
-              className="btn-secondary"
-            >
-              Cancel
-            </button>
-          </div>
-        </form>
+              <div className="space-y-2">
+                <Label htmlFor="justification">Justification</Label>
+                <Textarea
+                  id="justification"
+                  value={justification}
+                  onChange={(e) => setJustification(e.target.value)}
+                  className="min-h-[100px]"
+                  placeholder="Explain why you need this access..."
+                  required
+                />
+              </div>
+
+              {selectedAppDetails && (
+                <div className="space-y-2">
+                  <Label>Access Duration</Label>
+                  <div className="mb-2">
+                    <Badge
+                      variant="outline"
+                      className={cn(criticalityInfo[selectedAppDetails.criticality_level || "standard"].color)}
+                    >
+                      {criticalityInfo[selectedAppDetails.criticality_level || "standard"].label} System
+                    </Badge>
+                  </div>
+                  <div className="space-y-2">
+                    {getExpirationOptions(selectedAppDetails).map((option) => (
+                      <label
+                        key={option.hours}
+                        className={cn(
+                          "flex items-center p-3 border rounded-lg cursor-pointer transition-colors",
+                          selectedExpirationHours === option.hours
+                            ? "border-indigo-500 bg-indigo-50"
+                            : "border-slate-200 hover:border-slate-300"
+                        )}
+                      >
+                        <input
+                          type="radio"
+                          name="expiration"
+                          value={option.hours}
+                          checked={selectedExpirationHours === option.hours}
+                          onChange={() => setSelectedExpirationHours(option.hours)}
+                          className="h-4 w-4 text-indigo-600 border-slate-300 focus:ring-indigo-500"
+                        />
+                        <span className="ml-3 text-sm text-slate-900">
+                          {option.label}
+                          {option.is_default && (
+                            <span className="ml-2 text-xs text-slate-500">(recommended)</span>
+                          )}
+                        </span>
+                      </label>
+                    ))}
+                  </div>
+                  <p className="mt-2 text-xs text-slate-500">
+                    Access will automatically expire after the selected duration
+                  </p>
+                </div>
+              )}
+
+              <div className="flex gap-3">
+                <Button
+                  type="submit"
+                  className="flex-1"
+                  disabled={
+                    submitting ||
+                    !selectedApp ||
+                    !selectedRole ||
+                    !justification.trim() ||
+                    !selectedExpirationHours
+                  }
+                >
+                  {submitting ? "Submitting..." : "Submit Request"}
+                </Button>
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={() => router.back()}
+                >
+                  Cancel
+                </Button>
+              </div>
+            </form>
+          </CardHeader>
+        </Card>
       </div>
     </ProtectedLayout>
   );

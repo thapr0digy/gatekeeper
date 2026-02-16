@@ -9,6 +9,23 @@ import {
   denyAccessRequest,
 } from "@/lib/api";
 import { AccessRequest } from "@/lib/types";
+import { Card, CardContent } from "@/components/ui/card";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Avatar, AvatarFallback } from "@/components/ui/avatar";
+import { Skeleton } from "@/components/ui/skeleton";
+import { Separator } from "@/components/ui/separator";
+import { CheckCircle } from "lucide-react";
+
+function getInitials(firstName?: string, lastName?: string, email?: string): string {
+  if (firstName && lastName) {
+    return `${firstName[0]}${lastName[0]}`.toUpperCase();
+  }
+  if (email) {
+    return email[0].toUpperCase();
+  }
+  return "?";
+}
 
 function ApprovalTypeBadge({ request, currentUserId }: { request: AccessRequest; currentUserId: string }) {
   const isManager = request.requester?.manager_id === currentUserId;
@@ -17,14 +34,14 @@ function ApprovalTypeBadge({ request, currentUserId }: { request: AccessRequest;
   return (
     <div className="flex gap-2">
       {isManager && request.manager_status === "pending" && (
-        <span className="inline-flex items-center px-2 py-1 rounded-full text-xs font-medium bg-blue-100 text-blue-800">
+        <Badge className="bg-indigo-100 text-indigo-800 border-transparent hover:bg-indigo-100">
           Manager Approval
-        </span>
+        </Badge>
       )}
       {isOwner && request.owner_status === "pending" && (
-        <span className="inline-flex items-center px-2 py-1 rounded-full text-xs font-medium bg-orange-100 text-orange-800">
+        <Badge className="bg-orange-100 text-orange-800 border-transparent hover:bg-orange-100">
           System Owner Approval
-        </span>
+        </Badge>
       )}
     </div>
   );
@@ -35,7 +52,7 @@ function ApprovalProgress({ request }: { request: AccessRequest }) {
   const needsOwner = request.role?.application?.owner_ids != null && request.role?.application?.owner_ids.length > 0;
 
   if (!needsManager && !needsOwner) {
-    return <span className="text-xs text-gray-500">Admin approval only</span>;
+    return <span className="text-xs text-slate-500">Admin approval only</span>;
   }
 
   return (
@@ -47,7 +64,7 @@ function ApprovalProgress({ request }: { request: AccessRequest }) {
           ) : request.manager_status === "rejected" ? (
             <span className="text-red-600">Manager rejected</span>
           ) : (
-            <span className="text-gray-500">Awaiting manager</span>
+            <span className="text-slate-500">Awaiting manager</span>
           )}
         </div>
       )}
@@ -58,11 +75,40 @@ function ApprovalProgress({ request }: { request: AccessRequest }) {
           ) : request.owner_status === "rejected" ? (
             <span className="text-red-600">Owner rejected</span>
           ) : (
-            <span className="text-gray-500">Awaiting owner</span>
+            <span className="text-slate-500">Awaiting owner</span>
           )}
         </div>
       )}
     </div>
+  );
+}
+
+function ApprovalCardSkeleton() {
+  return (
+    <Card>
+      <CardContent className="p-6">
+        <div className="flex items-start justify-between">
+          <div className="flex items-center gap-3">
+            <Skeleton className="h-10 w-10 rounded-full" />
+            <div className="space-y-2">
+              <Skeleton className="h-4 w-32" />
+              <Skeleton className="h-3 w-48" />
+            </div>
+          </div>
+          <Skeleton className="h-3 w-20" />
+        </div>
+        <div className="mt-4">
+          <Skeleton className="h-20 w-full rounded-md" />
+        </div>
+        <div className="mt-3">
+          <Skeleton className="h-3 w-3/4" />
+        </div>
+        <div className="mt-4 flex gap-2">
+          <Skeleton className="h-9 w-24" />
+          <Skeleton className="h-9 w-20" />
+        </div>
+      </CardContent>
+    </Card>
   );
 }
 
@@ -115,58 +161,85 @@ export default function ApprovalsPage() {
     <ProtectedLayout>
       <div className="space-y-6">
         <div>
-          <h1 className="text-2xl font-bold text-gray-900">Pending Approvals</h1>
-          <p className="text-gray-600">Review and approve access requests</p>
+          <div className="flex items-center gap-3">
+            <h1 className="text-2xl font-semibold tracking-tight text-slate-900">
+              Pending Approvals
+            </h1>
+            {!loading && (
+              <Badge variant="secondary">{requests.length}</Badge>
+            )}
+          </div>
+          <p className="text-sm text-slate-500 mt-1">
+            Review and approve access requests from your team
+          </p>
         </div>
 
-        <div className="card">
-          {loading ? (
-            <div className="text-center py-8">
-              <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-blue-600 mx-auto"></div>
-            </div>
-          ) : requests.length === 0 ? (
-            <div className="text-center py-8 text-gray-500">
+        <Separator />
+
+        {loading ? (
+          <div className="space-y-4">
+            <ApprovalCardSkeleton />
+            <ApprovalCardSkeleton />
+            <ApprovalCardSkeleton />
+          </div>
+        ) : requests.length === 0 ? (
+          <div className="flex flex-col items-center justify-center py-16 text-center">
+            <CheckCircle className="h-12 w-12 text-slate-300" />
+            <h3 className="mt-4 text-lg font-medium text-slate-900">
               No pending approvals
-            </div>
-          ) : (
-            <div className="space-y-4">
-              {requests.map((request) => (
-                <div
-                  key={request.id}
-                  className="border border-gray-200 rounded-lg p-4"
-                >
+            </h3>
+            <p className="mt-1 text-sm text-slate-500">
+              You are all caught up. New requests will appear here.
+            </p>
+          </div>
+        ) : (
+          <div className="space-y-4">
+            {requests.map((request) => (
+              <Card key={request.id}>
+                <CardContent className="p-6">
                   <div className="flex items-start justify-between">
-                    <div>
-                      <div className="flex items-center gap-3">
-                        <h3 className="font-medium text-gray-900">
-                          {request.requester?.first_name
-                            ? `${request.requester.first_name} ${request.requester.last_name}`
-                            : request.requester?.email}
-                        </h3>
-                        {user && <ApprovalTypeBadge request={request} currentUserId={user.id} />}
+                    <div className="flex items-center gap-3">
+                      <Avatar>
+                        <AvatarFallback className="bg-indigo-100 text-indigo-700 font-medium">
+                          {getInitials(
+                            request.requester?.first_name,
+                            request.requester?.last_name,
+                            request.requester?.email
+                          )}
+                        </AvatarFallback>
+                      </Avatar>
+                      <div>
+                        <div className="flex items-center gap-2">
+                          <span className="font-medium text-slate-900">
+                            {request.requester?.first_name
+                              ? `${request.requester.first_name} ${request.requester.last_name}`
+                              : request.requester?.email}
+                          </span>
+                          {user && <ApprovalTypeBadge request={request} currentUserId={user.id} />}
+                        </div>
+                        <p className="text-sm text-slate-500">
+                          {request.requester?.email}
+                          {request.requester?.department &&
+                            ` \u00B7 ${request.requester.department}`}
+                        </p>
                       </div>
-                      <p className="text-sm text-gray-600">
-                        {request.requester?.email}
-                        {request.requester?.department &&
-                          ` • ${request.requester.department}`}
-                      </p>
                     </div>
-                    <div className="text-right text-sm text-gray-500">
+                    <span className="text-sm text-slate-500">
                       {new Date(request.requested_at || request.created_at).toLocaleDateString()}
-                    </div>
+                    </span>
                   </div>
 
-                  <div className="mt-3 p-3 bg-gray-50 rounded-md">
+                  <div className="mt-4 rounded-md bg-slate-50 p-3">
                     <div className="flex items-center gap-2 text-sm">
-                      <span className="font-medium">Requesting:</span>
-                      <span className="text-blue-600">
+                      <span className="font-medium text-slate-700">Requesting:</span>
+                      <span className="font-medium text-indigo-600">
                         {request.role?.name}
                       </span>
-                      <span className="text-gray-400">on</span>
-                      <span>{request.role?.application?.name}</span>
+                      <span className="text-slate-400">on</span>
+                      <span className="text-slate-900">{request.role?.application?.name}</span>
                     </div>
                     {request.expires_at && (
-                      <div className="text-sm text-gray-500 mt-1">
+                      <div className="text-sm text-slate-500 mt-1">
                         Expires:{" "}
                         {new Date(request.expires_at).toLocaleDateString()}
                       </div>
@@ -177,33 +250,35 @@ export default function ApprovalsPage() {
                   </div>
 
                   <div className="mt-3">
-                    <p className="text-sm text-gray-700">
+                    <p className="text-sm text-slate-700">
                       <span className="font-medium">Justification:</span>{" "}
                       {request.justification}
                     </p>
                   </div>
 
                   <div className="mt-4 flex gap-2">
-                    <button
+                    <Button
+                      variant="default"
+                      size="sm"
                       onClick={() => handleApprove(request.id)}
                       disabled={processing === request.id}
-                      className="btn-success"
                     >
                       {processing === request.id ? "..." : "Approve"}
-                    </button>
-                    <button
+                    </Button>
+                    <Button
+                      variant="destructive"
+                      size="sm"
                       onClick={() => handleDeny(request.id)}
                       disabled={processing === request.id}
-                      className="btn-danger"
                     >
                       {processing === request.id ? "..." : "Deny"}
-                    </button>
+                    </Button>
                   </div>
-                </div>
-              ))}
-            </div>
-          )}
-        </div>
+                </CardContent>
+              </Card>
+            ))}
+          </div>
+        )}
       </div>
     </ProtectedLayout>
   );

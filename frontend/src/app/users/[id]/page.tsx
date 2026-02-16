@@ -3,9 +3,29 @@
 import { useEffect, useState } from "react";
 import { useParams } from "next/navigation";
 import Link from "next/link";
+import { ArrowLeft } from "lucide-react";
 import { ProtectedLayout } from "@/components/protected-layout";
 import { getUser, getDirectReports, getUserRoles } from "@/lib/api";
 import { User, Role } from "@/lib/types";
+import { Button } from "@/components/ui/button";
+import { Badge } from "@/components/ui/badge";
+import { Skeleton } from "@/components/ui/skeleton";
+import { Avatar, AvatarFallback } from "@/components/ui/avatar";
+import { Separator } from "@/components/ui/separator";
+import {
+  Card,
+  CardHeader,
+  CardContent,
+  CardTitle,
+} from "@/components/ui/card";
+import {
+  Table,
+  TableHeader,
+  TableBody,
+  TableRow,
+  TableHead,
+  TableCell,
+} from "@/components/ui/table";
 
 export default function UserProfilePage() {
   const params = useParams();
@@ -66,8 +86,23 @@ export default function UserProfilePage() {
   if (loading) {
     return (
       <ProtectedLayout>
-        <div className="flex items-center justify-center min-h-[400px]">
-          <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-blue-600"></div>
+        <div className="space-y-6">
+          <div className="flex items-center gap-4">
+            <Skeleton className="h-9 w-9 rounded-md" />
+            <div className="space-y-2">
+              <Skeleton className="h-7 w-48" />
+              <Skeleton className="h-4 w-32" />
+            </div>
+          </div>
+          <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+            <div className="lg:col-span-2">
+              <Skeleton className="h-64 w-full rounded-lg" />
+            </div>
+            <div className="space-y-6">
+              <Skeleton className="h-40 w-full rounded-lg" />
+              <Skeleton className="h-32 w-full rounded-lg" />
+            </div>
+          </div>
         </div>
       </ProtectedLayout>
     );
@@ -77,12 +112,14 @@ export default function UserProfilePage() {
     return (
       <ProtectedLayout>
         <div className="space-y-6">
-          <div className="card text-center py-8">
-            <p className="text-red-600">{error || "User not found"}</p>
-            <Link href="/users" className="btn-secondary mt-4 inline-block">
-              Back to Users
-            </Link>
-          </div>
+          <Card className="text-center py-8">
+            <CardContent>
+              <p className="text-red-600">{error || "User not found"}</p>
+              <Button variant="outline" className="mt-4" asChild>
+                <Link href="/users">Back to Users</Link>
+              </Button>
+            </CardContent>
+          </Card>
         </div>
       </ProtectedLayout>
     );
@@ -91,218 +128,231 @@ export default function UserProfilePage() {
   return (
     <ProtectedLayout>
       <div className="space-y-6">
-        {/* Header */}
-        <div className="flex items-center gap-4">
-          <Link
-            href="/users"
-            className="text-gray-500 hover:text-gray-700"
-          >
-            <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 19l-7-7 7-7" />
-            </svg>
-          </Link>
+        {/* Breadcrumb Header */}
+        <div className="flex items-center gap-3">
+          <Button variant="ghost" size="icon" asChild>
+            <Link href="/users">
+              <ArrowLeft className="h-5 w-5" />
+            </Link>
+          </Button>
           <div>
-            <h1 className="text-2xl font-bold text-gray-900">
+            <h1 className="text-2xl font-semibold tracking-tight text-slate-900">
               {user.first_name ? `${user.first_name} ${user.last_name}` : user.email}
             </h1>
-            <p className="text-gray-600">{user.job_title || "No job title"}</p>
+            <p className="text-sm text-slate-500">{user.job_title || "No job title"}</p>
           </div>
         </div>
 
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-          {/* User Info Card */}
-          <div className="lg:col-span-2 card">
-            <h2 className="text-lg font-semibold text-gray-900 mb-4">User Information</h2>
-
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-              <div>
-                <p className="text-sm text-gray-500">Email</p>
-                <p className="font-medium">{user.email}</p>
-              </div>
-              <div>
-                <p className="text-sm text-gray-500">Department</p>
-                <p className="font-medium">{user.department || "-"}</p>
-              </div>
-              <div>
-                <p className="text-sm text-gray-500">Job Title</p>
-                <p className="font-medium">{user.job_title || "-"}</p>
-              </div>
-              <div>
-                <p className="text-sm text-gray-500">GitHub Username</p>
-                <p className="font-medium">{user.github_username || "-"}</p>
-              </div>
-              <div>
-                <p className="text-sm text-gray-500">Status</p>
-                <span
-                  className={`badge ${
-                    user.is_active
-                      ? "bg-green-100 text-green-800"
-                      : "bg-red-100 text-red-800"
-                  }`}
-                >
-                  {user.is_active ? "Active" : "Inactive"}
-                </span>
-              </div>
-              <div>
-                <p className="text-sm text-gray-500">Role</p>
-                {user.is_admin ? (
-                  <span className="badge bg-purple-100 text-purple-800">Admin</span>
-                ) : (
-                  <span className="text-gray-600">Standard User</span>
-                )}
-              </div>
-            </div>
-
-            {/* Manager Section */}
-            {manager && (
-              <div className="mt-6 pt-6 border-t border-gray-200">
-                <h3 className="text-sm font-medium text-gray-500 mb-2">Reports To</h3>
-                <Link
-                  href={`/users/${manager.id}`}
-                  className="flex items-center gap-3 p-3 rounded-lg hover:bg-gray-50 transition-colors"
-                >
-                  <div className="w-10 h-10 rounded-full bg-blue-100 flex items-center justify-center text-sm font-medium text-blue-600">
-                    {manager.first_name?.[0]}{manager.last_name?.[0]}
+          {/* Profile Card */}
+          <Card className="lg:col-span-2">
+            <CardHeader>
+              <CardTitle className="text-lg font-semibold text-slate-900">User Information</CardTitle>
+            </CardHeader>
+            <CardContent>
+              <div className="flex items-start gap-5 mb-6">
+                <Avatar className="h-16 w-16">
+                  <AvatarFallback className="bg-indigo-100 text-indigo-700 text-lg font-semibold">
+                    {user.first_name?.[0]}{user.last_name?.[0]}
+                  </AvatarFallback>
+                </Avatar>
+                <div className="space-y-1">
+                  <p className="text-lg font-semibold text-slate-900">
+                    {user.first_name ? `${user.first_name} ${user.last_name}` : user.email}
+                  </p>
+                  <p className="text-sm text-slate-500">{user.email}</p>
+                  <div className="flex items-center gap-2 pt-1">
+                    <Badge className={
+                      user.is_active
+                        ? "bg-green-100 text-green-800 border-green-200 hover:bg-green-100"
+                        : "bg-red-100 text-red-800 border-red-200 hover:bg-red-100"
+                    }>
+                      {user.is_active ? "Active" : "Inactive"}
+                    </Badge>
+                    {user.is_admin && (
+                      <Badge className="bg-purple-100 text-purple-800 border-purple-200 hover:bg-purple-100">
+                        Admin
+                      </Badge>
+                    )}
                   </div>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <div>
+                  <p className="text-sm text-slate-500">Department</p>
+                  <p className="font-medium text-slate-900">{user.department || "-"}</p>
+                </div>
+                <div>
+                  <p className="text-sm text-slate-500">Job Title</p>
+                  <p className="font-medium text-slate-900">{user.job_title || "-"}</p>
+                </div>
+                <div>
+                  <p className="text-sm text-slate-500">GitHub Username</p>
+                  <p className="font-medium text-slate-900">{user.github_username || "-"}</p>
+                </div>
+              </div>
+
+              {/* Manager Section */}
+              {manager && (
+                <>
+                  <Separator className="my-6" />
                   <div>
-                    <p className="font-medium text-gray-900">
-                      {manager.first_name} {manager.last_name}
-                    </p>
-                    <p className="text-sm text-gray-500">{manager.job_title || manager.email}</p>
+                    <h3 className="text-sm font-medium text-slate-500 mb-3">Reports To</h3>
+                    <Link
+                      href={`/users/${manager.id}`}
+                      className="flex items-center gap-3 p-3 rounded-lg hover:bg-slate-50 transition-colors"
+                    >
+                      <Avatar className="h-10 w-10">
+                        <AvatarFallback className="bg-indigo-100 text-indigo-700 text-sm font-medium">
+                          {manager.first_name?.[0]}{manager.last_name?.[0]}
+                        </AvatarFallback>
+                      </Avatar>
+                      <div>
+                        <p className="font-medium text-slate-900">
+                          {manager.first_name} {manager.last_name}
+                        </p>
+                        <p className="text-sm text-slate-500">{manager.job_title || manager.email}</p>
+                      </div>
+                    </Link>
                   </div>
-                </Link>
-              </div>
-            )}
-          </div>
+                </>
+              )}
+            </CardContent>
+          </Card>
 
           {/* Sidebar */}
           <div className="space-y-6">
             {/* Direct Reports Card */}
-            <div className="card">
-              <h2 className="text-lg font-semibold text-gray-900 mb-4">
-                Direct Reports ({directReports.length})
-              </h2>
-              {directReports.length === 0 ? (
-                <p className="text-gray-500 text-sm">No direct reports</p>
-              ) : (
-                <div className="space-y-2">
-                  {directReports.map((report) => (
-                    <Link
-                      key={report.id}
-                      href={`/users/${report.id}`}
-                      className="flex items-center gap-3 p-2 rounded-lg hover:bg-gray-50 transition-colors"
-                    >
-                      <div className="w-8 h-8 rounded-full bg-gray-200 flex items-center justify-center text-xs font-medium text-gray-600">
-                        {report.first_name?.[0]}{report.last_name?.[0]}
-                      </div>
-                      <div className="min-w-0 flex-1">
-                        <p className="font-medium text-gray-900 text-sm truncate">
-                          {report.first_name} {report.last_name}
-                        </p>
-                        <p className="text-xs text-gray-500 truncate">
-                          {report.job_title || report.email}
-                        </p>
-                      </div>
-                    </Link>
-                  ))}
-                </div>
-              )}
-            </div>
+            <Card>
+              <CardHeader>
+                <CardTitle className="text-lg font-semibold text-slate-900">
+                  Direct Reports ({directReports.length})
+                </CardTitle>
+              </CardHeader>
+              <CardContent>
+                {directReports.length === 0 ? (
+                  <p className="text-slate-500 text-sm">No direct reports</p>
+                ) : (
+                  <div className="space-y-2">
+                    {directReports.map((report) => (
+                      <Link
+                        key={report.id}
+                        href={`/users/${report.id}`}
+                        className="flex items-center gap-3 p-2 rounded-lg hover:bg-slate-50 transition-colors"
+                      >
+                        <Avatar className="h-8 w-8">
+                          <AvatarFallback className="bg-slate-100 text-slate-600 text-xs font-medium">
+                            {report.first_name?.[0]}{report.last_name?.[0]}
+                          </AvatarFallback>
+                        </Avatar>
+                        <div className="min-w-0 flex-1">
+                          <p className="font-medium text-slate-900 text-sm truncate">
+                            {report.first_name} {report.last_name}
+                          </p>
+                          <p className="text-xs text-slate-500 truncate">
+                            {report.job_title || report.email}
+                          </p>
+                        </div>
+                      </Link>
+                    ))}
+                  </div>
+                )}
+              </CardContent>
+            </Card>
 
-            {/* Timestamps */}
-            <div className="card">
-              <h2 className="text-lg font-semibold text-gray-900 mb-4">Activity</h2>
-              <div className="space-y-3 text-sm">
-                <div>
-                  <p className="text-gray-500">Created</p>
-                  <p className="font-medium">
-                    {new Date(user.created_at).toLocaleDateString("en-US", {
-                      year: "numeric",
-                      month: "long",
-                      day: "numeric",
-                    }) + " " + new Date(user.created_at).toLocaleTimeString("en-US", {
-                      hour: "2-digit",
-                      minute: "2-digit",
-                      second: "2-digit",
-                      hour12: true,
-                    })}
-                  </p>
+            {/* Activity Card */}
+            <Card>
+              <CardHeader>
+                <CardTitle className="text-lg font-semibold text-slate-900">Activity</CardTitle>
+              </CardHeader>
+              <CardContent>
+                <div className="space-y-3 text-sm">
+                  <div>
+                    <p className="text-slate-500">Created</p>
+                    <p className="font-medium text-slate-900 font-mono text-xs">
+                      {new Date(user.created_at).toLocaleDateString("en-US", {
+                        year: "numeric",
+                        month: "long",
+                        day: "numeric",
+                      }) + " " + new Date(user.created_at).toLocaleTimeString("en-US", {
+                        hour: "2-digit",
+                        minute: "2-digit",
+                        second: "2-digit",
+                        hour12: true,
+                      })}
+                    </p>
+                  </div>
+                  <div>
+                    <p className="text-slate-500">Last Updated</p>
+                    <p className="font-medium text-slate-900 font-mono text-xs">
+                      {new Date(user.updated_at).toLocaleDateString("en-US", {
+                        year: "numeric",
+                        month: "long",
+                        day: "numeric",
+                      }) + " " + new Date(user.updated_at).toLocaleTimeString("en-US", {
+                        hour: "2-digit",
+                        minute: "2-digit",
+                        second: "2-digit",
+                        hour12: true,
+                      })}
+                    </p>
+                  </div>
                 </div>
-                <div>
-                  <p className="text-gray-500">Last Updated</p>
-                  <p className="font-medium">
-                    {new Date(user.updated_at).toLocaleDateString("en-US", {
-                      year: "numeric",
-                      month: "long",
-                      day: "numeric",
-                    }) + " " + new Date(user.updated_at).toLocaleTimeString("en-US", {
-                      hour: "2-digit",
-                      minute: "2-digit",
-                      second: "2-digit",
-                      hour12: true,
-                    })}
-                  </p>
-                </div>
-              </div>
-            </div>
+              </CardContent>
+            </Card>
           </div>
         </div>
 
         {/* Assigned Roles Card */}
-        <div className="card">
-          <h2 className="text-lg font-semibold text-gray-900 mb-4">
-            Assigned Roles ({roles.length})
-          </h2>
-          {roles.length === 0 ? (
-            <p className="text-gray-500">No roles assigned to this user</p>
-          ) : (
-            <div className="overflow-x-auto">
-              <table className="min-w-full divide-y divide-gray-200">
-                <thead>
-                  <tr>
-                    <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase">
-                      Role
-                    </th>
-                    <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase">
-                      Application
-                    </th>
-                    <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase">
-                      Status
-                    </th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-gray-200">
+        <Card>
+          <CardHeader>
+            <CardTitle className="text-lg font-semibold text-slate-900">
+              Assigned Roles ({roles.length})
+            </CardTitle>
+          </CardHeader>
+          <CardContent>
+            {roles.length === 0 ? (
+              <p className="text-slate-500">No roles assigned to this user</p>
+            ) : (
+              <Table>
+                <TableHeader>
+                  <TableRow>
+                    <TableHead className="text-xs uppercase text-slate-500">Role</TableHead>
+                    <TableHead className="text-xs uppercase text-slate-500">Application</TableHead>
+                    <TableHead className="text-xs uppercase text-slate-500">Status</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
                   {roles.map((role) => (
-                    <tr key={role.id} className="hover:bg-gray-50">
-                      <td className="px-4 py-3">
+                    <TableRow key={role.id}>
+                      <TableCell>
                         <div>
-                          <p className="font-medium text-gray-900">{role.name}</p>
+                          <p className="font-medium text-slate-900">{role.name}</p>
                           {role.description && (
-                            <p className="text-sm text-gray-500">{role.description}</p>
+                            <p className="text-sm text-slate-500">{role.description}</p>
                           )}
                         </div>
-                      </td>
-                      <td className="px-4 py-3 text-sm text-gray-500">
+                      </TableCell>
+                      <TableCell className="text-sm text-slate-500">
                         {role.application?.name || "-"}
-                      </td>
-                      <td className="px-4 py-3">
-                        <span
-                          className={`badge ${
-                            role.is_active
-                              ? "bg-green-100 text-green-800"
-                              : "bg-gray-100 text-gray-800"
-                          }`}
-                        >
+                      </TableCell>
+                      <TableCell>
+                        <Badge className={
+                          role.is_active
+                            ? "bg-green-100 text-green-800 border-green-200 hover:bg-green-100"
+                            : "bg-slate-100 text-slate-800 border-slate-200 hover:bg-slate-100"
+                        }>
                           {role.is_active ? "Active" : "Inactive"}
-                        </span>
-                      </td>
-                    </tr>
+                        </Badge>
+                      </TableCell>
+                    </TableRow>
                   ))}
-                </tbody>
-              </table>
-            </div>
-          )}
-        </div>
+                </TableBody>
+              </Table>
+            )}
+          </CardContent>
+        </Card>
       </div>
     </ProtectedLayout>
   );

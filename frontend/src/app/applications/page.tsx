@@ -26,6 +26,37 @@ import {
   BUSINESS_CRITICALITY_OPTIONS,
   calculateCriticality
 } from "@/lib/types";
+import { cn } from "@/lib/utils";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent } from "@/components/ui/card";
+import { Badge } from "@/components/ui/badge";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Textarea } from "@/components/ui/textarea";
+import { Checkbox } from "@/components/ui/checkbox";
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+  DialogDescription,
+  DialogFooter,
+} from "@/components/ui/dialog";
+import {
+  DropdownMenu,
+  DropdownMenuTrigger,
+  DropdownMenuContent,
+  DropdownMenuItem,
+} from "@/components/ui/dropdown-menu";
+import {
+  MoreHorizontal,
+  ChevronDown,
+  ChevronUp,
+  Pencil,
+  Trash2,
+  Plus,
+  Loader2,
+} from "lucide-react";
 
 const appTypeLabels: Record<Application["app_type"], string> = {
   github: "GitHub",
@@ -242,8 +273,7 @@ export default function ApplicationsPage() {
     );
   };
 
-  const openEditModal = async (app: Application, e: React.MouseEvent) => {
-    e.stopPropagation();
+  const openEditModal = async (app: Application) => {
     setEditingApp(app);
     setEditName(app.name);
     setEditDescription(app.description || "");
@@ -284,8 +314,7 @@ export default function ApplicationsPage() {
     setEditError("");
   };
 
-  const openDeleteModal = (app: Application, e: React.MouseEvent) => {
-    e.stopPropagation();
+  const openDeleteModal = (app: Application) => {
     setDeletingApp(app);
     setDeleteError("");
     setShowDeleteModal(true);
@@ -346,123 +375,143 @@ export default function ApplicationsPage() {
     await fetchApplications();
   };
 
-  const criticalityLabels: Record<CriticalityLevel, { label: string; color: string }> = {
-    critical: { label: "Critical", color: "bg-red-100 text-red-800" },
-    sensitive: { label: "Sensitive", color: "bg-orange-100 text-orange-800" },
-    standard: { label: "Standard", color: "bg-green-100 text-green-800" },
+  const criticalityBadgeClass: Record<CriticalityLevel, string> = {
+    critical: "bg-red-100 text-red-800",
+    sensitive: "bg-orange-100 text-orange-800",
+    standard: "bg-green-100 text-green-800",
   };
 
+  const criticalityLabel: Record<CriticalityLevel, string> = {
+    critical: "Critical",
+    sensitive: "Sensitive",
+    standard: "Standard",
+  };
 
   return (
     <ProtectedLayout>
       <div className="space-y-6">
+        {/* Page Header */}
         <div className="flex items-center justify-between">
           <div>
-            <h1 className="text-2xl font-bold text-gray-900">Applications</h1>
-            <p className="text-gray-600">
+            <h1 className="text-2xl font-semibold tracking-tight text-slate-900">
+              Applications
+            </h1>
+            <p className="text-sm text-slate-500">
               Browse available applications and their roles
             </p>
           </div>
           {user?.is_admin && (
-            <button onClick={openModal} className="btn-primary">
-              Add
-            </button>
+            <Button variant="default" onClick={openModal}>
+              <Plus className="h-4 w-4" />
+              Add Application
+            </Button>
           )}
         </div>
 
-        <div className="card">
-          {loading ? (
-            <div className="text-center py-8">
-              <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-blue-600 mx-auto"></div>
-            </div>
-          ) : applications.length === 0 ? (
-            <div className="text-center py-8 text-gray-500">
-              No applications configured
-            </div>
-          ) : (
-            <div className="space-y-4">
-              {applications.map((app) => (
-                <div
-                  key={app.id}
-                  className="border border-gray-200 rounded-lg overflow-hidden"
-                >
-                  <div className="px-4 py-3 flex items-center justify-between hover:bg-gray-50 transition-colors">
+        {/* Application List */}
+        {loading ? (
+          <div className="flex items-center justify-center py-12">
+            <Loader2 className="h-8 w-8 animate-spin text-indigo-600" />
+          </div>
+        ) : applications.length === 0 ? (
+          <div className="text-center py-12 text-slate-500">
+            No applications configured
+          </div>
+        ) : (
+          <div className="space-y-4">
+            {applications.map((app) => (
+              <Card key={app.id} className="overflow-hidden">
+                <CardContent className="p-0">
+                  <div className="px-4 py-3 flex items-center justify-between hover:bg-slate-50 transition-colors">
                     <button
                       onClick={() => loadRoles(app.id)}
                       className="flex items-center gap-3 flex-1 text-left"
                     >
-                      <div className="w-10 h-10 rounded-lg bg-blue-100 flex items-center justify-center text-blue-600 font-bold">
+                      <div className="w-10 h-10 rounded-lg bg-indigo-100 flex items-center justify-center text-indigo-600 font-bold text-sm shrink-0">
                         {app.name.charAt(0).toUpperCase()}
                       </div>
-                      <div>
-                        <div className="flex items-center gap-2">
-                          <h3 className="font-medium text-gray-900">
+                      <div className="min-w-0">
+                        <div className="flex items-center gap-2 flex-wrap">
+                          <h3 className="font-medium text-slate-900">
                             {app.name}
                           </h3>
                           {app.criticality_level && (
-                            <span className={`text-xs px-2 py-0.5 rounded-full ${criticalityLabels[app.criticality_level]?.color || criticalityLabels.standard.color}`}>
-                              {criticalityLabels[app.criticality_level]?.label || "Standard"}
-                            </span>
+                            <Badge
+                              variant="secondary"
+                              className={cn(
+                                "border-transparent",
+                                criticalityBadgeClass[app.criticality_level] || criticalityBadgeClass.standard
+                              )}
+                            >
+                              {criticalityLabel[app.criticality_level] || "Standard"}
+                            </Badge>
                           )}
                           {!app.is_active && (
-                            <span className="text-xs px-2 py-0.5 rounded-full bg-gray-100 text-gray-600">
+                            <Badge
+                              variant="secondary"
+                              className="bg-slate-100 text-slate-600 border-transparent"
+                            >
                               Inactive
-                            </span>
+                            </Badge>
                           )}
                         </div>
-                        <p className="text-sm text-gray-500">
+                        <p className="text-sm text-slate-500 truncate">
                           {appTypeLabels[app.app_type]}
-                          {app.description && ` • ${app.description}`}
+                          {app.description && ` \u2022 ${app.description}`}
                         </p>
                       </div>
                     </button>
-                    <div className="flex items-center gap-2">
+
+                    <div className="flex items-center gap-1 shrink-0">
                       {user?.is_admin && (
-                        <>
-                          <button
-                            onClick={(e) => openEditModal(app, e)}
-                            className="p-2 text-gray-400 hover:text-blue-600 hover:bg-blue-50 rounded-md transition-colors"
-                            title="Edit application"
-                          >
-                            <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z" />
-                            </svg>
-                          </button>
-                          <button
-                            onClick={(e) => openDeleteModal(app, e)}
-                            className="p-2 text-gray-400 hover:text-red-600 hover:bg-red-50 rounded-md transition-colors"
-                            title="Delete application"
-                          >
-                            <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
-                            </svg>
-                          </button>
-                        </>
+                        <DropdownMenu>
+                          <DropdownMenuTrigger asChild>
+                            <Button
+                              variant="ghost"
+                              size="icon"
+                              className="h-8 w-8 text-slate-400 hover:text-slate-600"
+                            >
+                              <MoreHorizontal className="h-4 w-4" />
+                              <span className="sr-only">Actions</span>
+                            </Button>
+                          </DropdownMenuTrigger>
+                          <DropdownMenuContent align="end">
+                            <DropdownMenuItem
+                              onClick={() => openEditModal(app)}
+                            >
+                              <Pencil className="h-4 w-4" />
+                              Edit
+                            </DropdownMenuItem>
+                            <DropdownMenuItem
+                              onClick={() => openDeleteModal(app)}
+                              className="text-red-600 focus:text-red-600"
+                            >
+                              <Trash2 className="h-4 w-4" />
+                              Delete
+                            </DropdownMenuItem>
+                          </DropdownMenuContent>
+                        </DropdownMenu>
                       )}
-                      <button onClick={() => loadRoles(app.id)} className="p-2">
-                        <svg
-                          className={`w-5 h-5 text-gray-400 transition-transform ${
-                            expandedApp === app.id ? "rotate-180" : ""
-                          }`}
-                          fill="none"
-                          stroke="currentColor"
-                          viewBox="0 0 24 24"
-                        >
-                          <path
-                            strokeLinecap="round"
-                            strokeLinejoin="round"
-                            strokeWidth={2}
-                            d="M19 9l-7 7-7-7"
-                          />
-                        </svg>
-                      </button>
+                      <Button
+                        variant="ghost"
+                        size="icon"
+                        className="h-8 w-8 text-slate-400"
+                        onClick={() => loadRoles(app.id)}
+                      >
+                        {expandedApp === app.id ? (
+                          <ChevronUp className="h-4 w-4" />
+                        ) : (
+                          <ChevronDown className="h-4 w-4" />
+                        )}
+                      </Button>
                     </div>
                   </div>
 
+                  {/* Expanded Roles Section */}
                   {expandedApp === app.id && (
-                    <div className="border-t border-gray-200 bg-gray-50 p-4">
+                    <div className="border-t border-slate-200 bg-slate-50 p-4">
                       {roles[app.id]?.length === 0 ? (
-                        <p className="text-sm text-gray-500">
+                        <p className="text-sm text-slate-500">
                           No roles available
                         </p>
                       ) : (
@@ -470,597 +519,606 @@ export default function ApplicationsPage() {
                           {roles[app.id]?.map((role) => (
                             <div
                               key={role.id}
-                              className="flex items-center justify-between p-3 bg-white rounded-md"
+                              className="flex items-center justify-between p-3 bg-white rounded-md border border-slate-100"
                             >
                               <div>
-                                <p className="font-medium text-gray-900">
+                                <p className="font-medium text-slate-900">
                                   {role.name}
                                 </p>
                                 {role.description && (
-                                  <p className="text-sm text-gray-500">
+                                  <p className="text-sm text-slate-500">
                                     {role.description}
                                   </p>
                                 )}
                               </div>
-                              <Link
-                                href={`/requests/new?app=${app.id}&role=${role.id}`}
-                                className="btn-primary text-sm"
-                              >
-                                Request
-                              </Link>
+                              <Button variant="default" size="sm" asChild>
+                                <Link
+                                  href={`/requests/new?app=${app.id}&role=${role.id}`}
+                                >
+                                  Request
+                                </Link>
+                              </Button>
                             </div>
                           ))}
                         </div>
                       )}
                     </div>
                   )}
-                </div>
-              ))}
-            </div>
-          )}
-        </div>
+                </CardContent>
+              </Card>
+            ))}
+          </div>
+        )}
       </div>
 
       {/* Edit Application Modal */}
-      {showEditModal && editingApp && (
-        <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50">
-          <div className="bg-white rounded-lg shadow-xl w-full max-w-lg p-6 max-h-[90vh] overflow-y-auto">
-            <h2 className="text-lg font-bold text-gray-900 mb-4">
-              Edit Application
-            </h2>
-            <form onSubmit={handleEditSubmit} className="space-y-4">
-              {editError && (
-                <div className="text-sm text-red-600 bg-red-50 p-3 rounded">
-                  {editError}
-                </div>
-              )}
-
-              {/* Name */}
-              <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">
-                  Name <span className="text-red-500">*</span>
-                </label>
-                <input
-                  type="text"
-                  required
-                  className="w-full border border-gray-300 rounded-md px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
-                  value={editName}
-                  onChange={(e) => setEditName(e.target.value)}
-                />
+      <Dialog open={showEditModal && !!editingApp} onOpenChange={(open) => { if (!open) resetEditModal(); }}>
+        <DialogContent className="max-w-lg max-h-[90vh] overflow-y-auto">
+          <DialogHeader>
+            <DialogTitle>Edit Application</DialogTitle>
+            <DialogDescription>
+              Update the application configuration and risk classification.
+            </DialogDescription>
+          </DialogHeader>
+          <form onSubmit={handleEditSubmit} className="space-y-4">
+            {editError && (
+              <div className="text-sm text-red-600 bg-red-50 p-3 rounded-md">
+                {editError}
               </div>
+            )}
 
-              {/* Description */}
-              <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">
-                  Description
-                </label>
-                <textarea
-                  className="w-full border border-gray-300 rounded-md px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
-                  rows={2}
-                  value={editDescription}
-                  onChange={(e) => setEditDescription(e.target.value)}
-                />
-              </div>
+            {/* Name */}
+            <div className="space-y-2">
+              <Label htmlFor="edit-name">
+                Name <span className="text-red-500">*</span>
+              </Label>
+              <Input
+                id="edit-name"
+                type="text"
+                required
+                value={editName}
+                onChange={(e) => setEditName(e.target.value)}
+              />
+            </div>
 
-              {/* Tool Type */}
-              <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">
-                  Tool Type
-                </label>
-                <select
-                  className="w-full border border-gray-300 rounded-md px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
-                  value={editToolType}
-                  onChange={(e) => setEditToolType(e.target.value as ToolType)}
-                >
-                  {TOOL_TYPE_OPTIONS.map((option) => (
+            {/* Description */}
+            <div className="space-y-2">
+              <Label htmlFor="edit-description">Description</Label>
+              <Textarea
+                id="edit-description"
+                rows={2}
+                value={editDescription}
+                onChange={(e) => setEditDescription(e.target.value)}
+              />
+            </div>
+
+            {/* Tool Type */}
+            <div className="space-y-2">
+              <Label htmlFor="edit-tool-type">Tool Type</Label>
+              <select
+                id="edit-tool-type"
+                className="flex h-9 w-full rounded-md border border-input bg-transparent px-3 py-1 text-sm shadow-sm transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
+                value={editToolType}
+                onChange={(e) => setEditToolType(e.target.value as ToolType)}
+              >
+                {TOOL_TYPE_OPTIONS.map((option) => (
+                  <option key={option.value} value={option.value}>
+                    {option.label}
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            {/* Data Sensitivity */}
+            <div className="space-y-2">
+              <Label htmlFor="edit-data-sensitivity">
+                Data Sensitivity
+                <span className="text-xs text-slate-500 font-normal ml-1">(select all that apply)</span>
+              </Label>
+              <select
+                id="edit-data-sensitivity"
+                className="flex h-9 w-full rounded-md border border-input bg-transparent px-3 py-1 text-sm shadow-sm transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
+                value=""
+                onChange={(e) => {
+                  if (e.target.value) toggleEditDataSensitivity(e.target.value as DataSensitivity);
+                }}
+              >
+                <option value="">Select data sensitivity...</option>
+                {DATA_SENSITIVITY_OPTIONS
+                  .filter((option) => !editDataSensitivity.includes(option.value))
+                  .map((option) => (
                     <option key={option.value} value={option.value}>
                       {option.label}
                     </option>
                   ))}
-                </select>
-              </div>
-
-              {/* Data Sensitivity */}
-              <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">
-                  Data Sensitivity
-                  <span className="text-xs text-gray-500 font-normal ml-1">(select all that apply)</span>
-                </label>
-                <select
-                  className="w-full border border-gray-300 rounded-md px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
-                  value=""
-                  onChange={(e) => {
-                    if (e.target.value) toggleEditDataSensitivity(e.target.value as DataSensitivity);
-                  }}
-                >
-                  <option value="">Select data sensitivity...</option>
-                  {DATA_SENSITIVITY_OPTIONS
-                    .filter((option) => !editDataSensitivity.includes(option.value))
-                    .map((option) => (
-                      <option key={option.value} value={option.value}>
-                        {option.label}
-                      </option>
-                    ))}
-                </select>
-                {editDataSensitivity.length > 0 && editDataSensitivity[0] !== "none" && (
-                  <div className="flex flex-wrap gap-2 mt-2">
-                    {editDataSensitivity.map((sensitivity) => {
-                      const option = DATA_SENSITIVITY_OPTIONS.find((opt) => opt.value === sensitivity);
-                      return (
-                        <span
-                          key={sensitivity}
-                          className="inline-flex items-center gap-1 bg-blue-100 text-blue-800 text-xs px-2 py-1 rounded-full"
+              </select>
+              {editDataSensitivity.length > 0 && editDataSensitivity[0] !== "none" && (
+                <div className="flex flex-wrap gap-2 mt-2">
+                  {editDataSensitivity.map((sensitivity) => {
+                    const option = DATA_SENSITIVITY_OPTIONS.find((opt) => opt.value === sensitivity);
+                    return (
+                      <span
+                        key={sensitivity}
+                        className="inline-flex items-center gap-1 bg-indigo-100 text-indigo-800 text-xs px-2 py-1 rounded-full"
+                      >
+                        {option?.label}
+                        <button
+                          type="button"
+                          onClick={() => toggleEditDataSensitivity(sensitivity)}
+                          className="hover:text-indigo-600"
                         >
-                          {option?.label}
-                          <button
-                            type="button"
-                            onClick={() => toggleEditDataSensitivity(sensitivity)}
-                            className="hover:text-blue-600"
-                          >
-                            &times;
-                          </button>
-                        </span>
-                      );
-                    })}
-                  </div>
-                )}
-              </div>
-
-              {/* Business Criticality */}
-              <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">
-                  Business Impact
-                </label>
-                <select
-                  className="w-full border border-gray-300 rounded-md px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
-                  value={editBusinessCriticality}
-                  onChange={(e) => setEditBusinessCriticality(e.target.value as BusinessCriticality)}
-                >
-                  {BUSINESS_CRITICALITY_OPTIONS.map((option) => (
-                    <option key={option.value} value={option.value}>
-                      {option.label}
-                    </option>
-                  ))}
-                </select>
-                <p className="text-xs text-gray-500 mt-1">
-                  {BUSINESS_CRITICALITY_OPTIONS.find(opt => opt.value === editBusinessCriticality)?.description}
-                </p>
-              </div>
-
-              {/* Real-time Criticality Preview */}
-              <div className="p-4 bg-blue-50 border border-blue-200 rounded-md">
-                <div className="flex items-center justify-between">
-                  <span className="text-sm font-medium text-blue-900">
-                    Derived Criticality:
-                  </span>
-                  <span className={`text-xs px-2 py-1 rounded-full font-medium ${
-                    calculateCriticality(editDataSensitivity[0] || "none", editToolType, editBusinessCriticality).level === "critical"
-                      ? "bg-red-100 text-red-800"
-                      : calculateCriticality(editDataSensitivity[0] || "none", editToolType, editBusinessCriticality).level === "sensitive"
-                      ? "bg-orange-100 text-orange-800"
-                      : "bg-green-100 text-green-800"
-                  }`}>
-                    {calculateCriticality(editDataSensitivity[0] || "none", editToolType, editBusinessCriticality).level.charAt(0).toUpperCase() +
-                     calculateCriticality(editDataSensitivity[0] || "none", editToolType, editBusinessCriticality).level.slice(1)}
-                  </span>
-                </div>
-              </div>
-
-              {/* System Owner(s) */}
-              <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">
-                  System Owner(s)
-                  <span className="text-xs text-gray-500 font-normal ml-1">(select all that apply)</span>
-                </label>
-                {allUsers.length === 0 ? (
-                  <p className="text-sm text-gray-400">Loading users...</p>
-                ) : (
-                  <>
-                    <select
-                      className="w-full border border-gray-300 rounded-md px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
-                      value=""
-                      onChange={(e) => {
-                        if (e.target.value) toggleEditOwner(e.target.value);
-                      }}
-                    >
-                      <option value="">Select a user...</option>
-                      {allUsers
-                        .filter((u) => !editOwnerIds.includes(u.id))
-                        .map((u) => (
-                          <option key={u.id} value={u.id}>
-                            {u.email}
-                          </option>
-                        ))}
-                    </select>
-                    {editOwnerIds.length > 0 && (
-                      <div className="flex flex-wrap gap-2 mt-2">
-                        {editOwnerIds.map((id) => {
-                          const u = allUsers.find((u) => u.id === id);
-                          return (
-                            <span
-                              key={id}
-                              className="inline-flex items-center gap-1 bg-blue-100 text-blue-800 text-xs px-2 py-1 rounded-full"
-                            >
-                              {u?.first_name ? `${u.first_name} ${u.last_name}` : u?.email}
-                              <button
-                                type="button"
-                                onClick={() => toggleEditOwner(id)}
-                                className="hover:text-blue-600"
-                              >
-                                &times;
-                              </button>
-                            </span>
-                          );
-                        })}
-                      </div>
-                    )}
-                  </>
-                )}
-              </div>
-
-              {/* Requires Approval */}
-              <label className="flex items-center gap-2 text-sm text-gray-700">
-                <input
-                  type="checkbox"
-                  checked={editRequiresApproval}
-                  onChange={(e) => setEditRequiresApproval(e.target.checked)}
-                  className="rounded border-gray-300"
-                />
-                Requires manager approval
-              </label>
-
-              {/* Is Active */}
-              <label className="flex items-center gap-2 text-sm text-gray-700">
-                <input
-                  type="checkbox"
-                  checked={editIsActive}
-                  onChange={(e) => setEditIsActive(e.target.checked)}
-                  className="rounded border-gray-300"
-                />
-                Active (users can request access)
-              </label>
-
-              {/* Actions */}
-              <div className="flex justify-end gap-3 pt-2">
-                <button
-                  type="button"
-                  onClick={resetEditModal}
-                  className="px-4 py-2 text-sm text-gray-700 hover:bg-gray-100 rounded-md"
-                >
-                  Cancel
-                </button>
-                <button
-                  type="submit"
-                  disabled={editSubmitting}
-                  className="btn-primary text-sm disabled:opacity-50"
-                >
-                  {editSubmitting ? "Saving..." : "Save Changes"}
-                </button>
-              </div>
-            </form>
-          </div>
-        </div>
-      )}
-
-      {/* Delete Confirmation Modal */}
-      {showDeleteModal && deletingApp && (
-        <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50">
-          <div className="bg-white rounded-lg shadow-xl w-full max-w-md p-6">
-            <h2 className="text-lg font-bold text-gray-900 mb-4">
-              Delete Application
-            </h2>
-            <div className="space-y-4">
-              {deleteError && (
-                <div className="text-sm text-red-600 bg-red-50 p-3 rounded">
-                  {deleteError}
+                          &times;
+                        </button>
+                      </span>
+                    );
+                  })}
                 </div>
               )}
+            </div>
 
-              <div className="text-sm text-gray-600">
-                <p>Are you sure you want to delete this application?</p>
-                <p className="font-medium text-gray-900 mt-2">
-                  "{deletingApp.name}"
-                </p>
-                <p className="text-red-600 mt-2">
-                  ⚠️ This action cannot be undone. All associated roles and access requests will also be deleted.
-                </p>
-              </div>
+            {/* Business Criticality */}
+            <div className="space-y-2">
+              <Label htmlFor="edit-business-criticality">Business Impact</Label>
+              <select
+                id="edit-business-criticality"
+                className="flex h-9 w-full rounded-md border border-input bg-transparent px-3 py-1 text-sm shadow-sm transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
+                value={editBusinessCriticality}
+                onChange={(e) => setEditBusinessCriticality(e.target.value as BusinessCriticality)}
+              >
+                {BUSINESS_CRITICALITY_OPTIONS.map((option) => (
+                  <option key={option.value} value={option.value}>
+                    {option.label}
+                  </option>
+                ))}
+              </select>
+              <p className="text-xs text-slate-500">
+                {BUSINESS_CRITICALITY_OPTIONS.find(opt => opt.value === editBusinessCriticality)?.description}
+              </p>
+            </div>
 
-              {/* Actions */}
-              <div className="flex justify-end gap-3 pt-2">
-                <button
-                  type="button"
-                  onClick={resetDeleteModal}
-                  disabled={deleteSubmitting}
-                  className="px-4 py-2 text-sm text-gray-700 hover:bg-gray-100 rounded-md disabled:opacity-50"
+            {/* Real-time Criticality Preview */}
+            <div className="p-4 bg-indigo-50 border border-indigo-200 rounded-md">
+              <div className="flex items-center justify-between">
+                <span className="text-sm font-medium text-indigo-900">
+                  Derived Criticality:
+                </span>
+                <Badge
+                  variant="secondary"
+                  className={cn(
+                    "border-transparent font-medium",
+                    criticalityBadgeClass[
+                      calculateCriticality(editDataSensitivity[0] || "none", editToolType, editBusinessCriticality).level
+                    ]
+                  )}
                 >
-                  Cancel
-                </button>
-                <button
-                  onClick={handleDeleteSubmit}
-                  disabled={deleteSubmitting}
-                  className="px-4 py-2 text-sm bg-red-600 text-white hover:bg-red-700 rounded-md disabled:opacity-50"
-                >
-                  {deleteSubmitting ? "Deleting..." : "Delete Application"}
-                </button>
+                  {calculateCriticality(editDataSensitivity[0] || "none", editToolType, editBusinessCriticality).level.charAt(0).toUpperCase() +
+                   calculateCriticality(editDataSensitivity[0] || "none", editToolType, editBusinessCriticality).level.slice(1)}
+                </Badge>
               </div>
             </div>
+
+            {/* System Owner(s) */}
+            <div className="space-y-2">
+              <Label htmlFor="edit-owners">
+                System Owner(s)
+                <span className="text-xs text-slate-500 font-normal ml-1">(select all that apply)</span>
+              </Label>
+              {allUsers.length === 0 ? (
+                <p className="text-sm text-slate-400">Loading users...</p>
+              ) : (
+                <>
+                  <select
+                    id="edit-owners"
+                    className="flex h-9 w-full rounded-md border border-input bg-transparent px-3 py-1 text-sm shadow-sm transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
+                    value=""
+                    onChange={(e) => {
+                      if (e.target.value) toggleEditOwner(e.target.value);
+                    }}
+                  >
+                    <option value="">Select a user...</option>
+                    {allUsers
+                      .filter((u) => !editOwnerIds.includes(u.id))
+                      .map((u) => (
+                        <option key={u.id} value={u.id}>
+                          {u.email}
+                        </option>
+                      ))}
+                  </select>
+                  {editOwnerIds.length > 0 && (
+                    <div className="flex flex-wrap gap-2 mt-2">
+                      {editOwnerIds.map((id) => {
+                        const u = allUsers.find((u) => u.id === id);
+                        return (
+                          <span
+                            key={id}
+                            className="inline-flex items-center gap-1 bg-indigo-100 text-indigo-800 text-xs px-2 py-1 rounded-full"
+                          >
+                            {u?.first_name ? `${u.first_name} ${u.last_name}` : u?.email}
+                            <button
+                              type="button"
+                              onClick={() => toggleEditOwner(id)}
+                              className="hover:text-indigo-600"
+                            >
+                              &times;
+                            </button>
+                          </span>
+                        );
+                      })}
+                    </div>
+                  )}
+                </>
+              )}
+            </div>
+
+            {/* Requires Approval */}
+            <div className="flex items-center gap-2">
+              <Checkbox
+                id="edit-requires-approval"
+                checked={editRequiresApproval}
+                onCheckedChange={(checked) => setEditRequiresApproval(checked === true)}
+              />
+              <Label htmlFor="edit-requires-approval" className="text-sm font-normal text-slate-700">
+                Requires manager approval
+              </Label>
+            </div>
+
+            {/* Is Active */}
+            <div className="flex items-center gap-2">
+              <Checkbox
+                id="edit-is-active"
+                checked={editIsActive}
+                onCheckedChange={(checked) => setEditIsActive(checked === true)}
+              />
+              <Label htmlFor="edit-is-active" className="text-sm font-normal text-slate-700">
+                Active (users can request access)
+              </Label>
+            </div>
+
+            {/* Actions */}
+            <DialogFooter>
+              <Button
+                type="button"
+                variant="outline"
+                onClick={resetEditModal}
+              >
+                Cancel
+              </Button>
+              <Button
+                type="submit"
+                disabled={editSubmitting}
+              >
+                {editSubmitting ? "Saving..." : "Save Changes"}
+              </Button>
+            </DialogFooter>
+          </form>
+        </DialogContent>
+      </Dialog>
+
+      {/* Delete Confirmation Modal */}
+      <Dialog open={showDeleteModal && !!deletingApp} onOpenChange={(open) => { if (!open) resetDeleteModal(); }}>
+        <DialogContent className="max-w-md">
+          <DialogHeader>
+            <DialogTitle>Delete Application</DialogTitle>
+            <DialogDescription>
+              This action is permanent and cannot be undone.
+            </DialogDescription>
+          </DialogHeader>
+          <div className="space-y-4">
+            {deleteError && (
+              <div className="text-sm text-red-600 bg-red-50 p-3 rounded-md">
+                {deleteError}
+              </div>
+            )}
+
+            <div className="text-sm text-slate-600">
+              <p>Are you sure you want to delete this application?</p>
+              <p className="font-medium text-slate-900 mt-2">
+                &ldquo;{deletingApp?.name}&rdquo;
+              </p>
+              <p className="text-red-600 mt-2">
+                All associated roles and access requests will also be deleted.
+              </p>
+            </div>
+
+            <DialogFooter>
+              <Button
+                type="button"
+                variant="outline"
+                onClick={resetDeleteModal}
+                disabled={deleteSubmitting}
+              >
+                Cancel
+              </Button>
+              <Button
+                variant="destructive"
+                onClick={handleDeleteSubmit}
+                disabled={deleteSubmitting}
+              >
+                {deleteSubmitting ? "Deleting..." : "Delete Application"}
+              </Button>
+            </DialogFooter>
           </div>
-        </div>
-      )}
+        </DialogContent>
+      </Dialog>
 
       {/* Add Application Modal */}
-      {showModal && (
-        <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50">
-          <div className="bg-white rounded-lg shadow-xl w-full max-w-2xl p-6 max-h-[90vh] overflow-y-auto">
-            <h2 className="text-lg font-bold text-gray-900 mb-4">
-              Add Application
-            </h2>
-            <form onSubmit={handleSubmit} className="space-y-5">
-              {error && (
-                <div className="text-sm text-red-600 bg-red-50 p-3 rounded">
-                  {error}
+      <Dialog open={showModal} onOpenChange={(open) => { if (!open) resetModal(); }}>
+        <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
+          <DialogHeader>
+            <DialogTitle>Add Application</DialogTitle>
+            <DialogDescription>
+              Register a new application with risk classification and roles.
+            </DialogDescription>
+          </DialogHeader>
+          <form onSubmit={handleSubmit} className="space-y-5">
+            {error && (
+              <div className="text-sm text-red-600 bg-red-50 p-3 rounded-md">
+                {error}
+              </div>
+            )}
+
+            {/* App Name */}
+            <div className="space-y-2">
+              <Label htmlFor="create-name">
+                Application Name <span className="text-red-500">*</span>
+              </Label>
+              <Input
+                id="create-name"
+                type="text"
+                required
+                value={appName}
+                onChange={(e) => setAppName(e.target.value)}
+              />
+            </div>
+
+            {/* Tool Type */}
+            <div className="space-y-2">
+              <Label htmlFor="create-tool-type">
+                Tool Type <span className="text-red-500">*</span>
+              </Label>
+              <select
+                id="create-tool-type"
+                className="flex h-9 w-full rounded-md border border-input bg-transparent px-3 py-1 text-sm shadow-sm transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
+                value={toolType}
+                onChange={(e) => setToolType(e.target.value as ToolType)}
+              >
+                {TOOL_TYPE_OPTIONS.map((option) => (
+                  <option key={option.value} value={option.value}>
+                    {option.label}
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            {/* Data Sensitivity */}
+            <div className="space-y-2">
+              <Label htmlFor="create-data-sensitivity">
+                Data Sensitivity <span className="text-red-500">*</span>
+                <span className="text-xs text-slate-500 font-normal ml-1">(select all that apply)</span>
+              </Label>
+              <select
+                id="create-data-sensitivity"
+                className="flex h-9 w-full rounded-md border border-input bg-transparent px-3 py-1 text-sm shadow-sm transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
+                value=""
+                onChange={(e) => {
+                  if (e.target.value) toggleDataSensitivity(e.target.value as DataSensitivity);
+                }}
+              >
+                <option value="">Select data sensitivity...</option>
+                {DATA_SENSITIVITY_OPTIONS
+                  .filter((option) => !dataSensitivity.includes(option.value))
+                  .map((option) => (
+                    <option key={option.value} value={option.value}>
+                      {option.label}
+                    </option>
+                  ))}
+              </select>
+              {dataSensitivity.length > 0 && dataSensitivity[0] !== "none" && (
+                <div className="flex flex-wrap gap-2 mt-2">
+                  {dataSensitivity.map((sensitivity) => {
+                    const option = DATA_SENSITIVITY_OPTIONS.find((opt) => opt.value === sensitivity);
+                    return (
+                      <span
+                        key={sensitivity}
+                        className="inline-flex items-center gap-1 bg-indigo-100 text-indigo-800 text-xs px-2 py-1 rounded-full"
+                      >
+                        {option?.label}
+                        <button
+                          type="button"
+                          onClick={() => toggleDataSensitivity(sensitivity)}
+                          className="hover:text-indigo-600"
+                        >
+                          &times;
+                        </button>
+                      </span>
+                    );
+                  })}
                 </div>
               )}
+            </div>
 
-              {/* App Name */}
-              <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">
-                  Application Name <span className="text-red-500">*</span>
-                </label>
-                <input
-                  type="text"
-                  required
-                  className="w-full border border-gray-300 rounded-md px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
-                  value={appName}
-                  onChange={(e) => setAppName(e.target.value)}
-                />
-              </div>
+            {/* Business Criticality */}
+            <div className="space-y-2">
+              <Label htmlFor="create-business-criticality">
+                Business Impact <span className="text-red-500">*</span>
+              </Label>
+              <select
+                id="create-business-criticality"
+                className="flex h-9 w-full rounded-md border border-input bg-transparent px-3 py-1 text-sm shadow-sm transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
+                value={businessCriticality}
+                onChange={(e) => setBusinessCriticality(e.target.value as BusinessCriticality)}
+              >
+                {BUSINESS_CRITICALITY_OPTIONS.map((option) => (
+                  <option key={option.value} value={option.value}>
+                    {option.label}
+                  </option>
+                ))}
+              </select>
+              <p className="text-xs text-slate-500">
+                {BUSINESS_CRITICALITY_OPTIONS.find(opt => opt.value === businessCriticality)?.description}
+              </p>
+            </div>
 
-              {/* Tool Type */}
-              <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">
-                  Tool Type <span className="text-red-500">*</span>
-                </label>
-                <select
-                  className="w-full border border-gray-300 rounded-md px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
-                  value={toolType}
-                  onChange={(e) => setToolType(e.target.value as ToolType)}
+            {/* Real-time Criticality Preview */}
+            <div className="p-4 bg-indigo-50 border border-indigo-200 rounded-md">
+              <div className="flex items-center justify-between">
+                <span className="text-sm font-medium text-indigo-900">
+                  Derived Criticality:
+                </span>
+                <Badge
+                  variant="secondary"
+                  className={cn(
+                    "border-transparent font-medium",
+                    criticalityBadgeClass[
+                      calculateCriticality(dataSensitivity[0] || "none", toolType, businessCriticality).level
+                    ]
+                  )}
                 >
-                  {TOOL_TYPE_OPTIONS.map((option) => (
-                    <option key={option.value} value={option.value}>
-                      {option.label}
-                    </option>
-                  ))}
-                </select>
+                  {calculateCriticality(dataSensitivity[0] || "none", toolType, businessCriticality).level.charAt(0).toUpperCase() +
+                   calculateCriticality(dataSensitivity[0] || "none", toolType, businessCriticality).level.slice(1)}
+                </Badge>
               </div>
+            </div>
 
-              {/* Data Sensitivity */}
-              <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">
-                  Data Sensitivity <span className="text-red-500">*</span>
-                  <span className="text-xs text-gray-500 font-normal ml-1">(select all that apply)</span>
-                </label>
-                <select
-                  className="w-full border border-gray-300 rounded-md px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
-                  value=""
-                  onChange={(e) => {
-                    if (e.target.value) toggleDataSensitivity(e.target.value as DataSensitivity);
-                  }}
-                >
-                  <option value="">Select data sensitivity...</option>
-                  {DATA_SENSITIVITY_OPTIONS
-                    .filter((option) => !dataSensitivity.includes(option.value))
-                    .map((option) => (
-                      <option key={option.value} value={option.value}>
-                        {option.label}
-                      </option>
-                    ))}
-                </select>
-                {dataSensitivity.length > 0 && dataSensitivity[0] !== "none" && (
-                  <div className="flex flex-wrap gap-2 mt-2">
-                    {dataSensitivity.map((sensitivity) => {
-                      const option = DATA_SENSITIVITY_OPTIONS.find((opt) => opt.value === sensitivity);
-                      return (
-                        <span
-                          key={sensitivity}
-                          className="inline-flex items-center gap-1 bg-blue-100 text-blue-800 text-xs px-2 py-1 rounded-full"
-                        >
-                          {option?.label}
-                          <button
-                            type="button"
-                            onClick={() => toggleDataSensitivity(sensitivity)}
-                            className="hover:text-blue-600"
-                          >
-                            &times;
-                          </button>
-                        </span>
-                      );
-                    })}
-                  </div>
-                )}
-              </div>
-
-              {/* Business Criticality */}
-              <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">
-                  Business Impact <span className="text-red-500">*</span>
-                </label>
-                <select
-                  className="w-full border border-gray-300 rounded-md px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
-                  value={businessCriticality}
-                  onChange={(e) => setBusinessCriticality(e.target.value as BusinessCriticality)}
-                >
-                  {BUSINESS_CRITICALITY_OPTIONS.map((option) => (
-                    <option key={option.value} value={option.value}>
-                      {option.label}
-                    </option>
-                  ))}
-                </select>
-                <p className="text-xs text-gray-500 mt-1">
-                  {BUSINESS_CRITICALITY_OPTIONS.find(opt => opt.value === businessCriticality)?.description}
-                </p>
-              </div>
-
-              {/* Real-time Criticality Preview */}
-              <div className="p-4 bg-blue-50 border border-blue-200 rounded-md">
-                <div className="flex items-center justify-between">
-                  <span className="text-sm font-medium text-blue-900">
-                    Derived Criticality:
-                  </span>
-                  <span className={`text-xs px-2 py-1 rounded-full font-medium ${
-                    calculateCriticality(dataSensitivity[0] || "none", toolType, businessCriticality).level === "critical"
-                      ? "bg-red-100 text-red-800"
-                      : calculateCriticality(dataSensitivity[0] || "none", toolType, businessCriticality).level === "sensitive"
-                      ? "bg-orange-100 text-orange-800"
-                      : "bg-green-100 text-green-800"
-                  }`}>
-                    {calculateCriticality(dataSensitivity[0] || "none", toolType, businessCriticality).level.charAt(0).toUpperCase() +
-                     calculateCriticality(dataSensitivity[0] || "none", toolType, businessCriticality).level.slice(1)}
-                  </span>
-                </div>
-              </div>
-
-              {/* System Owner(s) */}
-              <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">
-                  System Owner(s)
-                </label>
-                {allUsers.length === 0 ? (
-                  <p className="text-sm text-gray-400">Loading users...</p>
-                ) : (
-                  <>
-                    <select
-                      className="w-full border border-gray-300 rounded-md px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
-                      value=""
-                      onChange={(e) => {
-                        if (e.target.value) toggleOwner(e.target.value);
-                      }}
-                    >
-                      <option value="">Select a user...</option>
-                      {allUsers
-                        .filter((u) => !ownerIds.includes(u.id))
-                        .map((u) => (
-                          <option key={u.id} value={u.id}>
-                            {u.email}
-                          </option>
-                        ))}
-                    </select>
-                    {ownerIds.length > 0 && (
-                      <div className="flex flex-wrap gap-2 mt-2">
-                        {ownerIds.map((id) => {
-                          const u = allUsers.find((u) => u.id === id);
-                          return (
-                            <span
-                              key={id}
-                              className="inline-flex items-center gap-1 bg-blue-100 text-blue-800 text-xs px-2 py-1 rounded-full"
-                            >
-                              {u?.first_name ? `${u.first_name} ${u.last_name}` : id}
-                              <button
-                                type="button"
-                                onClick={() => toggleOwner(id)}
-                                className="hover:text-blue-600"
-                              >
-                                &times;
-                              </button>
-                            </span>
-                          );
-                        })}
-                      </div>
-                    )}
-                  </>
-                )}
-              </div>
-
-              {/* Requires Approval */}
-              <label className="flex items-center gap-2 text-sm text-gray-700">
-                <input
-                  type="checkbox"
-                  checked={requiresApproval}
-                  onChange={(e) => setRequiresApproval(e.target.checked)}
-                  className="rounded border-gray-300"
-                />
-                Requires manager approval
-              </label>
-
-              {/* Roles */}
-              <div>
-                <div className="flex items-center justify-between mb-2">
-                  <label className="block text-sm font-medium text-gray-700">
-                    Roles <span className="text-red-500">*</span>
-                  </label>
-                  <button
-                    type="button"
-                    onClick={() =>
-                      setRoleEntries((prev) => [...prev, emptyRole()])
-                    }
-                    className="text-sm text-blue-600 hover:text-blue-800"
+            {/* System Owner(s) */}
+            <div className="space-y-2">
+              <Label htmlFor="create-owners">System Owner(s)</Label>
+              {allUsers.length === 0 ? (
+                <p className="text-sm text-slate-400">Loading users...</p>
+              ) : (
+                <>
+                  <select
+                    id="create-owners"
+                    className="flex h-9 w-full rounded-md border border-input bg-transparent px-3 py-1 text-sm shadow-sm transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
+                    value=""
+                    onChange={(e) => {
+                      if (e.target.value) toggleOwner(e.target.value);
+                    }}
                   >
-                    + Add Role
-                  </button>
-                </div>
-                <div className="space-y-3">
-                  {roleEntries.map((role, i) => (
-                    <div
-                      key={i}
-                      className="border border-gray-200 rounded-md p-3 space-y-2 bg-gray-50"
-                    >
-                      <div className="flex items-center justify-between">
-                        <span className="text-xs font-medium text-gray-500">
-                          Role {i + 1}
-                        </span>
-                        {roleEntries.length > 1 && (
-                          <button
-                            type="button"
-                            onClick={() => removeRole(i)}
-                            className="text-xs text-red-500 hover:text-red-700"
+                    <option value="">Select a user...</option>
+                    {allUsers
+                      .filter((u) => !ownerIds.includes(u.id))
+                      .map((u) => (
+                        <option key={u.id} value={u.id}>
+                          {u.email}
+                        </option>
+                      ))}
+                  </select>
+                  {ownerIds.length > 0 && (
+                    <div className="flex flex-wrap gap-2 mt-2">
+                      {ownerIds.map((id) => {
+                        const u = allUsers.find((u) => u.id === id);
+                        return (
+                          <span
+                            key={id}
+                            className="inline-flex items-center gap-1 bg-indigo-100 text-indigo-800 text-xs px-2 py-1 rounded-full"
                           >
-                            Remove
-                          </button>
-                        )}
-                      </div>
-                      <input
-                        type="text"
-                        placeholder="Role name *"
-                        className="w-full border border-gray-300 rounded-md px-3 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
-                        value={role.name}
-                        onChange={(e) => updateRole(i, "name", e.target.value)}
-                      />
-                      <input
-                        type="text"
-                        placeholder="Description (optional)"
-                        className="w-full border border-gray-300 rounded-md px-3 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
-                        value={role.description}
-                        onChange={(e) =>
-                          updateRole(i, "description", e.target.value)
-                        }
-                      />
+                            {u?.first_name ? `${u.first_name} ${u.last_name}` : id}
+                            <button
+                              type="button"
+                              onClick={() => toggleOwner(id)}
+                              className="hover:text-indigo-600"
+                            >
+                              &times;
+                            </button>
+                          </span>
+                        );
+                      })}
                     </div>
-                  ))}
-                </div>
-              </div>
+                  )}
+                </>
+              )}
+            </div>
 
-              {/* Actions */}
-              <div className="flex justify-end gap-3 pt-2">
-                <button
+            {/* Requires Approval */}
+            <div className="flex items-center gap-2">
+              <Checkbox
+                id="create-requires-approval"
+                checked={requiresApproval}
+                onCheckedChange={(checked) => setRequiresApproval(checked === true)}
+              />
+              <Label htmlFor="create-requires-approval" className="text-sm font-normal text-slate-700">
+                Requires manager approval
+              </Label>
+            </div>
+
+            {/* Roles */}
+            <div className="space-y-2">
+              <div className="flex items-center justify-between">
+                <Label>
+                  Roles <span className="text-red-500">*</span>
+                </Label>
+                <Button
                   type="button"
-                  onClick={resetModal}
-                  className="px-4 py-2 text-sm text-gray-700 hover:bg-gray-100 rounded-md"
+                  variant="ghost"
+                  size="sm"
+                  className="text-indigo-600 hover:text-indigo-800"
+                  onClick={() =>
+                    setRoleEntries((prev) => [...prev, emptyRole()])
+                  }
                 >
-                  Cancel
-                </button>
-                <button
-                  type="submit"
-                  disabled={submitting}
-                  className="btn-primary text-sm disabled:opacity-50"
-                >
-                  {submitting ? "Creating..." : "Create Application"}
-                </button>
+                  <Plus className="h-3 w-3" />
+                  Add Role
+                </Button>
               </div>
-            </form>
-          </div>
-        </div>
-      )}
+              <div className="space-y-3">
+                {roleEntries.map((role, i) => (
+                  <div
+                    key={i}
+                    className="border border-slate-200 rounded-md p-3 space-y-2 bg-slate-50"
+                  >
+                    <div className="flex items-center justify-between">
+                      <span className="text-xs font-medium text-slate-500">
+                        Role {i + 1}
+                      </span>
+                      {roleEntries.length > 1 && (
+                        <button
+                          type="button"
+                          onClick={() => removeRole(i)}
+                          className="text-xs text-red-500 hover:text-red-700"
+                        >
+                          Remove
+                        </button>
+                      )}
+                    </div>
+                    <Input
+                      type="text"
+                      placeholder="Role name *"
+                      value={role.name}
+                      onChange={(e) => updateRole(i, "name", e.target.value)}
+                    />
+                    <Input
+                      type="text"
+                      placeholder="Description (optional)"
+                      value={role.description}
+                      onChange={(e) =>
+                        updateRole(i, "description", e.target.value)
+                      }
+                    />
+                  </div>
+                ))}
+              </div>
+            </div>
+
+            {/* Actions */}
+            <DialogFooter>
+              <Button
+                type="button"
+                variant="outline"
+                onClick={resetModal}
+              >
+                Cancel
+              </Button>
+              <Button
+                type="submit"
+                disabled={submitting}
+              >
+                {submitting ? "Creating..." : "Create Application"}
+              </Button>
+            </DialogFooter>
+          </form>
+        </DialogContent>
+      </Dialog>
     </ProtectedLayout>
   );
 }

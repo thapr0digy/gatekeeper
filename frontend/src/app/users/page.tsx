@@ -2,10 +2,24 @@
 
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
+import { Search } from "lucide-react";
 import { ProtectedLayout } from "@/components/protected-layout";
 import { getUsers } from "@/lib/api";
 import { User, PaginatedResponse } from "@/lib/types";
 import { ViewToggle, UserHierarchyView } from "@/components/users";
+import { Input } from "@/components/ui/input";
+import { Button } from "@/components/ui/button";
+import { Badge } from "@/components/ui/badge";
+import { Skeleton } from "@/components/ui/skeleton";
+import { Avatar, AvatarFallback } from "@/components/ui/avatar";
+import {
+  Table,
+  TableHeader,
+  TableBody,
+  TableRow,
+  TableHead,
+  TableCell,
+} from "@/components/ui/table";
 
 export default function UsersPage() {
   const router = useRouter();
@@ -50,92 +64,114 @@ export default function UsersPage() {
       <div className="space-y-6">
         <div className="flex items-center justify-between">
           <div>
-            <h1 className="text-2xl font-bold text-gray-900">Users</h1>
-            <p className="text-gray-600">Manage user accounts and permissions</p>
+            <h1 className="text-2xl font-semibold tracking-tight text-slate-900">Users</h1>
+            <p className="text-sm text-slate-500">Manage user accounts and permissions</p>
           </div>
           <ViewToggle view={view} onViewChange={setView} />
         </div>
 
-        <div className="card">
-          <div className="mb-4">
-            <input
+        <div className="space-y-4">
+          <div className="relative max-w-md">
+            <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400" />
+            <Input
               type="text"
               placeholder="Search users..."
               value={search}
               onChange={(e) => setSearch(e.target.value)}
-              className="input max-w-md"
+              className="pl-9"
             />
           </div>
 
           {loading ? (
-            <div className="text-center py-8">
-              <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-blue-600 mx-auto"></div>
+            <div className="space-y-3">
+              {Array.from({ length: 5 }).map((_, i) => (
+                <div key={i} className="flex items-center gap-4 px-4 py-3">
+                  <Skeleton className="h-9 w-9 rounded-full" />
+                  <div className="space-y-2 flex-1">
+                    <Skeleton className="h-4 w-48" />
+                    <Skeleton className="h-3 w-32" />
+                  </div>
+                  <Skeleton className="h-3 w-24" />
+                  <Skeleton className="h-3 w-24" />
+                </div>
+              ))}
             </div>
           ) : view === "hierarchy" ? (
             <UserHierarchyView users={usersData?.data || []} searchQuery={search} />
           ) : (
             <>
-              <div className="overflow-x-auto">
-                <table className="min-w-full divide-y divide-gray-200">
-                  <thead>
-                    <tr>
-                      <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase">
-                        Name
-                      </th>
-                      <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase">
-                        Title
-                      </th>
-                      <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase">
-                        Department
-                      </th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-gray-200">
-                    {filteredUsers.map((user) => (
-                      <tr
-                        key={user.id}
-                        className="hover:bg-gray-50 cursor-pointer"
-                        onClick={() => handleUserClick(user.id)}
-                      >
-                        <td className="px-4 py-3">
-                          <p className="font-medium text-gray-900">
-                            {user.first_name ? `${user.first_name} ${user.last_name}` : user.email}
-                          </p>
-                        </td>
-                        <td className="px-4 py-3 text-sm text-gray-500">
-                          {user.job_title || "-"}
-                        </td>
-                        <td className="px-4 py-3 text-sm text-gray-500">
-                          {user.department || "-"}
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
+              <Table>
+                <TableHeader>
+                  <TableRow>
+                    <TableHead className="text-xs uppercase text-slate-500">Name</TableHead>
+                    <TableHead className="text-xs uppercase text-slate-500">Title</TableHead>
+                    <TableHead className="text-xs uppercase text-slate-500">Department</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {filteredUsers.map((user) => (
+                    <TableRow
+                      key={user.id}
+                      className="cursor-pointer"
+                      onClick={() => handleUserClick(user.id)}
+                    >
+                      <TableCell>
+                        <div className="flex items-center gap-3">
+                          <Avatar className="h-9 w-9">
+                            <AvatarFallback className="bg-indigo-100 text-indigo-700 text-xs font-medium">
+                              {user.first_name?.[0]}{user.last_name?.[0]}
+                            </AvatarFallback>
+                          </Avatar>
+                          <div className="min-w-0">
+                            <div className="flex items-center gap-2">
+                              <p className="font-medium text-slate-900 truncate">
+                                {user.first_name ? `${user.first_name} ${user.last_name}` : user.email}
+                              </p>
+                              {user.is_admin && (
+                                <Badge className="bg-purple-100 text-purple-800 border-purple-200 hover:bg-purple-100">
+                                  Admin
+                                </Badge>
+                              )}
+                            </div>
+                            <p className="text-sm text-slate-500 truncate">{user.email}</p>
+                          </div>
+                        </div>
+                      </TableCell>
+                      <TableCell className="text-sm text-slate-500">
+                        {user.job_title || "-"}
+                      </TableCell>
+                      <TableCell className="text-sm text-slate-500">
+                        {user.department || "-"}
+                      </TableCell>
+                    </TableRow>
+                  ))}
+                </TableBody>
+              </Table>
 
               {totalPages > 1 && (
-                <div className="mt-4 flex items-center justify-between">
-                  <p className="text-sm text-gray-500">
+                <div className="flex items-center justify-between pt-2">
+                  <p className="text-sm text-slate-500">
                     Showing {(page - 1) * 20 + 1} to{" "}
                     {Math.min(page * 20, usersData?.total || 0)} of{" "}
                     {usersData?.total} users
                   </p>
                   <div className="flex gap-2">
-                    <button
+                    <Button
+                      variant="outline"
+                      size="sm"
                       onClick={() => setPage((p) => Math.max(1, p - 1))}
                       disabled={page === 1}
-                      className="btn-secondary text-sm disabled:opacity-50"
                     >
                       Previous
-                    </button>
-                    <button
+                    </Button>
+                    <Button
+                      variant="outline"
+                      size="sm"
                       onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
                       disabled={page === totalPages}
-                      className="btn-secondary text-sm disabled:opacity-50"
                     >
                       Next
-                    </button>
+                    </Button>
                   </div>
                 </div>
               )}

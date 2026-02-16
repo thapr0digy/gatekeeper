@@ -2,10 +2,72 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
+import { FileText, Clock, Zap } from "lucide-react";
 import { ProtectedLayout } from "@/components/protected-layout";
 import { useAuth } from "@/lib/auth-context";
 import { getMyAccessRequests, getPendingApprovals, getMyRoles } from "@/lib/api";
 import { AccessRequest, Role } from "@/lib/types";
+import { Card, CardHeader, CardContent, CardTitle, CardDescription } from "@/components/ui/card";
+import { Badge } from "@/components/ui/badge";
+import {
+  Table,
+  TableHeader,
+  TableBody,
+  TableRow,
+  TableHead,
+  TableCell,
+} from "@/components/ui/table";
+import { Avatar, AvatarFallback } from "@/components/ui/avatar";
+import { Button } from "@/components/ui/button";
+import { Skeleton } from "@/components/ui/skeleton";
+
+function getRequesterInitials(requester?: AccessRequest["requester"]): string {
+  if (requester?.first_name && requester?.last_name) {
+    return `${requester.first_name[0]}${requester.last_name[0]}`.toUpperCase();
+  }
+  if (requester?.email) {
+    return requester.email[0].toUpperCase();
+  }
+  return "?";
+}
+
+function StatCardSkeleton() {
+  return (
+    <Card>
+      <CardContent className="pt-6">
+        <Skeleton className="h-9 w-16 mb-2" />
+        <Skeleton className="h-4 w-32" />
+      </CardContent>
+    </Card>
+  );
+}
+
+function TableSkeleton() {
+  return (
+    <div className="space-y-3">
+      <Skeleton className="h-10 w-full" />
+      <Skeleton className="h-10 w-full" />
+      <Skeleton className="h-10 w-full" />
+    </div>
+  );
+}
+
+function ApprovalsSkeleton() {
+  return (
+    <div className="space-y-4">
+      {[1, 2, 3].map((i) => (
+        <div key={i} className="flex items-center gap-4">
+          <Skeleton className="h-10 w-10 rounded-full" />
+          <div className="flex-1 space-y-2">
+            <Skeleton className="h-4 w-40" />
+            <Skeleton className="h-3 w-56" />
+          </div>
+          <Skeleton className="h-8 w-20" />
+        </div>
+      ))}
+    </div>
+  );
+}
 
 export default function DashboardPage() {
   const { user } = useAuth();
@@ -35,152 +97,203 @@ export default function DashboardPage() {
 
   return (
     <ProtectedLayout>
-      <div className="space-y-6">
+      <div className="space-y-8">
+        {/* Page Header */}
         <div>
-          <h1 className="text-2xl font-bold text-gray-900">
-            Welcome, {user?.first_name ? `${user.first_name} ${user.last_name}` : user?.email}
+          <h1 className="text-2xl font-semibold tracking-tight text-slate-900">
+            Welcome back, {user?.first_name || user?.email}
           </h1>
-          <p className="text-gray-600">
+          <p className="text-sm text-slate-500 mt-1">
             Manage your access requests and approvals
           </p>
         </div>
 
+        {/* Stat Cards */}
         <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-          <div className="card">
-            <h3 className="text-lg font-medium text-gray-900">My Requests</h3>
-            <p className="mt-2 text-3xl font-bold text-blue-600">
-              {loading ? "..." : myRequests.length}
-            </p>
-            <p className="text-sm text-gray-500">
-              {pendingCount} pending, {approvedCount} approved
-            </p>
-            <Link
-              href="/requests"
-              className="mt-4 inline-block text-sm text-blue-600 hover:text-blue-800"
-            >
-              View all →
-            </Link>
-          </div>
-
-          <div className="card">
-            <h3 className="text-lg font-medium text-gray-900">
-              Pending Approvals
-            </h3>
-            <p className="mt-2 text-3xl font-bold text-yellow-600">
-              {loading ? "..." : pendingApprovals.length}
-            </p>
-            <p className="text-sm text-gray-500">Requests awaiting your review</p>
-            <Link
-              href="/approvals"
-              className="mt-4 inline-block text-sm text-blue-600 hover:text-blue-800"
-            >
-              Review now →
-            </Link>
-          </div>
-
-          <div className="card">
-            <h3 className="text-lg font-medium text-gray-900">Quick Actions</h3>
-            <div className="mt-4 space-y-2">
-              <Link
-                href="/requests/new"
-                className="block text-sm text-blue-600 hover:text-blue-800"
-              >
-                Request new access →
-              </Link>
-              <Link
-                href="/applications"
-                className="block text-sm text-blue-600 hover:text-blue-800"
-              >
-                Browse applications →
-              </Link>
-            </div>
-          </div>
-        </div>
-
-        {/* My Current Access */}
-        <div className="card">
-          <div className="flex items-center justify-between mb-4">
-            <h2 className="text-lg font-medium text-gray-900">My Access</h2>
-            <Link
-              href="/applications"
-              className="text-sm text-blue-600 hover:text-blue-800"
-            >
-              Request more →
-            </Link>
-          </div>
           {loading ? (
-            <div className="text-center py-4">
-              <div className="animate-spin rounded-full h-6 w-6 border-b-2 border-blue-600 mx-auto"></div>
-            </div>
-          ) : myRoles.length === 0 ? (
-            <p className="text-sm text-gray-500 py-4">
-              You don&apos;t have any active role assignments.{" "}
-              <Link href="/applications" className="text-blue-600 hover:text-blue-800">
-                Browse applications
-              </Link>{" "}
-              to request access.
-            </p>
+            <>
+              <StatCardSkeleton />
+              <StatCardSkeleton />
+              <StatCardSkeleton />
+            </>
           ) : (
-            <div className="overflow-x-auto">
-              <table className="min-w-full divide-y divide-gray-200">
-                <thead>
-                  <tr>
-                    <th className="px-4 py-2 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                      Application
-                    </th>
-                    <th className="px-4 py-2 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                      Role
-                    </th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-gray-100">
-                  {myRoles.map((role) => (
-                    <tr key={role.id}>
-                      <td className="px-4 py-3 text-sm text-gray-900">
-                        {role.application?.name || "—"}
-                      </td>
-                      <td className="px-4 py-3 text-sm text-gray-700">
-                        {role.name}
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
+            <>
+              {/* My Requests */}
+              <Card>
+                <CardContent className="pt-6">
+                  <div className="flex items-start justify-between">
+                    <div>
+                      <p className="text-3xl font-semibold text-slate-900">
+                        {myRequests.length}
+                      </p>
+                      <p className="text-sm text-slate-500 mt-1">
+                        {pendingCount} pending, {approvedCount} approved
+                      </p>
+                      <Link
+                        href="/requests"
+                        className="text-sm text-indigo-600 hover:text-indigo-700 mt-3 inline-block"
+                      >
+                        View all requests
+                      </Link>
+                    </div>
+                    <FileText className="h-8 w-8 text-slate-300" />
+                  </div>
+                </CardContent>
+              </Card>
+
+              {/* Pending Approvals */}
+              <Card>
+                <CardContent className="pt-6">
+                  <div className="flex items-start justify-between">
+                    <div>
+                      <p className="text-3xl font-semibold text-slate-900">
+                        {pendingApprovals.length}
+                      </p>
+                      <p className="text-sm text-slate-500 mt-1">
+                        Requests awaiting your review
+                      </p>
+                      <Link
+                        href="/approvals"
+                        className="text-sm text-indigo-600 hover:text-indigo-700 mt-3 inline-block"
+                      >
+                        Review now
+                      </Link>
+                    </div>
+                    <Clock className="h-8 w-8 text-slate-300" />
+                  </div>
+                </CardContent>
+              </Card>
+
+              {/* Quick Actions */}
+              <Card>
+                <CardContent className="pt-6">
+                  <div className="flex items-start justify-between">
+                    <div className="space-y-3">
+                      <p className="text-sm text-slate-500">Quick Actions</p>
+                      <Link
+                        href="/requests/new"
+                        className="text-sm text-indigo-600 hover:text-indigo-700 block"
+                      >
+                        Request new access
+                      </Link>
+                      <Link
+                        href="/applications"
+                        className="text-sm text-indigo-600 hover:text-indigo-700 block"
+                      >
+                        Browse applications
+                      </Link>
+                    </div>
+                    <Zap className="h-8 w-8 text-slate-300" />
+                  </div>
+                </CardContent>
+              </Card>
+            </>
           )}
         </div>
 
-        {pendingApprovals.length > 0 && (
-          <div className="card">
-            <h2 className="text-lg font-medium text-gray-900 mb-4">
-              Recent Approval Requests
-            </h2>
-            <div className="space-y-3">
-              {pendingApprovals.slice(0, 5).map((request) => (
-                <div
-                  key={request.id}
-                  className="flex items-center justify-between py-2 border-b border-gray-100 last:border-0"
-                >
-                  <div>
-                    <p className="font-medium text-gray-900">
-                      {request.requester?.first_name
-                        ? `${request.requester.first_name} ${request.requester.last_name}`
-                        : request.requester?.email}
-                    </p>
-                    <p className="text-sm text-gray-500">
-                      {request.role?.name} • {request.role?.application?.name}
-                    </p>
-                  </div>
-                  <Link
-                    href={`/approvals/${request.id}`}
-                    className="btn-primary text-sm"
-                  >
-                    Review
-                  </Link>
-                </div>
-              ))}
+        {/* My Current Access */}
+        <Card>
+          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-4">
+            <div>
+              <CardTitle className="text-lg">My Access</CardTitle>
+              <CardDescription>Your current role assignments</CardDescription>
             </div>
-          </div>
+            <Link
+              href="/applications"
+              className="text-sm text-indigo-600 hover:text-indigo-700"
+            >
+              Request more
+            </Link>
+          </CardHeader>
+          <CardContent>
+            {loading ? (
+              <TableSkeleton />
+            ) : myRoles.length === 0 ? (
+              <p className="text-sm text-slate-500 py-4">
+                You don&apos;t have any active role assignments.{" "}
+                <Link
+                  href="/applications"
+                  className="text-indigo-600 hover:text-indigo-700"
+                >
+                  Browse applications
+                </Link>{" "}
+                to request access.
+              </p>
+            ) : (
+              <Table>
+                <TableHeader>
+                  <TableRow>
+                    <TableHead>Application</TableHead>
+                    <TableHead>Role</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {myRoles.map((role) => (
+                    <TableRow key={role.id}>
+                      <TableCell className="text-slate-900">
+                        {role.application?.name || "\u2014"}
+                      </TableCell>
+                      <TableCell>
+                        <Badge variant="secondary">{role.name}</Badge>
+                      </TableCell>
+                    </TableRow>
+                  ))}
+                </TableBody>
+              </Table>
+            )}
+          </CardContent>
+        </Card>
+
+        {/* Pending Approval Requests */}
+        {loading ? (
+          <Card>
+            <CardHeader>
+              <CardTitle className="text-lg">Recent Approval Requests</CardTitle>
+              <CardDescription>Requests waiting for your review</CardDescription>
+            </CardHeader>
+            <CardContent>
+              <ApprovalsSkeleton />
+            </CardContent>
+          </Card>
+        ) : (
+          pendingApprovals.length > 0 && (
+            <Card>
+              <CardHeader>
+                <CardTitle className="text-lg">Recent Approval Requests</CardTitle>
+                <CardDescription>Requests waiting for your review</CardDescription>
+              </CardHeader>
+              <CardContent>
+                <div className="space-y-4">
+                  {pendingApprovals.slice(0, 5).map((request) => (
+                    <div
+                      key={request.id}
+                      className="flex items-center gap-4"
+                    >
+                      <Avatar className="h-9 w-9">
+                        <AvatarFallback className="bg-slate-100 text-slate-600 text-sm">
+                          {getRequesterInitials(request.requester)}
+                        </AvatarFallback>
+                      </Avatar>
+                      <div className="flex-1 min-w-0">
+                        <p className="text-sm font-medium text-slate-900 truncate">
+                          {request.requester?.first_name
+                            ? `${request.requester.first_name} ${request.requester.last_name}`
+                            : request.requester?.email}
+                        </p>
+                        <p className="text-sm text-slate-500 truncate">
+                          {request.role?.name} &middot;{" "}
+                          {request.role?.application?.name}
+                        </p>
+                      </div>
+                      <Button variant="default" size="sm" asChild>
+                        <Link href={`/approvals/${request.id}`}>Review</Link>
+                      </Button>
+                    </div>
+                  ))}
+                </div>
+              </CardContent>
+            </Card>
+          )
         )}
       </div>
     </ProtectedLayout>
