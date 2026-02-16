@@ -121,7 +121,7 @@ export default function ApplicationsPage() {
   const fetchApplications = useCallback(async () => {
     const response = await getApplications();
     if (response.data) {
-      setApplications(response.data);
+      setApplications(response.data.sort((a, b) => a.name.localeCompare(b.name)));
     }
     setLoading(false);
   }, []);
@@ -717,6 +717,7 @@ export default function ApplicationsPage() {
                     <option value="">Select a user...</option>
                     {allUsers
                       .filter((u) => !editOwnerIds.includes(u.id))
+                      .sort((a, b) => a.email.localeCompare(b.email))
                       .map((u) => (
                         <option key={u.id} value={u.id}>
                           {u.email}
@@ -997,6 +998,7 @@ export default function ApplicationsPage() {
                     <option value="">Select a user...</option>
                     {allUsers
                       .filter((u) => !ownerIds.includes(u.id))
+                      .sort((a, b) => a.email.localeCompare(b.email))
                       .map((u) => (
                         <option key={u.id} value={u.id}>
                           {u.email}
