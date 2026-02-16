@@ -415,6 +415,11 @@ func (h *AuthHandler) generateJWT(user *models.User) (string, error) {
 			// Log error but don't fail login - fail open for user experience
 			log.Printf("Warning: failed to sync workspace permissions for user %s: %v", user.Email, err)
 		}
+
+		// Re-read the user to pick up any IsAdmin flag changes from the sync
+		if refreshedUser, err := h.userRepo.GetByID(ctx, user.ID); err == nil {
+			user = refreshedUser
+		}
 	}
 
 	// Get workspace groups for the user (empty slice if workspace service not available)

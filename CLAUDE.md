@@ -52,6 +52,20 @@ bun run dev
 Frontend: http://localhost:3000
 Backend API: http://localhost:8080/api/v1/
 ```
+
+### **Database Access**
+PostgreSQL runs inside a Docker container (not as a local service). To run SQL queries, use `docker exec`:
+```bash
+# Interactive psql session
+docker exec -it $(docker ps -q --filter "ancestor=postgres:15" --filter "publish=5432") psql -U gatekeeper -d gatekeeper
+
+# Run a single query
+docker exec $(docker ps -q --filter "ancestor=postgres:15" --filter "publish=5432") psql -U gatekeeper -d gatekeeper -c "SELECT * FROM users LIMIT 5;"
+
+# Test database (port 5433)
+docker exec $(docker ps -q --filter "ancestor=postgres:15" --filter "publish=5433") psql -U gatekeeper -d gatekeeper_test
+```
+**Do NOT use `psql -h localhost`** — the psql client may not be installed locally. Always use `docker exec`.
 ### **Critical: Backend Compilation**
 When making changes to backend code, **always** make sure to recompile the backend code and restart the server:
 

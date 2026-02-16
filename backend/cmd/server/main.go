@@ -264,6 +264,7 @@ func main() {
 			workspaceAuthService,
 			userRepo,
 			permissionGroupRepo,
+			roleRepo,
 			adminGroupEmail,
 		)
 	}

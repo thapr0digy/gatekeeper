@@ -16,6 +16,7 @@ type WorkspacePermissionSyncService struct {
 	workspaceAuthService     *WorkspaceAuthorizationService
 	userRepo                 repositories.UserRepository
 	permissionGroupRepo      repositories.PermissionGroupRepository
+	roleRepo                 repositories.RoleRepository
 	systemAdminGroupName     string
 	workspaceAdminGroupEmail string
 	syncInterval             time.Duration
@@ -29,6 +30,7 @@ func NewWorkspacePermissionSyncService(
 	workspaceAuthService *WorkspaceAuthorizationService,
 	userRepo repositories.UserRepository,
 	permissionGroupRepo repositories.PermissionGroupRepository,
+	roleRepo repositories.RoleRepository,
 	workspaceAdminGroupEmail string,
 ) *WorkspacePermissionSyncService {
 	return &WorkspacePermissionSyncService{
@@ -36,6 +38,7 @@ func NewWorkspacePermissionSyncService(
 		workspaceAuthService:     workspaceAuthService,
 		userRepo:                 userRepo,
 		permissionGroupRepo:      permissionGroupRepo,
+		roleRepo:                 roleRepo,
 		systemAdminGroupName:     "System Administrator",
 		workspaceAdminGroupEmail: workspaceAdminGroupEmail,
 		syncInterval:             time.Hour, // Sync every hour
@@ -79,6 +82,11 @@ func (s *WorkspacePermissionSyncService) SyncUserPermissions(ctx context.Context
 		if err != nil {
 			return fmt.Errorf("failed to assign user to system admin group: %w", err)
 		}
+
+		// Update the legacy IsAdmin flag so JWT and /users/me reflect admin status
+		if err := s.setUserAdminFlag(ctx, userID, true); err != nil {
+			return fmt.Errorf("failed to update user admin flag: %w", err)
+		}
 	} else if !isInWorkspaceGroup && hasPermissionGroup {
 		// User is not in workspace group but has permission group - remove
 		log.Printf("Removing system admin permissions from user %s (not found in workspace group %s)", userEmail, s.workspaceAdminGroupEmail)
@@ -86,8 +94,109 @@ func (s *WorkspacePermissionSyncService) SyncUserPermissions(ctx context.Context
 		if err != nil {
 			return fmt.Errorf("failed to remove user from system admin group: %w", err)
 		}
+
+		// Clear the legacy IsAdmin flag
+		if err := s.setUserAdminFlag(ctx, userID, false); err != nil {
+			return fmt.Errorf("failed to update user admin flag: %w", err)
+		}
 	}
-	// If states match (both true or both false), no action needed
+
+	// Ensure legacy IsAdmin flag is consistent even when permission group is already correct.
+	// This handles users who were synced before the flag update was added.
+	if err := s.ensureAdminFlagConsistent(ctx, userID, isInWorkspaceGroup); err != nil {
+		log.Printf("Warning: failed to ensure admin flag consistency for user %s: %v", userEmail, err)
+	}
+
+	// Sync Gatekeeper application role (Admin vs User)
+	if err := s.syncGatekeeperAppRole(ctx, userID, isInWorkspaceGroup); err != nil {
+		log.Printf("Warning: failed to sync Gatekeeper app role for user %s: %v", userEmail, err)
+	}
+
+	return nil
+}
+
+// setUserAdminFlag updates the legacy IsAdmin boolean on the user record.
+func (s *WorkspacePermissionSyncService) setUserAdminFlag(ctx context.Context, userID string, isAdmin bool) error {
+	user, err := s.userRepo.GetByID(ctx, userID)
+	if err != nil {
+		return fmt.Errorf("failed to get user: %w", err)
+	}
+
+	if user.IsAdmin == isAdmin {
+		return nil
+	}
+
+	user.IsAdmin = isAdmin
+	return s.userRepo.Update(ctx, user)
+}
+
+// ensureAdminFlagConsistent corrects the IsAdmin flag if it drifted from the workspace group state.
+func (s *WorkspacePermissionSyncService) ensureAdminFlagConsistent(ctx context.Context, userID string, shouldBeAdmin bool) error {
+	user, err := s.userRepo.GetByID(ctx, userID)
+	if err != nil {
+		return err
+	}
+
+	if user.IsAdmin != shouldBeAdmin {
+		log.Printf("Correcting stale admin flag for user %s: was %v, should be %v", user.Email, user.IsAdmin, shouldBeAdmin)
+		user.IsAdmin = shouldBeAdmin
+		return s.userRepo.Update(ctx, user)
+	}
+
+	return nil
+}
+
+// syncGatekeeperAppRole ensures the user has the correct Gatekeeper application role
+// based on their admin status. Admins get "Gatekeeper Admin", non-admins get "Gatekeeper User".
+func (s *WorkspacePermissionSyncService) syncGatekeeperAppRole(ctx context.Context, userID string, shouldBeAdmin bool) error {
+	if s.roleRepo == nil {
+		return nil
+	}
+
+	adminRoleName := "Gatekeeper Admin"
+	userRoleName := "Gatekeeper User"
+
+	adminRole, err := s.roleRepo.GetByName(ctx, adminRoleName)
+	if err != nil {
+		return fmt.Errorf("failed to find %s role: %w", adminRoleName, err)
+	}
+
+	userRole, err := s.roleRepo.GetByName(ctx, userRoleName)
+	if err != nil {
+		return fmt.Errorf("failed to find %s role: %w", userRoleName, err)
+	}
+
+	currentRoles, err := s.roleRepo.GetUserRoles(ctx, userID)
+	if err != nil {
+		return fmt.Errorf("failed to get user roles: %w", err)
+	}
+
+	hasAdminRole := false
+	hasUserRole := false
+	for _, role := range currentRoles {
+		if role.ID == adminRole.ID {
+			hasAdminRole = true
+		}
+		if role.ID == userRole.ID {
+			hasUserRole = true
+		}
+	}
+
+	if shouldBeAdmin && !hasAdminRole {
+		log.Printf("Assigning Gatekeeper Admin role to user %s", userID)
+		if err := s.roleRepo.AssignToUserBySystem(ctx, userID, adminRole.ID); err != nil {
+			return fmt.Errorf("failed to assign admin role: %w", err)
+		}
+		if hasUserRole {
+			_ = s.roleRepo.RevokeFromUser(ctx, userID, userRole.ID)
+		}
+	} else if !shouldBeAdmin && hasAdminRole {
+		log.Printf("Revoking Gatekeeper Admin role from user %s", userID)
+		_ = s.roleRepo.RevokeFromUser(ctx, userID, adminRole.ID)
+		if !hasUserRole {
+			_ = s.roleRepo.AssignToUserBySystem(ctx, userID, userRole.ID)
+		}
+	}
 
 	return nil
 }
