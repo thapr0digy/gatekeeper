@@ -2,22 +2,22 @@
 
 ## Project Overview
 
-Gatekeeper is an access control management platform that integrates with Google Workspace, Rippling HRIS, and GitHub to provide centralized visibility and control over employee access to third-party applications.
+Gatekeeper is an access control management platform that integrates with Google Workspace and GitHub to provide centralized visibility and control over employee access to third-party applications.
 
 ## Core Capabilities
 
 - **Google Workspace SSO**: Employee authentication with JWT tokens
-- **Google Workspace Integration**: Complete organizational sync with delta sync, conflict resolution, and rollback capabilities (ready for activation)
+- **Google Workspace Group Sync**: Active group/member sync with permission management (advanced features like conflict resolution and rollback need DB migration)
 - **Three-Factor Criticality Classification**: Intelligent risk assessment based on data sensitivity, tool type, and business criticality
 - **Multiple System Owners**: Support for multiple owners per application using PostgreSQL arrays
-- **Access Requests**: Self-service access request workflow with manager and owner approval
+- **Access Requests**: Dual approval workflow (manager + owner) with time-bound access
 - **Real-time Risk Assessment**: Dynamic criticality calculation with automatic access duration limits
-- **Advanced Approval Workflows**: Group-based approvals with delegation and analytics (ready for activation)
 - **Google Workspace Group-Based Access Control**: Application roles mapped to Google groups with Terraform-managed membership
-- **GitHub Integration**: Automated access revocation on employee termination
-- **Rippling Integration**: HR data sync (roles, hierarchy, GitHub usernames)
-- **Audit Logging**: Complete compliance trail with detailed access history
-- **Terraform Integration**: Infrastructure-as-code for role management
+- **GitHub Integration**: API client for team/org membership management (used by Terraform sync)
+- **Terraform Integration**: Active background sync worker for infrastructure-as-code role management
+- **Expiration Service**: Automated access expiration (runs every 5 minutes)
+- **Permission Sync**: Workspace group-based admin permissions (hourly background sync + login-time sync)
+- **Audit Logging**: Compliance trail with access history (view-only, no export)
 - **Admin Group Scripts UI**: Dynamic gcloud command generation with copy-to-clipboard
 
 ## Tech Stack
@@ -75,7 +75,7 @@ go build ./cmd/server  # Test compilation
 go run ./cmd/server    # Restart server
 ```
 
-**Recent Integration**: The workspace integration framework is complete but requires proper compilation to activate safely.
+**Note**: Workspace group sync and permission sync are active. Advanced workspace features (conflict resolution, rollback, approval workflows) have complete code but need their DB models added to AutoMigrate.
 
 ### **Development Setup (First Time)**
 
@@ -120,31 +120,33 @@ gatekeeper/
 
 ## Implementation Status
 
-**Completed**
-1. **Foundation**: Database models, repositories, migrations with GORM
+**Completed & Active**
+1. **Foundation**: Database models, repositories, auto-migrations with GORM
 2. **Authentication**: Google OAuth2, JWT tokens, refresh token management
 3. **Core API**: Users, applications, roles CRUD with RESTful endpoints
-4. **Three-Factor Criticality**: Complete risk assessment system
-5. **Frontend Core**: Next.js application with TypeScript and Tailwind
-6. **Real-time UI**: Live criticality preview with automatic calculations
-7. **Multiple System Owners**: PostgreSQL array-based multiple owners with GIN indexes
-8. **Workspace Integration Framework**: Complete Google Workspace integration (60+ endpoints ready for activation)
-9. **Group-Based Access Control**: Application roles mapped to Google Workspace groups with Terraform-managed membership (GitHub pilot)
+4. **Three-Factor Criticality**: Complete risk assessment system with real-time preview
+5. **Frontend**: Full Next.js app — all pages functional with API integration (Shadcn/ui, sidebar layout)
+6. **Multiple System Owners**: PostgreSQL array-based with GIN indexes
+7. **Access Requests**: Dual approval workflow (manager + owner), cancellation, role assignment on approval
+8. **Audit Logging**: Events logged throughout codebase, paginated viewing (admin sees all, users see own)
+9. **Group-Based Access Control**: Application roles mapped to Google Workspace groups (GitHub pilot)
+10. **Terraform Integration**: Background sync worker, tfvars generation, GitHub PR automation
+11. **Expiration Service**: Background job (every 5 min) auto-expires overdue access
+12. **Permission Sync**: Workspace `gatekeeper-admins` group syncs to System Administrator (hourly + on login)
+13. **GitHub Client**: Team/org membership management API client (used by Terraform sync)
+14. **Google Workspace Core Sync**: Group and member sync to local DB, 10+ active API endpoints
 
-**In Progress**
-10. **Access Requests**: Request workflow with dual approval (manager + owner)
-11. **Audit Logging**: Detailed access history and compliance trails
-
-**Ready for Activation**
-11. **Google Workspace Sync**: Organization sync with delta sync and conflict resolution
-12. **Advanced Approval Workflows**: Group-based approvals with delegation and analytics
-13. **Rollback System**: Snapshot management and rollback operations
+**Code Complete — Needs DB Migration to Activate**
+15. **Advanced Approval Workflows**: Multi-step chains, group-based approvers, delegation, analytics (15 routes registered)
+16. **Rollback System**: Multi-stage rollback with approval gates, snapshot management (15 routes registered)
+17. **Conflict Resolution**: Full conflict detection, resolution rules, notifications (25+ routes registered)
+18. **Delta Sync**: Incremental sync with state tracking and efficiency metrics
 
 **Planned**
-14. **Integrations**: Rippling HRIS, GitHub teams
-15. **Terraform**: Infrastructure-as-code for role management
-16. **Advanced Features**: Role inheritance, temporary access, emergency overrides
-17. **External Business Impact Assessment**: Dedicated service for data-driven business impact analysis
+19. **Rippling HRIS Integration**: HR data sync (not implemented — empty directory)
+20. **Workspace Frontend Pages**: Backend endpoints live, frontend components exist but no pages/API client wired
+21. **Audit Log Enhancements**: Filtering by resource/action/date, export/download
+22. **Advanced Features**: Role inheritance, temporary access, emergency overrides
 
 ## Current Features & Usage
 
@@ -177,24 +179,24 @@ bun run build    # Production build
 
 ## Next Steps
 
-### **Immediate Actions**
-1. **Test the System**: Visit http://localhost:3000 and create a test application
-2. **Explore API**: Check http://localhost:8080/api/v1/ endpoints
-3. **Review Code**: See `backend/internal/models/application.go` for three-factor logic
+### **Activate Advanced Workspace Features**
+These features have complete backend code and registered routes — they just need their models added to AutoMigrate in `main.go`:
+1. Add missing models to AutoMigrate (ApprovalWorkflow, WorkspaceRollbackSnapshot, WorkspaceConflictRule, etc.)
+2. Restart backend to create tables
+3. All 55+ advanced endpoints become functional immediately
 
-**Quick Test**: Create an application with "External + PII + Mission Critical" and see it auto-calculate to "Critical (12h)"
+### **Build Workspace Frontend**
+Backend is live but frontend has no workspace pages:
+1. Create pages: `/workspace/groups`, `/workspace/org-units`, `/workspace/sync`
+2. Add workspace API client methods to `frontend/src/lib/api.ts`
+3. Wire existing workspace components (`frontend/src/components/workspace/`) into pages
+4. Add workspace navigation items to sidebar
 
-### **Workspace Integration Activation**
-4. **Configure Google Workspace**: Set up service account and admin credentials
-5. **Enable Workspace Sync**: Uncomment workspace repositories and services in `main.go`
-6. **Activate API Endpoints**: Uncomment workspace HTTP routes for full functionality
-7. **Frontend Integration**: Connect workspace UI components to activated API
-
-### **Development Priorities**
-8. **Access Request Workflow**: Complete dual approval system
-9. **Audit Logging**: Complete compliance trails
-10. **Integration Testing**: Test with real Google Workspace data
-11. **Performance**: Optimize for large organizations (10,000+ users)
+### **Other Priorities**
+5. **Rippling HRIS Integration**: Implement HR data sync (currently empty directory)
+6. **Audit Log Enhancements**: Add filtering, date range, export
+7. **Expiration → Revocation**: Wire expiration service to actually trigger Terraform/GitHub revocation (currently just logs)
+8. **Integration Testing**: Test with real Google Workspace data
 
 ## Implementation Patterns
 
@@ -202,33 +204,22 @@ bun run build    # Production build
 
 ## Workspace Integration Status
 
-### **Complete Implementation Ready for Activation**
+### **Currently Active**
+- Workspace client, repositories, sync service, and handlers are initialized in `main.go`
+- 10+ group/org-unit/sync API endpoints are live and serving traffic
+- Permission sync runs as a background job (hourly) and on every login
+- Core group sync works end-to-end
 
-The Google Workspace integration is **fully implemented** with all layers complete:
-
-- **Repository Layer**: 11 workspace repositories with GORM patterns
-- **Service Layer**: 4 core services (sync, conflict resolution, rollback, workflows)
-- **Handler Layer**: Complete HTTP handlers with RESTful patterns
-- **Route Layer**: 60+ endpoints (10 group mgmt, 25 conflict resolution, 15 rollback, 15 workflows)
-
-### **Progressive Activation Framework**
-
-**Phase 1**: Basic sync (repositories + sync service)
-**Phase 2**: Advanced features (conflict resolution + rollback)
-**Phase 3**: Full integration (handlers + HTTP routes)
-**Phase 4**: Frontend integration (UI components)
-
-### **Available Features When Activated**
-
-Real-time sync, delta synchronization, conflict resolution, rollback system, group management, org units, approval workflows, and comprehensive analytics.
+### **Needs DB Migration Only**
+Advanced features have complete code (services, handlers, routes registered) but their models are not in AutoMigrate:
+- Conflict resolution (25+ endpoints, 1,051-line service)
+- Rollback system (15 endpoints, 908-line service)
+- Advanced approval workflows (15 endpoints, 663-line service)
+- Delta sync with state tracking
 
 ### **Configuration Requirements**
-
-To activate workspace integration, ensure these environment variables are set:
 ```bash
 GOOGLE_SERVICE_ACCOUNT_FILE=/path/to/service-account.json
 GOOGLE_ADMIN_EMAIL=admin@yourdomain.com
 GOOGLE_DOMAIN=yourdomain.com
 ```
-
-The integration framework is **production-ready** and can be activated immediately when Google Workspace configuration is available.
