@@ -54,7 +54,7 @@ const mainNavItems: NavItem[] = [
 
 const adminNavItems: NavItem[] = [
   { label: "Group Scripts", href: "/admin/group-scripts", icon: Terminal },
-  { label: "Settings", href: "/settings", icon: Settings },
+  { label: "Settings", href: "/admin/settings", icon: Settings },
 ];
 
 function getUserInitials(firstName?: string, lastName?: string): string {
