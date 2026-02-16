@@ -34,10 +34,6 @@ type Config struct {
 	RipplingAPIKey    string
 	RipplingCompanyID string
 
-	// Okta
-	OktaDomain   string
-	OktaAPIToken string
-
 	// GitHub
 	GitHubToken string
 	GitHubOrg   string
@@ -107,8 +103,6 @@ func Load() *Config {
 		GoogleRedirectURL:     getEnv("GOOGLE_REDIRECT_URL", "http://localhost:8080/api/v1/auth/google/callback"),
 		RipplingAPIKey:        getEnv("RIPPLING_API_KEY", ""),
 		RipplingCompanyID:     getEnv("RIPPLING_COMPANY_ID", ""),
-		OktaDomain:            getEnv("OKTA_DOMAIN", ""),
-		OktaAPIToken:          getEnv("OKTA_API_TOKEN", ""),
 		GitHubToken:           getEnv("GITHUB_TOKEN", ""),
 		GitHubOrg:             getEnv("GITHUB_ORG", ""),
 		AIProvider:            getEnv("AI_PROVIDER", "claude"),

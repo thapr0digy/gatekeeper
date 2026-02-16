@@ -60,7 +60,6 @@ import {
 
 const appTypeLabels: Record<Application["app_type"], string> = {
   github: "GitHub",
-  okta: "Okta",
   custom: "Custom",
   google_workspace: "Google Workspace",
 };

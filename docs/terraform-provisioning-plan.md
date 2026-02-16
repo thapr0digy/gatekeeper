@@ -37,7 +37,7 @@ type ProvisioningJob struct {
     UserRoleID      *string            // Links to user role (for revocations)
     UserID          string             `gorm:"not null"`
     RoleID          string             `gorm:"not null"`
-    Platform        string             `gorm:"not null"` // github, gcp, okta
+    Platform        string             `gorm:"not null"` // github, gcp
     Action          string             `gorm:"not null"` // grant, revoke
     Status          string             `gorm:"default:'pending'"` // pending, running, completed, failed, retrying
 
@@ -182,7 +182,7 @@ func (l *TerraformLock) Release(ctx) error
 
 **5.2 Extend TerraformService for multi-platform**
 
-Add methods for GCP and Okta (same pattern as GitHub):
+Add methods for GCP (same pattern as GitHub):
 - `GenerateGCPTfvars(ctx)` - Uses user email for group membership
 - `SyncGCPRoles(ctx)` - Apply GCP terraform module
 

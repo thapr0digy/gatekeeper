@@ -160,12 +160,6 @@ export default function AdminSettingsPage() {
             status="coming_soon"
           />
 
-          <SettingSection
-            icon={<Shield className="h-5 w-5" />}
-            title="Okta Provisioning"
-            description="Provision and deprovision access to third-party applications via Okta."
-            status="coming_soon"
-          />
         </div>
 
         <Separator />

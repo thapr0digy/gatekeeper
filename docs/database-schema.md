@@ -46,8 +46,8 @@ CREATE TABLE applications (
     id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
     name VARCHAR(255) NOT NULL,
     description TEXT,
-    app_type VARCHAR(50), -- 'github', 'okta', 'google_workspace', 'custom'
-    external_id VARCHAR(255), -- ID in external system (Okta app ID, etc.)
+    app_type VARCHAR(50), -- 'github', 'google_workspace', 'custom'
+    external_id VARCHAR(255), -- ID in external system (GitHub repo, etc.)
     owner_ids text[], -- PostgreSQL array of owner user IDs (replaces owner_id)
     requires_approval BOOLEAN DEFAULT true,
     is_active BOOLEAN DEFAULT true,

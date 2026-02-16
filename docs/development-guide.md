@@ -381,7 +381,6 @@ bun install
 - Google Workspace integration
 - Rippling HRIS sync
 - GitHub teams integration
-- Okta provisioning
 - Terraform role management
 - Advanced reporting and analytics
 

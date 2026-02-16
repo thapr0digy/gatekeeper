@@ -2,7 +2,7 @@
 
 ## Project Overview
 
-Gatekeeper is an access control management platform that integrates with Google Workspace, Rippling HRIS, Okta, and GitHub to provide centralized visibility and control over employee access to third-party applications.
+Gatekeeper is an access control management platform that integrates with Google Workspace, Rippling HRIS, and GitHub to provide centralized visibility and control over employee access to third-party applications.
 
 ## Core Capabilities
 
@@ -16,7 +16,6 @@ Gatekeeper is an access control management platform that integrates with Google 
 - **Google Workspace Group-Based Access Control**: Application roles mapped to Google groups with Terraform-managed membership
 - **GitHub Integration**: Automated access revocation on employee termination
 - **Rippling Integration**: HR data sync (roles, hierarchy, GitHub usernames)
-- **Okta Integration**: Provision access to third-party apps
 - **Audit Logging**: Complete compliance trail with detailed access history
 - **Terraform Integration**: Infrastructure-as-code for role management
 - **Admin Group Scripts UI**: Dynamic gcloud command generation with copy-to-clipboard
@@ -98,7 +97,7 @@ bun install
 - **[Architecture](docs/architecture.md)** - System design, components, and data flow
 - **[Database Schema](docs/database-schema.md)** - Complete database design with migrations
 - **[API Endpoints](docs/api-endpoints.md)** - RESTful API reference with multiple owners support
-- **[Integrations](docs/integrations.md)** - Google, Rippling, Okta, GitHub clients
+- **[Integrations](docs/integrations.md)** - Google, Rippling, GitHub clients
 - **[Deployment](docs/deployment.md)** - Docker, CI/CD, and production setup
 - **[Development Guide](docs/development-guide.md)** - Step-by-step build instructions
 - **[Group-Based Access Control](docs/group-based-access-control.md)** - Google Workspace group integration, setup, and testing
@@ -142,7 +141,7 @@ gatekeeper/
 13. **Rollback System**: Snapshot management and rollback operations
 
 **Planned**
-14. **Integrations**: Rippling HRIS, GitHub teams, Okta provisioning
+14. **Integrations**: Rippling HRIS, GitHub teams
 15. **Terraform**: Infrastructure-as-code for role management
 16. **Advanced Features**: Role inheritance, temporary access, emergency overrides
 17. **External Business Impact Assessment**: Dedicated service for data-driven business impact analysis

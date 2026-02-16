@@ -1046,7 +1046,7 @@ export interface Application {
   id: string;
   name: string;
   description?: string;
-  app_type: "github" | "okta" | "custom" | "google_workspace";
+  app_type: "github" | "custom" | "google_workspace";
   external_id?: string;
 
   // Multiple owners (replacing single owner)

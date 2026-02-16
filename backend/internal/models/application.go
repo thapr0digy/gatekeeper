@@ -14,7 +14,6 @@ import (
 type AppType string
 
 const (
-	AppTypeOkta            AppType = "okta"
 	AppTypeGitHub          AppType = "github"
 	AppTypeCustom          AppType = "custom"
 	AppTypeGoogleWorkspace AppType = "google_workspace"

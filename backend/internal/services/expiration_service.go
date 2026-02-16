@@ -171,7 +171,7 @@ func (s *ExpirationService) triggerRevocation(ctx context.Context, userRole *mod
 	}
 
 	// For now, just log the revocation trigger
-	// The actual Terraform/GitHub/Okta revocation would be handled by the TerraformService
+	// The actual Terraform/GitHub revocation would be handled by the TerraformService
 	log.Printf("Triggering revocation for user=%s app=%s (%s)",
 		userRole.UserID,
 		app.Name,

@@ -50,7 +50,6 @@
 - Google Workspace Admin SDK
 - Rippling HRIS API
 - GitHub API
-- Okta API
 
 ## Backend Architecture (Go)
 
@@ -92,7 +91,6 @@ internal/
     ├── google/
     ├── rippling/
     ├── github/
-    └── okta/
 
 pkg/                           # Public packages
 ├── config/                    # Configuration management

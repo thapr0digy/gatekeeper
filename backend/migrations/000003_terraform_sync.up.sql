@@ -8,7 +8,7 @@ ALTER TABLE roles ADD COLUMN IF NOT EXISTS last_synced_at TIMESTAMP;
 -- Track terraform resources from terraform outputs
 CREATE TABLE terraform_resources (
     id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-    provider VARCHAR(50) NOT NULL,           -- 'github', 'google_workspace', 'okta'
+    provider VARCHAR(50) NOT NULL,           -- 'github', 'google_workspace'
     resource_type VARCHAR(100) NOT NULL,     -- 'team', 'group', 'repository'
     terraform_key VARCHAR(255) NOT NULL,     -- Key from terraform outputs (e.g., 'backend_developers')
     external_id VARCHAR(255) NOT NULL,       -- Provider's ID (team.id, group.id)

@@ -505,9 +505,7 @@ func triggerTerraformRevocation(userID uuid.UUID, app Application) error {
     switch app.AppType {
     case "github":
         return revokeGitHubAccess(user.GitHubUsername, app.ExternalID)
-    case "okta":
-        return revokeOktaAccess(user.Email, app.ExternalID)
-    default:
+default:
         return generateTerraformPlan(user, app, "remove")
     }
 }

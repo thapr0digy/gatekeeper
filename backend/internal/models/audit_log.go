@@ -40,8 +40,6 @@ const (
 
 	// Integration actions
 	AuditActionGitHubAccessRevoke AuditAction = "github.access_revoke"
-	AuditActionOktaAccessGrant    AuditAction = "okta.access_grant"
-	AuditActionOktaAccessRevoke   AuditAction = "okta.access_revoke"
 	AuditActionRipplingSync       AuditAction = "rippling.sync"
 
 	// Terraform actions
