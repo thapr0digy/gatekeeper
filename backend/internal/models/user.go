@@ -118,6 +118,9 @@ type UserRole struct {
 	AccessSource     AccessSource `json:"access_source" gorm:"size:20;default:'request'"`
 	BaseAssignmentID *string      `json:"base_assignment_id,omitempty"`
 
+	// Provisioning status for group membership operations
+	ProvisioningStatus string `json:"provisioning_status" gorm:"size:30;default:'none'"`
+
 	User           User                       `json:"user,omitempty" gorm:"foreignKey:UserID"`
 	Role           Role                       `json:"role,omitempty" gorm:"foreignKey:RoleID"`
 	Granter        *User                      `json:"granter,omitempty" gorm:"foreignKey:GrantedBy"`

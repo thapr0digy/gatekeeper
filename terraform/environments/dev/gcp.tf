@@ -1,4 +1,5 @@
 # GCP Cloud Identity Groups - Development Environment
+# Groups are read-only data sources — IT manages groups directly in Google Workspace.
 
 module "gcp_groups" {
   source = "../../modules/gcp"
@@ -7,6 +8,7 @@ module "gcp_groups" {
   domain      = var.gcp_domain
 
   # Team Definitions - Same teams as GitHub for consistency
+  # These look up existing groups; IT must create them in Google Workspace first.
   teams = {
     "data-and-automation-team" = {
       description  = "Data and Automation Team"
@@ -41,26 +43,15 @@ module "gcp_groups" {
       display_name = "Support Team"
     }
   }
-
-  # User Team Assignments - Managed by Gatekeeper application
-  user_team_assignments = var.gcp_user_team_assignments
-
-  # Team Managers
-  team_managers = var.gcp_team_managers
 }
 
 # Outputs
-output "gcp_groups" {
-  description = "Created GCP Cloud Identity groups"
-  value       = module.gcp_groups.groups
+output "google_workspace_groups" {
+  description = "Google Workspace groups (read-only data sources)"
+  value       = module.gcp_groups.google_workspace_groups
 }
 
 output "gcp_group_emails" {
   description = "Group email addresses"
   value       = module.gcp_groups.group_emails
-}
-
-output "gcp_membership_count" {
-  description = "Number of group memberships managed"
-  value       = module.gcp_groups.membership_count
 }

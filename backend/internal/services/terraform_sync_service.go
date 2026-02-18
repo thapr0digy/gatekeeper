@@ -20,6 +20,7 @@ type TerraformSyncService struct {
 	roleRepo              repositories.RoleRepository
 	applicationRepo       repositories.ApplicationRepository
 	auditRepo             repositories.AuditLogRepository
+	appGroupMappingRepo   repositories.ApplicationGroupMappingRepository
 	config                *TerraformSyncConfig
 	logger                *slog.Logger
 }
@@ -55,6 +56,7 @@ func NewTerraformSyncService(
 	roleRepo repositories.RoleRepository,
 	applicationRepo repositories.ApplicationRepository,
 	auditRepo repositories.AuditLogRepository,
+	appGroupMappingRepo repositories.ApplicationGroupMappingRepository,
 	config *TerraformSyncConfig,
 	logger *slog.Logger,
 ) *TerraformSyncService {
@@ -68,6 +70,7 @@ func NewTerraformSyncService(
 		roleRepo:              roleRepo,
 		applicationRepo:       applicationRepo,
 		auditRepo:             auditRepo,
+		appGroupMappingRepo:   appGroupMappingRepo,
 		config:                config,
 		logger:                logger,
 	}
@@ -406,6 +409,9 @@ func (s *TerraformSyncService) syncGoogleWorkspaceGroup(
 
 		result.RolesUpdated++
 
+		// Ensure group mapping exists for existing roles
+		s.ensureGroupMapping(ctx, existingResource.Name, groupEmail)
+
 	} else {
 		// Create new resource
 		newResource := &models.TerraformResource{
@@ -434,6 +440,9 @@ func (s *TerraformSyncService) syncGoogleWorkspaceGroup(
 		}
 
 		result.RolesCreated++
+
+		// Auto-create group mapping for the new role
+		s.ensureGroupMapping(ctx, newResource.Name, groupEmail)
 
 		// Remove from existing map so we don't mark it as deleted
 		delete(existingResources, terraformKey)
@@ -602,6 +611,53 @@ func (s *TerraformSyncService) handleDeletedResource(
 	result.ResourcesDeleted++
 
 	return nil
+}
+
+// ensureGroupMapping creates an ApplicationGroupMapping linking the role
+// (found by name under the Google Workspace application) to the given group email.
+// If a mapping already exists for this application+role pair, it is skipped.
+func (s *TerraformSyncService) ensureGroupMapping(ctx context.Context, roleName, groupEmail string) {
+	if s.appGroupMappingRepo == nil {
+		return
+	}
+
+	app, err := s.findOrCreateApplicationForProvider(ctx, "google_workspace")
+	if err != nil {
+		s.logger.Warn("Cannot ensure group mapping: failed to find application", "error", err)
+		return
+	}
+
+	role, err := s.roleRepo.GetByName(ctx, roleName)
+	if err != nil {
+		s.logger.Warn("Cannot ensure group mapping: role not found", "role_name", roleName, "error", err)
+		return
+	}
+
+	// Check if mapping already exists
+	existing, _ := s.appGroupMappingRepo.GetByApplicationRole(ctx, app.ID, role.ID)
+	if existing != nil {
+		if existing.GoogleGroupEmail != groupEmail {
+			existing.GoogleGroupEmail = groupEmail
+			if err := s.appGroupMappingRepo.Update(ctx, existing); err != nil {
+				s.logger.Warn("Failed to update group mapping", "error", err)
+			} else {
+				s.logger.Info("Updated group mapping", "role", roleName, "group_email", groupEmail)
+			}
+		}
+		return
+	}
+
+	mapping := &models.ApplicationGroupMapping{
+		ApplicationID:    app.ID,
+		RoleID:           role.ID,
+		GoogleGroupEmail: groupEmail,
+	}
+	if err := s.appGroupMappingRepo.Create(ctx, mapping); err != nil {
+		s.logger.Warn("Failed to create group mapping", "role", roleName, "group_email", groupEmail, "error", err)
+		return
+	}
+
+	s.logger.Info("Created group mapping", "role", roleName, "group_email", groupEmail, "application", app.Name)
 }
 
 // timePtr returns a pointer to a time.Time value.

@@ -2,13 +2,22 @@
 
 ## Overview
 
-Gatekeeper manages application access through Google Workspace groups. When a user's access request is approved, Gatekeeper triggers a Terraform operation to add the user to the corresponding Google Workspace group. Access revocation and expiration remove the user from the group.
+Gatekeeper manages application access through Google Workspace groups. Groups and their membership are managed by IT directly in Google Workspace. Terraform reads existing groups via data sources and exports their metadata. When a user's access request is approved, Gatekeeper logs a pending provisioning request for IT to fulfill. Access revocation and expiration set a `pending_remove` status.
 
 **Current pilot:** GitHub application on `lindosecurity.com`.
 
 ## Architecture
 
 ```
+IT creates/manages groups in Google Workspace
+        │
+        ▼
+Terraform reads groups (data sources)
+        │
+        ▼
+Terraform sync imports groups → creates roles + ApplicationGroupMappings
+        │
+        ▼
 Access Request Approved
         │
         ▼
@@ -16,8 +25,14 @@ AccessEventService.PublishGranted()
         │
         ├── Looks up ApplicationGroupMapping (role → Google group)
         ├── Gets user email from UserRepository
-        ├── Calls TerraformService.AddUserToGroup()
-        └── Creates audit log entry
+        ├── Calls logOnlyGroupService.AddUserToGroup() → audit log + pending status
+        └── Sets provisioning_status = "pending_add" on UserRole
+        │
+        ▼
+IT provisions membership in Google Workspace
+        │
+        ▼
+Workspace sync confirms membership
 ```
 
 ### Components
@@ -27,16 +42,29 @@ AccessEventService.PublishGranted()
 | `ApplicationGroupMapping` | `models/application_group_mapping.go` | Maps app roles to Google group emails |
 | `ApplicationGroupMappingRepository` | `repositories/application_group_mapping_repository.go` | CRUD for group mappings |
 | `AccessEventService` | `services/access_event_service.go` | Orchestrates grant/revoke/expire events |
-| `TerraformService` (group ops) | `services/terraform_service.go` | Executes Terraform for group membership |
+| `logOnlyGroupService` | `services/access_event_service.go` | Logs provisioning requests (no terraform apply) |
+| `TerraformSyncService` | `services/terraform_sync_service.go` | Syncs terraform outputs to DB, auto-creates group mappings |
 | `GroupScriptsHandler` | `handlers/group_scripts.go` | Generates gcloud scripts for admins |
 | `SeedService` | `services/seed_service.go` | Seeds GitHub group mappings on startup |
 
 ### Data Flow
 
-1. **Seed phase** (server startup): `SeedService` creates `application_group_mappings` entries for GitHub roles using the `github-<team>@<domain>` naming convention
-2. **Request phase**: User submits access request for a role → dual approval workflow
-3. **Grant phase**: On approval, `AccessEventService.PublishGranted()` resolves the mapping and calls Terraform to add the user to the Google group
-4. **Revoke/Expire phase**: `PublishRevoked()` or `PublishExpired()` removes the user from the Google group
+1. **IT manages groups**: IT creates and maintains Google Workspace groups and membership directly
+2. **Terraform reads groups**: GCP module uses `data "googleworkspace_group"` to read existing groups
+3. **Sync phase**: `TerraformSyncService` reads terraform outputs and creates roles + `ApplicationGroupMappings` automatically
+4. **Seed phase** (server startup): `SeedService` creates additional `application_group_mappings` entries for GitHub roles using the `github-<team>@<domain>` naming convention
+5. **Request phase**: User submits access request for a role → dual approval workflow
+6. **Grant phase**: On approval, `AccessEventService.PublishGranted()` resolves the mapping and logs a pending provisioning request (sets `provisioning_status = "pending_add"`)
+7. **IT fulfills**: IT adds the user to the Google group in Google Workspace
+8. **Confirm phase**: Workspace group sync detects the membership change
+9. **Revoke/Expire phase**: `PublishRevoked()` or `PublishExpired()` sets `provisioning_status = "pending_remove"` and logs the request for IT
+
+### Provisioning Status Flow
+
+```
+none → pending_add → provisioned (confirmed by workspace sync)
+                   → pending_remove → none (after IT removes)
+```
 
 ## Configuration
 
@@ -46,8 +74,8 @@ AccessEventService.PublishGranted()
 # Google Workspace domain for group email generation
 GOOGLE_DOMAIN=lindosecurity.com
 
-# Terraform working directory (for group operations)
-TERRAFORM_DIR=./terraform
+# Terraform working directory (resolved to absolute path on startup)
+TERRAFORM_DIR=../terraform/environments/dev
 ```
 
 ### Group Naming Convention
@@ -68,9 +96,9 @@ Note: `dev-interns-team` does not have a group mapping (no Google group).
 
 ## Setup Guide
 
-### 1. Create Google Workspace Groups
+### 1. Create Google Workspace Groups (IT Responsibility)
 
-Admins can get the gcloud commands from the UI at `/admin/group-scripts` or run them manually:
+IT creates groups directly in Google Workspace Admin Console or via gcloud CLI. Admins can get the gcloud commands from the UI at `/admin/group-scripts`:
 
 ```bash
 # Authenticate with gcloud
@@ -85,21 +113,32 @@ gcloud identity groups create "github-dev-team@lindosecurity.com" \
 
 The admin UI at `/admin/group-scripts` generates complete scripts for all configured mappings with copy-to-clipboard support.
 
-### 2. Verify Groups Exist
+### 2. Terraform Reads Groups
 
-Use the "Verify Groups" tab in the admin UI, or run:
+After IT creates the groups, Terraform data sources read them:
 
-```bash
-gcloud identity groups describe "github-dev-team@lindosecurity.com" --quiet
+```hcl
+# terraform/modules/gcp/main.tf
+data "googleworkspace_group" "teams" {
+  for_each = var.teams
+  email    = "${each.key}@${var.domain}"
+}
 ```
 
-### 3. Confirm Seed Data
+Run `terraform plan` to verify groups are readable. No resources are created or destroyed for GCP groups — they are read-only data sources.
 
-On server startup, `SeedService` automatically creates `application_group_mappings` for all GitHub roles with a `GroupPrefix`. Check the server logs:
+### 3. Sync Imports Groups to Gatekeeper
+
+The terraform sync worker reads `terraform output -json` and imports:
+- `google_workspace_groups` → creates terraform resources, roles, and `ApplicationGroupMappings`
+- `github_teams` → creates terraform resources and roles for GitHub teams
+
+### 4. Verify Seed Data
+
+On server startup, `SeedService` creates `application_group_mappings` for GitHub roles. Check server logs:
 
 ```
 Seed: created group mapping github-dev-team@lindosecurity.com (id=...)
-Seed: created group mapping github-infra-team@lindosecurity.com (id=...)
 ```
 
 ## Testing
@@ -110,8 +149,8 @@ Seed: created group mapping github-infra-team@lindosecurity.com (id=...)
 2. **Log in as testuser1@lindosecurity.com**
 3. **Create an access request** for a GitHub role (e.g. `dev-team`)
 4. **Approve the request** as a manager and owner
-5. **Verify** the Terraform operation log shows `AddUserToGroup` was called
-6. **Check audit logs** for `group.access_granted` entries
+5. **Verify** the audit log shows `group.provisioning_pending` with `operation: add`
+6. **Check** the `user_roles` table for `provisioning_status = 'pending_add'`
 
 ### Verifying the Admin UI
 
@@ -141,10 +180,11 @@ The script:
 
 To add group-based access for a new application:
 
-1. **Define roles** in `SeedService` with `GroupPrefix` values
-2. **Create Google Workspace groups** using the admin UI scripts
-3. **Verify mappings** appear in the database (`application_group_mappings` table)
-4. The access request workflow automatically handles the rest via `AccessEventService`
+1. **IT creates the Google Workspace group**
+2. **Add the team key** to the GCP module's `teams` variable in `terraform/environments/dev/gcp.tf`
+3. **Run terraform** to read the new group; sync worker imports it automatically
+4. **Verify mappings** appear in the database (`application_group_mappings` table)
+5. The access request workflow automatically handles the rest via `AccessEventService`
 
 ## Audit Trail
 
@@ -152,8 +192,9 @@ All group operations are logged to the `audit_logs` table:
 
 | Action | When |
 |--------|------|
-| `group.access_granted` | User added to Google group after approval |
-| `group.access_revoked` | User removed from Google group on revocation |
-| `group.access_expired` | User removed from Google group on expiration |
+| `group.provisioning_pending` | Provisioning request logged (pending IT fulfillment) |
+| `group.access_granted` | Access grant event recorded after approval |
+| `group.access_revoked` | Access revocation event recorded |
+| `group.access_expired` | Access expiration event recorded |
 
 Each audit entry includes `user_email`, `group_email`, `application_id`, and `role_id` in the metadata.

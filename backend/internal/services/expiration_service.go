@@ -13,9 +13,9 @@ import (
 
 // ExpirationService handles automatic expiration of access.
 type ExpirationService struct {
-	userRoleRepo repositories.UserRoleRepository
-	auditLogRepo repositories.AuditLogRepository
-	tfService    *TerraformService
+	userRoleRepo   repositories.UserRoleRepository
+	auditLogRepo   repositories.AuditLogRepository
+	accessEventSvc AccessEventService
 
 	interval time.Duration
 	stopCh   chan struct{}
@@ -28,14 +28,14 @@ type ExpirationService struct {
 func NewExpirationService(
 	userRoleRepo repositories.UserRoleRepository,
 	auditLogRepo repositories.AuditLogRepository,
-	tfService *TerraformService,
+	accessEventSvc AccessEventService,
 ) *ExpirationService {
 	return &ExpirationService{
-		userRoleRepo: userRoleRepo,
-		auditLogRepo: auditLogRepo,
-		tfService:    tfService,
-		interval:     5 * time.Minute, // Run every 5 minutes
-		stopCh:       make(chan struct{}),
+		userRoleRepo:   userRoleRepo,
+		auditLogRepo:   auditLogRepo,
+		accessEventSvc: accessEventSvc,
+		interval:       5 * time.Minute,
+		stopCh:         make(chan struct{}),
 	}
 }
 
@@ -161,7 +161,7 @@ func (s *ExpirationService) processExpiredRole(ctx context.Context, userRole *mo
 
 // triggerRevocation initiates access revocation for the expired role.
 func (s *ExpirationService) triggerRevocation(ctx context.Context, userRole *models.UserRole) {
-	if s.tfService == nil {
+	if s.accessEventSvc == nil {
 		return
 	}
 
@@ -170,16 +170,16 @@ func (s *ExpirationService) triggerRevocation(ctx context.Context, userRole *mod
 		return
 	}
 
-	// For now, just log the revocation trigger
-	// The actual Terraform/GitHub revocation would be handled by the TerraformService
 	log.Printf("Triggering revocation for user=%s app=%s (%s)",
 		userRole.UserID,
 		app.Name,
 		app.AppType,
 	)
 
-	// TODO: Integrate with TerraformService for actual revocation
-	// This would generate a Terraform plan to remove the user's access
+	if err := s.accessEventSvc.PublishExpired(ctx, userRole.UserID, userRole.RoleID, app.ID); err != nil {
+		log.Printf("Failed to publish expiration event for user=%s role=%s: %v",
+			userRole.UserID, userRole.RoleID, err)
+	}
 }
 
 // ExpireAccessManually expires a specific user role immediately.

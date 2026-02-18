@@ -133,6 +133,11 @@ func runIncrementalMigrations(db *sql.DB) error {
 			checkSQL: "SELECT EXISTS (SELECT 1 FROM information_schema.tables WHERE table_schema = 'public' AND table_name = 'application_group_mappings')",
 			file:     "000013_application_group_mappings.up.sql",
 		},
+		{
+			name:     "add_provisioning_status",
+			checkSQL: "SELECT EXISTS (SELECT 1 FROM information_schema.columns WHERE table_name = 'user_roles' AND column_name = 'provisioning_status')",
+			file:     "000014_add_provisioning_status.up.sql",
+		},
 	}
 
 	var migrationErrors []string

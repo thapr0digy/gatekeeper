@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"log"
 	"os"
+	"path/filepath"
 	"time"
 
 	"github.com/joho/godotenv"
@@ -61,7 +62,7 @@ type Config struct {
 	CORSAllowedOrigins string
 
 	// Terraform Sync
-	TerraformDir              string `env:"TERRAFORM_DIR" default:"./terraform"`
+	TerraformDir              string `env:"TERRAFORM_DIR" default:"../terraform/environments/dev"`
 	TerraformSyncInterval     time.Duration
 	TerraformAutoCreateApps   bool   `env:"TERRAFORM_AUTO_CREATE_APPS" default:"true"`
 	TerraformSyncDryRun       bool   `env:"TERRAFORM_SYNC_DRY_RUN" default:"false"`
@@ -122,11 +123,16 @@ func Load() *Config {
 		CORSAllowedOrigins:      getEnv("CORS_ALLOWED_ORIGINS", "http://localhost:3000"),
 
 		// Terraform Sync
-		TerraformDir:              getEnv("TERRAFORM_DIR", "./terraform"),
+		TerraformDir:              getEnv("TERRAFORM_DIR", "../terraform/environments/dev"),
 		TerraformSyncInterval:     terraformSyncInterval,
 		TerraformAutoCreateApps:   getEnv("TERRAFORM_AUTO_CREATE_APPS", "true") == "true",
 		TerraformSyncDryRun:       getEnv("TERRAFORM_SYNC_DRY_RUN", "false") == "true",
 		TerraformBinary:           getEnv("TERRAFORM_BINARY", "terraform"),
+	}
+
+	// Resolve TerraformDir to absolute path
+	if absPath, err := filepath.Abs(cfg.TerraformDir); err == nil {
+		cfg.TerraformDir = absPath
 	}
 
 	// Load Google credentials from JSON file if provided

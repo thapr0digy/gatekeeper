@@ -10,26 +10,69 @@ import (
 )
 
 // AccessEventService defines the interface for access event handling.
-// Phase 1: Direct implementation calls Terraform synchronously.
-// Phase 2: Swap to NATS-based implementation without changing calling code.
 type AccessEventService interface {
 	PublishGranted(ctx context.Context, userID, roleID, applicationID string) error
 	PublishRevoked(ctx context.Context, userID, roleID, applicationID string) error
 	PublishExpired(ctx context.Context, userID, roleID, applicationID string) error
 }
 
-// TerraformGroupService defines the interface for group membership operations via Terraform.
+// TerraformGroupService defines the interface for group membership operations.
 type TerraformGroupService interface {
 	AddUserToGroup(ctx context.Context, userEmail, groupEmail string) error
 	RemoveUserFromGroup(ctx context.Context, userEmail, groupEmail string) error
 }
 
-// directAccessEventService implements AccessEventService with direct Terraform calls.
+// logOnlyGroupService implements TerraformGroupService by logging pending
+// provisioning operations and creating audit entries. IT fulfills these
+// operations manually in Google Workspace.
+type logOnlyGroupService struct {
+	auditRepo repositories.AuditLogRepository
+}
+
+// NewLogOnlyGroupService creates a TerraformGroupService that only logs
+// provisioning requests without executing terraform apply.
+func NewLogOnlyGroupService(auditRepo repositories.AuditLogRepository) TerraformGroupService {
+	return &logOnlyGroupService{auditRepo: auditRepo}
+}
+
+func (s *logOnlyGroupService) AddUserToGroup(ctx context.Context, userEmail, groupEmail string) error {
+	log.Printf("Pending group provisioning: add %s to %s (awaiting IT fulfillment)", userEmail, groupEmail)
+
+	entry := models.NewAuditLog(nil, models.AuditActionGroupProvisioningPending, models.ResourceTypeGroupMembership, nil).
+		WithMetadata(map[string]any{
+			"operation":   "add",
+			"user_email":  userEmail,
+			"group_email": groupEmail,
+		})
+	if err := s.auditRepo.Create(ctx, entry); err != nil {
+		log.Printf("Failed to create provisioning audit log: %v", err)
+	}
+	return nil
+}
+
+func (s *logOnlyGroupService) RemoveUserFromGroup(ctx context.Context, userEmail, groupEmail string) error {
+	log.Printf("Pending group provisioning: remove %s from %s (awaiting IT fulfillment)", userEmail, groupEmail)
+
+	entry := models.NewAuditLog(nil, models.AuditActionGroupProvisioningPending, models.ResourceTypeGroupMembership, nil).
+		WithMetadata(map[string]any{
+			"operation":   "remove",
+			"user_email":  userEmail,
+			"group_email": groupEmail,
+		})
+	if err := s.auditRepo.Create(ctx, entry); err != nil {
+		log.Printf("Failed to create provisioning audit log: %v", err)
+	}
+	return nil
+}
+
+// directAccessEventService implements AccessEventService with group service calls
+// and provisioning status tracking.
 type directAccessEventService struct {
-	userRepo    repositories.UserRepository
-	mappingRepo repositories.ApplicationGroupMappingRepository
-	tfGroupSvc  TerraformGroupService
-	auditRepo   repositories.AuditLogRepository
+	userRepo     repositories.UserRepository
+	mappingRepo  repositories.ApplicationGroupMappingRepository
+	tfGroupSvc   TerraformGroupService
+	auditRepo    repositories.AuditLogRepository
+	userRoleRepo repositories.UserRoleRepository
 }
 
 // NewDirectAccessEventService creates a direct (non-event) implementation of AccessEventService.
@@ -38,19 +81,23 @@ func NewDirectAccessEventService(
 	mappingRepo repositories.ApplicationGroupMappingRepository,
 	tfGroupSvc TerraformGroupService,
 	auditRepo repositories.AuditLogRepository,
+	userRoleRepo repositories.UserRoleRepository,
 ) AccessEventService {
 	return &directAccessEventService{
-		userRepo:    userRepo,
-		mappingRepo: mappingRepo,
-		tfGroupSvc:  tfGroupSvc,
-		auditRepo:   auditRepo,
+		userRepo:     userRepo,
+		mappingRepo:  mappingRepo,
+		tfGroupSvc:   tfGroupSvc,
+		auditRepo:    auditRepo,
+		userRoleRepo: userRoleRepo,
 	}
 }
 
 func (s *directAccessEventService) PublishGranted(ctx context.Context, userID, roleID, applicationID string) error {
 	mapping, err := s.mappingRepo.GetByApplicationRole(ctx, applicationID, roleID)
 	if err != nil {
-		return fmt.Errorf("no group mapping for application %s role %s: %w", applicationID, roleID, err)
+		// Not all applications have group mappings — this is expected
+		log.Printf("No group mapping for application %s role %s, skipping provisioning", applicationID, roleID)
+		return nil
 	}
 
 	user, err := s.userRepo.GetByID(ctx, userID)
@@ -62,6 +109,10 @@ func (s *directAccessEventService) PublishGranted(ctx context.Context, userID, r
 		return fmt.Errorf("failed to add %s to group %s: %w", user.Email, mapping.GoogleGroupEmail, err)
 	}
 
+	if err := s.userRoleRepo.UpdateProvisioningStatus(ctx, userID, roleID, "pending_add"); err != nil {
+		log.Printf("Failed to update provisioning status for user %s role %s: %v", userID, roleID, err)
+	}
+
 	s.audit(ctx, &userID, models.AuditActionGroupAccessGranted, user.Email, mapping.GoogleGroupEmail, applicationID, roleID)
 	return nil
 }
@@ -69,7 +120,8 @@ func (s *directAccessEventService) PublishGranted(ctx context.Context, userID, r
 func (s *directAccessEventService) PublishRevoked(ctx context.Context, userID, roleID, applicationID string) error {
 	mapping, err := s.mappingRepo.GetByApplicationRole(ctx, applicationID, roleID)
 	if err != nil {
-		return fmt.Errorf("no group mapping for application %s role %s: %w", applicationID, roleID, err)
+		log.Printf("No group mapping for application %s role %s, skipping revocation", applicationID, roleID)
+		return nil
 	}
 
 	user, err := s.userRepo.GetByID(ctx, userID)
@@ -79,6 +131,10 @@ func (s *directAccessEventService) PublishRevoked(ctx context.Context, userID, r
 
 	if err := s.tfGroupSvc.RemoveUserFromGroup(ctx, user.Email, mapping.GoogleGroupEmail); err != nil {
 		return fmt.Errorf("failed to remove %s from group %s: %w", user.Email, mapping.GoogleGroupEmail, err)
+	}
+
+	if err := s.userRoleRepo.UpdateProvisioningStatus(ctx, userID, roleID, "pending_remove"); err != nil {
+		log.Printf("Failed to update provisioning status for user %s role %s: %v", userID, roleID, err)
 	}
 
 	s.audit(ctx, &userID, models.AuditActionGroupAccessRevoked, user.Email, mapping.GoogleGroupEmail, applicationID, roleID)
@@ -88,7 +144,8 @@ func (s *directAccessEventService) PublishRevoked(ctx context.Context, userID, r
 func (s *directAccessEventService) PublishExpired(ctx context.Context, userID, roleID, applicationID string) error {
 	mapping, err := s.mappingRepo.GetByApplicationRole(ctx, applicationID, roleID)
 	if err != nil {
-		return fmt.Errorf("no group mapping for application %s role %s: %w", applicationID, roleID, err)
+		log.Printf("No group mapping for application %s role %s, skipping expiration", applicationID, roleID)
+		return nil
 	}
 
 	user, err := s.userRepo.GetByID(ctx, userID)
@@ -98,6 +155,10 @@ func (s *directAccessEventService) PublishExpired(ctx context.Context, userID, r
 
 	if err := s.tfGroupSvc.RemoveUserFromGroup(ctx, user.Email, mapping.GoogleGroupEmail); err != nil {
 		return fmt.Errorf("failed to remove %s from group %s: %w", user.Email, mapping.GoogleGroupEmail, err)
+	}
+
+	if err := s.userRoleRepo.UpdateProvisioningStatus(ctx, userID, roleID, "pending_remove"); err != nil {
+		log.Printf("Failed to update provisioning status for user %s role %s: %v", userID, roleID, err)
 	}
 
 	s.audit(ctx, &userID, models.AuditActionGroupAccessExpired, user.Email, mapping.GoogleGroupEmail, applicationID, roleID)

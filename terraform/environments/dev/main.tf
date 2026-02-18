@@ -119,11 +119,6 @@ output "github_repositories" {
   value       = module.github_roles.repositories
 }
 
-output "github_teams" {
-  description = "Created GitHub teams"
-  value       = module.github_roles.teams
-}
-
 output "membership_summary" {
   description = "Summary of memberships managed"
   value = {

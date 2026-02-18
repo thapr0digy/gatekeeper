@@ -133,10 +133,10 @@ func main() {
 	githubPR := services.NewGitHubPRClient(ghClient, cfg.GitHubOrg, cfg.GitHubRepo)
 
 	// Initialize Terraform generation service
-	tfGenService := services.NewTerraformGenService(appRepo, roleRepo, auditLogRepo, primaryAI, fallbackAI, githubPR, "terraform/environments/dev")
+	tfGenService := services.NewTerraformGenService(appRepo, roleRepo, auditLogRepo, primaryAI, fallbackAI, githubPR, cfg.TerraformDir)
 
-	// Initialize expiration service
-	expirationService := services.NewExpirationService(userRoleRepo, auditLogRepo, nil)
+	// Initialize expiration service (wired after accessEventService below)
+	var expirationService *services.ExpirationService
 
 	// Initialize terraform sync services
 	terraformSyncConfig := &services.TerraformSyncConfig{
@@ -153,6 +153,7 @@ func main() {
 		roleRepo,
 		appRepo,
 		auditLogRepo,
+		appGroupMappingRepo,
 		terraformSyncConfig,
 		nil, // logger - will use default
 	)
@@ -163,16 +164,13 @@ func main() {
 		nil, // logger - will use default
 	)
 
-	// Initialize Google Workspace group-based access event service
-	terraformGroupConfig := &services.TerraformConfig{
-		WorkDir:     cfg.TerraformDir,
-		GitHubOrg:   cfg.GitHubOrg,
-		GitHubToken: cfg.GitHubToken,
-		AutoApply:   false, // Start with plan-only mode for safety
-		Environment: cfg.Env,
-	}
-	terraformGroupService := services.NewTerraformService(terraformGroupConfig, userRepo, roleRepo, auditLogRepo)
-	accessEventService := services.NewDirectAccessEventService(userRepo, appGroupMappingRepo, terraformGroupService, auditLogRepo)
+	// Initialize log-only group service for Google Workspace provisioning.
+	// Group membership changes are logged as pending for IT to fulfill manually.
+	logOnlyGroupSvc := services.NewLogOnlyGroupService(auditLogRepo)
+	accessEventService := services.NewDirectAccessEventService(userRepo, appGroupMappingRepo, logOnlyGroupSvc, auditLogRepo, userRoleRepo)
+
+	// Now wire expiration service with access event service
+	expirationService = services.NewExpirationService(userRoleRepo, auditLogRepo, accessEventService)
 
 	// Workspace services (activated for group-based admin access)
 	workspaceConflictResolutionService := services.NewWorkspaceConflictResolutionService(

@@ -56,9 +56,10 @@ const (
 	AuditActionWorkspaceRollbackCancelled   AuditAction = "workspace.rollback_cancelled"
 
 	// Group access actions
-	AuditActionGroupAccessGranted AuditAction = "group.access_granted"
-	AuditActionGroupAccessRevoked AuditAction = "group.access_revoked"
-	AuditActionGroupAccessExpired AuditAction = "group.access_expired"
+	AuditActionGroupAccessGranted       AuditAction = "group.access_granted"
+	AuditActionGroupAccessRevoked       AuditAction = "group.access_revoked"
+	AuditActionGroupAccessExpired       AuditAction = "group.access_expired"
+	AuditActionGroupProvisioningPending AuditAction = "group.provisioning_pending"
 )
 
 // ResourceType represents the type of resource being audited.

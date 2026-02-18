@@ -173,6 +173,7 @@ CREATE TABLE user_roles (
     is_active BOOLEAN DEFAULT true,
     access_source VARCHAR(20) DEFAULT 'request',
     base_assignment_id UUID REFERENCES base_application_assignments(id) ON DELETE SET NULL,
+    provisioning_status VARCHAR(30) DEFAULT 'none',
     UNIQUE(user_id, role_id)
 );
 
@@ -181,6 +182,7 @@ CREATE INDEX idx_user_roles_role ON user_roles(role_id);
 CREATE INDEX idx_user_roles_active ON user_roles(is_active);
 CREATE INDEX idx_user_roles_access_source ON user_roles(access_source);
 CREATE INDEX idx_user_roles_base_assignment_id ON user_roles(base_assignment_id);
+CREATE INDEX idx_user_roles_provisioning_status ON user_roles(provisioning_status);
 
 -- Access Requests (with dual approval columns)
 CREATE TABLE access_requests (

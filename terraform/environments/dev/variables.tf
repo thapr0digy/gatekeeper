@@ -36,18 +36,6 @@ variable "gcp_domain" {
   default     = ""
 }
 
-variable "gcp_user_team_assignments" {
-  description = "Map of user emails to list of team names for GCP"
-  type        = map(list(string))
-  default     = {}
-}
-
-variable "gcp_team_managers" {
-  description = "Map of team names to list of user emails who are managers"
-  type        = map(list(string))
-  default     = {}
-}
-
 # Digital Ocean Variables
 variable "do_token" {
   description = "Digital Ocean API token"

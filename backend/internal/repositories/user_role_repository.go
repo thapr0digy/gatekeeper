@@ -17,6 +17,7 @@ type UserRoleRepository interface {
 	GetExpired(ctx context.Context) ([]*models.UserRole, error)
 	GetByBaseAssignment(ctx context.Context, baseAssignmentID string) ([]*models.UserRole, error)
 	DeactivateExpired(ctx context.Context, id string) error
+	UpdateProvisioningStatus(ctx context.Context, userID, roleID, status string) error
 }
 
 // userRoleRepository implements UserRoleRepository using GORM.
@@ -92,4 +93,12 @@ func (r *userRoleRepository) DeactivateExpired(ctx context.Context, id string) e
 		Model(&models.UserRole{}).
 		Where("id = ?", id).
 		Update("is_active", false).Error
+}
+
+// UpdateProvisioningStatus updates the provisioning status for a user-role pair.
+func (r *userRoleRepository) UpdateProvisioningStatus(ctx context.Context, userID, roleID, status string) error {
+	return r.db.WithContext(ctx).
+		Model(&models.UserRole{}).
+		Where("user_id = ? AND role_id = ? AND is_active = ?", userID, roleID, true).
+		Update("provisioning_status", status).Error
 }
