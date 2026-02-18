@@ -142,9 +142,10 @@ gatekeeper/
 18. **Delta Sync**: Incremental sync with state tracking and efficiency metrics
 19. **Auto-Provisioning**: Group-to-application mappings, provisioning rules, jobs, and events
 
+20. **Workspace Frontend Pages**: Three admin-only pages (`/admin/workspace/groups`, `/admin/workspace/org-units`, `/admin/workspace/sync`) with API client and sidebar navigation
+
 **Planned**
-20. **Rippling HRIS Integration**: HR data sync (not implemented — empty directory)
-21. **Workspace Frontend Pages**: Backend endpoints live, frontend components exist but no pages/API client wired
+21. **Rippling HRIS Integration**: HR data sync (not implemented — empty directory)
 22. **Audit Log Enhancements**: Filtering by resource/action/date, export/download
 23. **Advanced Features**: Role inheritance, temporary access, emergency overrides
 
@@ -179,18 +180,10 @@ bun run build    # Production build
 
 ## Next Steps
 
-### **Build Workspace Frontend**
-Backend is live but frontend has no workspace pages:
-1. Create pages: `/workspace/groups`, `/workspace/org-units`, `/workspace/sync`
-2. Add workspace API client methods to `frontend/src/lib/api.ts`
-3. Wire existing workspace components (`frontend/src/components/workspace/`) into pages
-4. Add workspace navigation items to sidebar
-
-### **Other Priorities**
-5. **Rippling HRIS Integration**: Implement HR data sync (currently empty directory)
-6. **Audit Log Enhancements**: Add filtering, date range, export
-7. **Expiration → Revocation**: Wire expiration service to actually trigger Terraform/GitHub revocation (currently just logs)
-8. **Integration Testing**: Test with real Google Workspace data
+1. **Audit Log Enhancements**: Add filtering by resource/action/date, export/download
+2. **Expiration → Revocation**: Wire expiration service to actually trigger Terraform/GitHub revocation (currently just logs)
+3. **Rippling HRIS Integration**: Implement HR data sync (currently empty directory)
+4. **Integration Testing**: Test with real Google Workspace data
 
 ## Implementation Patterns
 
