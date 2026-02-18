@@ -326,21 +326,30 @@ export async function getAuditLogs(
 }
 
 // Workspace: Groups
+// Backend returns { data: { groups: [...], pagination: {...} } }
 export async function getWorkspaceGroups(): Promise<ApiResponse<WorkspaceGroup[]>> {
-  return fetchApi<WorkspaceGroup[]>("/v1/workspace/groups");
+  const resp = await fetchApi<{ groups: WorkspaceGroup[] }>("/v1/workspace/groups");
+  if (resp.error) return { error: resp.error };
+  return { data: resp.data?.groups ?? [] };
 }
 
 export async function getWorkspaceGroup(id: string): Promise<ApiResponse<WorkspaceGroup>> {
   return fetchApi<WorkspaceGroup>(`/v1/workspace/groups/${id}`);
 }
 
+// Backend returns { data: { members: [...], count: N } }
 export async function getGroupMembers(groupId: string): Promise<ApiResponse<WorkspaceGroupMember[]>> {
-  return fetchApi<WorkspaceGroupMember[]>(`/v1/workspace/groups/${groupId}/members`);
+  const resp = await fetchApi<{ members: WorkspaceGroupMember[] }>(`/v1/workspace/groups/${groupId}/members`);
+  if (resp.error) return { error: resp.error };
+  return { data: resp.data?.members ?? [] };
 }
 
 // Workspace: Org Units
+// Backend returns { data: { org_units: [...], pagination: {...} } }
 export async function getWorkspaceOrgUnits(): Promise<ApiResponse<WorkspaceOrgUnit[]>> {
-  return fetchApi<WorkspaceOrgUnit[]>("/v1/workspace/org-units");
+  const resp = await fetchApi<{ org_units: WorkspaceOrgUnit[] }>("/v1/workspace/org-units");
+  if (resp.error) return { error: resp.error };
+  return { data: resp.data?.org_units ?? [] };
 }
 
 export async function getWorkspaceOrgUnit(id: string): Promise<ApiResponse<WorkspaceOrgUnit>> {
@@ -348,6 +357,7 @@ export async function getWorkspaceOrgUnit(id: string): Promise<ApiResponse<Works
 }
 
 // Workspace: Sync
+// Backend returns { data: { active_syncs, recent_history, history_count, ... } } — matches WorkspaceSyncResponse
 export async function getWorkspaceSyncStatus(): Promise<ApiResponse<WorkspaceSyncResponse>> {
   return fetchApi<WorkspaceSyncResponse>("/v1/workspace/sync/status");
 }
@@ -360,6 +370,9 @@ export async function triggerWorkspaceSync(syncType: WorkspaceSyncType): Promise
 }
 
 // Workspace: User groups
+// Backend returns { data: { groups: [...], count: N } }
 export async function getUserGroups(userId: string): Promise<ApiResponse<WorkspaceGroup[]>> {
-  return fetchApi<WorkspaceGroup[]>(`/v1/users/${userId}/groups`);
+  const resp = await fetchApi<{ groups: WorkspaceGroup[] }>(`/v1/users/${userId}/groups`);
+  if (resp.error) return { error: resp.error };
+  return { data: resp.data?.groups ?? [] };
 }
