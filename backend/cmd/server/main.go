@@ -12,7 +12,6 @@ import (
 	"github.com/yourorg/gatekeeper/internal/handlers"
 	googlews "github.com/yourorg/gatekeeper/internal/integrations/google"
 	"github.com/yourorg/gatekeeper/internal/middleware"
-	"github.com/yourorg/gatekeeper/internal/models"
 	"github.com/yourorg/gatekeeper/internal/repositories"
 	"github.com/yourorg/gatekeeper/internal/services"
 	"github.com/yourorg/gatekeeper/pkg/config"
@@ -36,28 +35,12 @@ func main() {
 		log.Fatal("Failed to connect to database:", err)
 	}
 
-	// Auto-migrate all models
-	err = db.AutoMigrate(
-		&models.User{},
-		&models.Application{},
-		&models.Role{},
-		&models.AccessRequest{},
-		&models.UserRole{},
-		&models.AuditLog{},
-		&models.RefreshToken{},
-		&models.BaseApplicationAssignment{},
-		&models.TerraformResource{},
-		&models.TerraformSyncOperation{},
-		&models.PermissionGroup{},
-		&models.UserPermission{},
-		&models.UserPermissionGroup{},
-		&models.WorkspaceGroup{},
-		&models.WorkspaceGroupMember{},
-		&models.ApplicationGroupMapping{},
-	)
-	if err != nil {
-		log.Printf("Warning: Failed to auto-migrate models: %v", err)
-		log.Printf("Continuing with existing database schema...")
+	// Run SQL migrations for tables that don't exist yet.
+	// We use raw SQL instead of GORM AutoMigrate because the DB was created via SQL
+	// migrations with UUID types, but GORM models use Go string (maps to text).
+	// GORM AutoMigrate tries to ALTER existing UUID columns to text, which fails.
+	if err := runPendingMigrations(db); err != nil {
+		log.Printf("Warning: Some migrations failed: %v", err)
 	}
 
 	// Initialize repositories

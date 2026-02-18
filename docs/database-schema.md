@@ -1,12 +1,14 @@
 # Database Schema
 
-PostgreSQL schema for Gatekeeper access control platform. Schema is managed via GORM AutoMigrate.
+PostgreSQL schema for Gatekeeper access control platform. Schema is managed via embedded raw SQL migrations.
 
 **Database Configuration:**
-- PostgreSQL 16+ running in Docker container
+- PostgreSQL 15+ running in Docker container
 - Connection: `postgres://gatekeeper:development@localhost:5432/gatekeeper?sslmode=disable`
-- Leverages PostgreSQL-specific features: arrays, GIN indexes, JSONB, INET types
-- Auto-migration on server startup via GORM
+- Leverages PostgreSQL-specific features: arrays, GIN indexes, UUID generation
+- Fresh installs auto-bootstrap all 39 tables via `000000_bootstrap.up.sql`
+- Existing databases run incremental migrations on startup
+- GORM is used as a query layer only (not for schema management)
 
 ## Core Tables
 
@@ -19,7 +21,7 @@ CREATE TABLE users (
     email VARCHAR(255) UNIQUE NOT NULL,
     google_id VARCHAR(255) UNIQUE NOT NULL,
     rippling_id VARCHAR(255) UNIQUE,
-    github_username VARCHAR(255),
+    git_hub_username VARCHAR(255),
     first_name VARCHAR(100),
     last_name VARCHAR(100),
     department VARCHAR(100),
@@ -34,7 +36,7 @@ CREATE TABLE users (
 ```
 
 **Key Fields:**
-- `github_username` - Used for automated access revocation
+- `git_hub_username` - Used for automated access revocation
 - `manager_id` - Self-referential FK for org hierarchy
 - `employment_status` - Synced from Rippling to trigger deactivation
 
@@ -188,9 +190,9 @@ CREATE TABLE audit_logs (
     user_id UUID REFERENCES users(id),
     action VARCHAR(100) NOT NULL,
     resource_type VARCHAR(50),
-    resource_id UUID,
-    metadata JSONB,
-    ip_address INET,
+    resource_id VARCHAR(255),
+    metadata TEXT,
+    ip_address VARCHAR(45),
     user_agent TEXT,
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
 );
@@ -268,7 +270,7 @@ CREATE TABLE refresh_tokens (
 - `token_hash` - Hashed refresh token for security
 - `expires_at` - Token expiration timestamp
 
-**Note:** Schema is applied automatically via GORM AutoMigrate on server startup. PostgreSQL runs in a Docker container (see `docker-compose.yml`). No manual migration step needed.
+**Note:** Schema is applied automatically via embedded raw SQL migrations on server startup. Fresh installs run the bootstrap migration; existing databases run incremental migrations. PostgreSQL runs in a Docker container (see `docker-compose.yml`). No manual migration step needed.
 
 ## Database Schema Changes for Multiple Owners
 

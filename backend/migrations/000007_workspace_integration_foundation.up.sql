@@ -4,8 +4,8 @@
 -- Create workspace_groups table
 CREATE TABLE workspace_groups (
     id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-    google_group_id VARCHAR(255) UNIQUE NOT NULL,
-    email VARCHAR(255) UNIQUE NOT NULL,
+    google_group_id VARCHAR(255) CONSTRAINT uni_workspace_groups_google_group_id UNIQUE NOT NULL,
+    email VARCHAR(255) CONSTRAINT uni_workspace_groups_email UNIQUE NOT NULL,
     name VARCHAR(255) NOT NULL,
     description TEXT,
     direct_members_count INTEGER DEFAULT 0,
@@ -30,7 +30,7 @@ CREATE TABLE workspace_group_members (
 -- Create workspace_org_units table
 CREATE TABLE workspace_org_units (
     id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-    google_org_unit_id VARCHAR(255) UNIQUE NOT NULL,
+    google_org_unit_id VARCHAR(255) CONSTRAINT uni_workspace_org_units_google_org_unit_id UNIQUE NOT NULL,
     name VARCHAR(255) NOT NULL,
     org_unit_path TEXT NOT NULL,
     parent_org_unit_id UUID,

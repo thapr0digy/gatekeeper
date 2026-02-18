@@ -24,7 +24,7 @@ Gatekeeper is an access control management platform that integrates with Google 
 
 **Backend:** Go 1.25 with GORM, PostgreSQL, and RESTful API
 **Frontend:** Next.js 16.1.6 with TypeScript, Tailwind CSS, and **Bun runtime** for optimized performance
-**Database:** PostgreSQL with auto-migrations, array support, and GIN indexes
+**Database:** PostgreSQL with raw SQL migrations (bootstrap + incremental), array support, and GIN indexes
 **Infrastructure:** Terraform, GitHub Actions
 **Authentication:** Google OAuth2 with JWT and refresh tokens
 **Development Tools:** Bun package manager, oxlint for fast linting, built-in test runner
@@ -75,7 +75,7 @@ go build ./cmd/server  # Test compilation
 go run ./cmd/server    # Restart server
 ```
 
-**Note**: Workspace group sync and permission sync are active. Advanced workspace features (conflict resolution, rollback, approval workflows) have complete code but need their DB models added to AutoMigrate.
+**Note**: Database migrations run automatically on startup via embedded raw SQL. Fresh installs execute the bootstrap migration (`000000_bootstrap.up.sql`) which creates all 39 tables. Existing databases run incremental migrations. GORM is used as a query layer only (not for schema management) to preserve UUID column types.
 
 ### **Development Setup (First Time)**
 
@@ -121,7 +121,7 @@ gatekeeper/
 ## Implementation Status
 
 **Completed & Active**
-1. **Foundation**: Database models, repositories, auto-migrations with GORM
+1. **Foundation**: Database models, repositories, SQL-based migrations (UUID-compatible)
 2. **Authentication**: Google OAuth2, JWT tokens, refresh token management
 3. **Core API**: Users, applications, roles CRUD with RESTful endpoints
 4. **Three-Factor Criticality**: Complete risk assessment system with real-time preview
@@ -136,17 +136,17 @@ gatekeeper/
 13. **GitHub Client**: Team/org membership management API client (used by Terraform sync)
 14. **Google Workspace Core Sync**: Group and member sync to local DB, 10+ active API endpoints
 
-**Code Complete — Needs DB Migration to Activate**
 15. **Advanced Approval Workflows**: Multi-step chains, group-based approvers, delegation, analytics (15 routes registered)
 16. **Rollback System**: Multi-stage rollback with approval gates, snapshot management (15 routes registered)
 17. **Conflict Resolution**: Full conflict detection, resolution rules, notifications (25+ routes registered)
 18. **Delta Sync**: Incremental sync with state tracking and efficiency metrics
+19. **Auto-Provisioning**: Group-to-application mappings, provisioning rules, jobs, and events
 
 **Planned**
-19. **Rippling HRIS Integration**: HR data sync (not implemented — empty directory)
-20. **Workspace Frontend Pages**: Backend endpoints live, frontend components exist but no pages/API client wired
-21. **Audit Log Enhancements**: Filtering by resource/action/date, export/download
-22. **Advanced Features**: Role inheritance, temporary access, emergency overrides
+20. **Rippling HRIS Integration**: HR data sync (not implemented — empty directory)
+21. **Workspace Frontend Pages**: Backend endpoints live, frontend components exist but no pages/API client wired
+22. **Audit Log Enhancements**: Filtering by resource/action/date, export/download
+23. **Advanced Features**: Role inheritance, temporary access, emergency overrides
 
 ## Current Features & Usage
 
@@ -163,7 +163,7 @@ gatekeeper/
 
 ### **Development**
 - **Full TypeScript**: Strict typing with real-time frontend/backend sync
-- **Database**: GORM auto-migrations with foreign key constraints
+- **Database**: Raw SQL migrations with bootstrap schema and GORM query layer
 - **API First**: RESTful endpoints with consistent error handling
 - **Performance**: Bun runtime with 20x faster installs and 100x faster linting
 
@@ -178,12 +178,6 @@ bun run build    # Production build
 ```
 
 ## Next Steps
-
-### **Activate Advanced Workspace Features**
-These features have complete backend code and registered routes — they just need their models added to AutoMigrate in `main.go`:
-1. Add missing models to AutoMigrate (ApprovalWorkflow, WorkspaceRollbackSnapshot, WorkspaceConflictRule, etc.)
-2. Restart backend to create tables
-3. All 55+ advanced endpoints become functional immediately
 
 ### **Build Workspace Frontend**
 Backend is live but frontend has no workspace pages:
@@ -206,16 +200,11 @@ Backend is live but frontend has no workspace pages:
 
 ### **Currently Active**
 - Workspace client, repositories, sync service, and handlers are initialized in `main.go`
-- 10+ group/org-unit/sync API endpoints are live and serving traffic
+- 55+ API endpoints live and serving traffic (groups, org-units, sync, conflicts, rollback, approval workflows, delegations)
 - Permission sync runs as a background job (hourly) and on every login
 - Core group sync works end-to-end
-
-### **Needs DB Migration Only**
-Advanced features have complete code (services, handlers, routes registered) but their models are not in AutoMigrate:
-- Conflict resolution (25+ endpoints, 1,051-line service)
-- Rollback system (15 endpoints, 908-line service)
-- Advanced approval workflows (15 endpoints, 663-line service)
-- Delta sync with state tracking
+- Conflict resolution (25+ endpoints), rollback system (15 endpoints), advanced approval workflows (15 endpoints), delta sync — all active
+- Auto-provisioning with group-to-application mappings
 
 ### **Configuration Requirements**
 ```bash

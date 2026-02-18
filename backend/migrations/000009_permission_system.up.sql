@@ -4,7 +4,7 @@
 -- Create permission_groups table for grouping related permissions
 CREATE TABLE permission_groups (
     id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-    name VARCHAR(255) UNIQUE NOT NULL,
+    name VARCHAR(255) CONSTRAINT uni_permission_groups_name UNIQUE NOT NULL,
     description TEXT,
     permissions TEXT[] NOT NULL, -- Array of permission strings
     is_active BOOLEAN DEFAULT true,
@@ -64,7 +64,7 @@ ALTER TABLE user_permission_groups
     FOREIGN KEY (granted_by) REFERENCES users(id) ON DELETE SET NULL;
 
 -- Create indexes for performance
-CREATE INDEX idx_permission_groups_name ON permission_groups(name);
+-- Note: unique constraint uni_permission_groups_name already creates an index on name
 CREATE INDEX idx_permission_groups_active ON permission_groups(is_active);
 
 -- GIN index for searching within permission arrays

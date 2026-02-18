@@ -35,7 +35,7 @@
 ### Backend
 - **Go 1.25**
 - **Standard library net/http** (no external router frameworks)
-- **GORM** for database ORM with auto-migrations
+- **GORM** for database ORM (query layer only, raw SQL migrations)
 - **PostgreSQL** database with foreign key constraints
 - **Three-factor criticality classification** system
 - **JWT** authentication with refresh tokens

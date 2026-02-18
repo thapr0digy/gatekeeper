@@ -1,9 +1,9 @@
 -- Users table
 CREATE TABLE users (
     id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-    email VARCHAR(255) UNIQUE NOT NULL,
-    google_id VARCHAR(255) UNIQUE NOT NULL,
-    rippling_id VARCHAR(255) UNIQUE,
+    email VARCHAR(255) CONSTRAINT uni_users_email UNIQUE NOT NULL,
+    google_id VARCHAR(255) CONSTRAINT uni_users_google_id UNIQUE NOT NULL,
+    rippling_id VARCHAR(255) CONSTRAINT uni_users_rippling_id UNIQUE,
     github_username VARCHAR(255),
     first_name VARCHAR(100),
     last_name VARCHAR(100),

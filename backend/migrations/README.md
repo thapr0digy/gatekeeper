@@ -1,56 +1,41 @@
 # Database Migrations
 
-This directory contains SQL migration scripts for the Gatekeeper database.
+This directory contains embedded SQL migration scripts for the Gatekeeper database. All `.sql` files are compiled into the Go binary via `embed.FS` (see `embed.go`) and executed automatically on server startup.
 
-## Running Migrations
+## How It Works
 
-### For Development (Docker)
+### Fresh Install (New Database)
+When the server starts against an empty database, it runs `000000_bootstrap.up.sql` which creates all 39 tables, indexes, constraints, triggers, and seed data in a single transaction. No manual steps needed.
 
-To apply migrations to your local PostgreSQL container:
+### Existing Database
+When the server starts against a database that already has tables, it runs incremental migrations (`000008` through `000013`) and patches any missing schema from earlier migrations via `ensureFoundationSchema()`.
 
-```bash
-# Apply a specific migration
-docker exec -i gatekeeper-postgres-1 psql -U gatekeeper -d gatekeeper < backend/migrations/002_add_workspace_user_columns.sql
-
-# Apply all migrations (run from project root)
-for migration in backend/migrations/*.sql; do
-    echo "Applying migration: $migration"
-    docker exec -i gatekeeper-postgres-1 psql -U gatekeeper -d gatekeeper < "$migration"
-done
-```
-
-### For Production
-
-For production environments, modify the connection details:
-
-```bash
-# Using psql directly
-psql -h your-host -U your-user -d your-database < backend/migrations/002_add_workspace_user_columns.sql
-
-# Or using environment variables
-psql "$DATABASE_URL" < backend/migrations/002_add_workspace_user_columns.sql
-```
+### Migration Logic
+All migration logic lives in `backend/cmd/server/migrations.go`:
+- `runPendingMigrations()` — entry point, detects fresh vs existing DB
+- `isDatabaseFresh()` — checks if `users` table exists
+- `runBootstrap()` — reads and executes `000000_bootstrap.up.sql` via `migrations.FS`
+- `runIncrementalMigrations()` — runs numbered migrations for existing DBs
+- `ensureFoundationSchema()` — idempotently adds any missing columns/tables
 
 ## Migration Files
 
-- `001_initial_setup.sql` - Initial setup for fresh databases (workspace tables and permission groups)
-- `002_add_workspace_user_columns.sql` - Adds Google Workspace integration columns to users table
-- `003_add_dual_approval_columns.sql` - Adds dual approval workflow columns to access_requests table
-- `004_fix_missing_columns_and_tables.sql` - Adds missing timestamp columns and application_owners table
+- `000000_bootstrap.up.sql` — Consolidated bootstrap: creates all tables for fresh installs
+- `000001_initial_schema.up.sql` through `000012_*.up.sql` — Historical incremental migrations (run selectively for existing databases)
+- `embed.go` — Go embed directive that compiles all `.sql` files into the binary
 
 ## Important Notes
 
-- Always backup your database before running migrations in production
-- Migrations are designed to be idempotent (safe to run multiple times)
-- Test migrations on a copy of production data first
-- Run migrations during maintenance windows for production systems
+- **No manual SQL execution needed** — migrations run automatically on `go run ./cmd/server`
+- **GORM is query-only** — schema is managed entirely via raw SQL to preserve UUID column types
+- **Migrations are embedded** — SQL files are compiled into the binary via Go's `embed.FS`, no filesystem access needed at runtime
+- **Idempotent** — all migrations use `IF NOT EXISTS` and `ADD COLUMN IF NOT EXISTS` clauses
+- Always backup your database before deploying updates in production
 
-## Creating New Migrations
+## Adding New Migrations
 
-When adding new migrations:
-
-1. Use sequential numbering: `003_description.sql`, `004_description.sql`, etc.
-2. Include descriptive comments
-3. Use `IF NOT EXISTS` clauses where appropriate
-4. Test on fresh database and existing database
-5. Document any special requirements in this README
+1. Create a new `.sql` file with the next number: `000014_description.up.sql`
+2. Add the migration to the `pending` slice in `backend/cmd/server/migrations.go`
+3. Also add the changes to `000000_bootstrap.up.sql` so fresh installs get the complete schema
+4. Test on both fresh and existing databases
+5. Use `IF NOT EXISTS` clauses for idempotency

@@ -52,7 +52,7 @@ RUN CGO_ENABLED=0 GOOS=linux go build -o server ./cmd/server
 FROM alpine:latest
 RUN apk --no-cache add ca-certificates
 COPY --from=builder /app/server .
-COPY --from=builder /app/migrations ./migrations
+# Note: migrations are embedded in the binary via Go embed.FS
 EXPOSE 8080
 CMD ["./server"]
 ```
@@ -183,7 +183,7 @@ jobs:
 
 ## Database Migrations
 
-Schema is managed via GORM AutoMigrate on server startup. Back up the PostgreSQL database before deploying updates:
+Schema is managed via embedded raw SQL migrations that run automatically on server startup. Fresh installs execute the bootstrap migration to create all tables; existing databases run incremental migrations. Back up the PostgreSQL database before deploying updates:
 
 ```bash
 # Using pg_dump for backup

@@ -4,8 +4,8 @@
 
 -- Create workspace rollback snapshots table
 CREATE TABLE workspace_rollback_snapshots (
-    id VARCHAR(36) PRIMARY KEY,
-    sync_status_id VARCHAR(36) NOT NULL,
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    sync_status_id UUID NOT NULL,
     snapshot_type VARCHAR(30) NOT NULL,
     resource_type VARCHAR(20) NOT NULL,
     trigger_type VARCHAR(20) NOT NULL,
@@ -21,7 +21,7 @@ CREATE TABLE workspace_rollback_snapshots (
     record_count INTEGER NOT NULL DEFAULT 0,
     state_description TEXT,
     delta_token VARCHAR(255),
-    previous_snapshot_id VARCHAR(36),
+    previous_snapshot_id UUID,
 
     -- Rollback metadata
     is_rollback_target BOOLEAN NOT NULL DEFAULT FALSE,
@@ -64,10 +64,10 @@ CREATE INDEX idx_workspace_rollback_snapshots_previous ON workspace_rollback_sna
 
 -- Create workspace rollback operations table
 CREATE TABLE workspace_rollback_operations (
-    id VARCHAR(36) PRIMARY KEY,
-    target_snapshot_id VARCHAR(36) NOT NULL,
-    initiated_by VARCHAR(36) NOT NULL,
-    approved_by VARCHAR(36),
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    target_snapshot_id UUID NOT NULL,
+    initiated_by UUID NOT NULL,
+    approved_by UUID,
     operation_status VARCHAR(20) NOT NULL DEFAULT 'pending',
     operation_type VARCHAR(30) NOT NULL,
 
@@ -149,8 +149,8 @@ CREATE INDEX idx_workspace_rollback_operations_pending ON workspace_rollback_ope
 
 -- Create workspace rollback validations table
 CREATE TABLE workspace_rollback_validations (
-    id VARCHAR(36) PRIMARY KEY,
-    rollback_operation_id VARCHAR(36) NOT NULL,
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    rollback_operation_id UUID NOT NULL,
     validation_type VARCHAR(30) NOT NULL,
     validation_status VARCHAR(20) NOT NULL DEFAULT 'pending',
 
@@ -188,8 +188,8 @@ CREATE INDEX idx_workspace_rollback_validations_started ON workspace_rollback_va
 
 -- Create workspace rollback audit entries table (detailed audit trail)
 CREATE TABLE workspace_rollback_audit_entries (
-    id VARCHAR(36) PRIMARY KEY,
-    rollback_operation_id VARCHAR(36) NOT NULL,
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    rollback_operation_id UUID NOT NULL,
     audit_action VARCHAR(30) NOT NULL,
     resource_type VARCHAR(20),
     resource_id VARCHAR(255),
@@ -203,7 +203,7 @@ CREATE TABLE workspace_rollback_audit_entries (
     -- Context
     step_number INTEGER NOT NULL DEFAULT 0,
     step_description TEXT,
-    performed_by VARCHAR(36),
+    performed_by UUID,
     automated_action BOOLEAN NOT NULL DEFAULT TRUE,
 
     -- Result tracking
@@ -325,7 +325,7 @@ SELECT
     rs.snapshot_type,
     rs.state_description,
     u.email as initiated_by_email,
-    u.full_name as initiated_by_name
+    u.first_name || ' ' || u.last_name as initiated_by_name
 FROM workspace_rollback_operations ro
 JOIN workspace_rollback_snapshots rs ON ro.target_snapshot_id = rs.id
 JOIN users u ON ro.initiated_by = u.id
@@ -344,7 +344,7 @@ SELECT
     rs.snapshot_type,
     rs.rollback_requirement,
     u.email as initiated_by_email,
-    u.full_name as initiated_by_name
+    u.first_name || ' ' || u.last_name as initiated_by_name
 FROM workspace_rollback_operations ro
 JOIN workspace_rollback_snapshots rs ON ro.target_snapshot_id = rs.id
 JOIN users u ON ro.initiated_by = u.id

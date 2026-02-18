@@ -13,7 +13,7 @@ import (
 // TerraformResource represents an infrastructure resource managed by Terraform.
 type TerraformResource struct {
 	ID               string    `json:"id" gorm:"primaryKey"`
-	Provider         string    `json:"provider" gorm:"not null;index"`           // 'github', 'google_workspace'
+	Provider         string    `json:"provider" gorm:"not null;index;uniqueIndex:idx_provider_terraform_key,priority:1;uniqueIndex:idx_provider_external_id,priority:1"` // 'github', 'google_workspace'
 	ResourceType     string    `json:"resource_type" gorm:"not null"`            // 'team', 'group', 'repository'
 	TerraformKey     string    `json:"terraform_key" gorm:"not null;uniqueIndex:idx_provider_terraform_key,priority:2"`
 	ExternalID       string    `json:"external_id" gorm:"not null;uniqueIndex:idx_provider_external_id,priority:2"`

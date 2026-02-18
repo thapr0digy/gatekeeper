@@ -1,3 +1,6 @@
+# Hookify rules (local/personal)
+.claude/*.local.md
+
 # Database
 gatekeeper.db
 

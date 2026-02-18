@@ -209,7 +209,7 @@ Internal + Public + Nice-to-Have       → Standard (3wk)
 
 ## 🔍 Database Schema
 
-**Auto-Migration**: Database schema is automatically created/updated on startup via GORM.
+**Migrations**: Database schema is automatically created on startup via embedded raw SQL. Fresh installs run the bootstrap migration (`000000_bootstrap.up.sql`); existing databases run incremental migrations. GORM is used as a query layer only.
 
 **Location**: PostgreSQL Docker container on `localhost:5432`
 
@@ -367,7 +367,7 @@ bun install
 - Three-factor criticality classification
 - Real-time UI with live previews
 - Dual approval workflow (manager + owner)
-- PostgreSQL database with auto-migrations and Docker deployment
+- PostgreSQL database with raw SQL migrations and Docker deployment
 - RESTful API with proper error handling
 - TypeScript frontend with Tailwind CSS
 - **Bun performance optimization**: 20x faster installs, 66% smaller bundles, built-in testing

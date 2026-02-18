@@ -19,8 +19,8 @@ CREATE TABLE terraform_resources (
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
     updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
 
-    UNIQUE(provider, external_id),
-    UNIQUE(provider, terraform_key)
+    CONSTRAINT idx_provider_external_id UNIQUE(provider, external_id),
+    CONSTRAINT idx_provider_terraform_key UNIQUE(provider, terraform_key)
 );
 
 -- Track terraform sync operations for audit

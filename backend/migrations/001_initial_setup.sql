@@ -5,7 +5,7 @@
 -- Create workspace tables if they don't exist (from auto-migration)
 CREATE TABLE IF NOT EXISTS workspace_groups (
     id TEXT PRIMARY KEY,
-    email TEXT UNIQUE NOT NULL,
+    email TEXT CONSTRAINT uni_workspace_groups_email UNIQUE NOT NULL,
     name TEXT NOT NULL,
     description TEXT,
     direct_members_count INTEGER DEFAULT 0,
@@ -31,7 +31,7 @@ CREATE TABLE IF NOT EXISTS workspace_group_members (
 -- Create permission_groups table if it doesn't exist
 CREATE TABLE IF NOT EXISTS permission_groups (
     id TEXT PRIMARY KEY,
-    name TEXT UNIQUE NOT NULL,
+    name TEXT CONSTRAINT uni_permission_groups_name UNIQUE NOT NULL,
     description TEXT,
     permissions TEXT[], -- PostgreSQL array for permissions
     is_active BOOLEAN DEFAULT true,

@@ -5,7 +5,7 @@ ALTER TABLE users ADD COLUMN IF NOT EXISTS is_admin BOOLEAN DEFAULT false;
 -- Create refresh_tokens table for JWT authentication
 CREATE TABLE IF NOT EXISTS refresh_tokens (
     id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-    token_hash VARCHAR(64) UNIQUE NOT NULL,
+    token_hash VARCHAR(64) CONSTRAINT uni_refresh_tokens_token_hash UNIQUE NOT NULL,
     user_id UUID REFERENCES users(id) ON DELETE CASCADE,
     expires_at TIMESTAMP NOT NULL,
     revoked BOOLEAN DEFAULT false,
