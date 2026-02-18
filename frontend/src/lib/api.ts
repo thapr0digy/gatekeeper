@@ -6,6 +6,12 @@ import {
   AuditLog,
   ApiResponse,
   PaginatedResponse,
+  WorkspaceGroup,
+  WorkspaceGroupMember,
+  WorkspaceOrgUnit,
+  WorkspaceSyncResponse,
+  WorkspaceSyncStatusItem,
+  WorkspaceSyncType,
 } from "./types";
 
 const API_BASE = "/api";
@@ -317,4 +323,43 @@ export async function getAuditLogs(
   } catch (error) {
     return { error: error instanceof Error ? error.message : "Network error" };
   }
+}
+
+// Workspace: Groups
+export async function getWorkspaceGroups(): Promise<ApiResponse<WorkspaceGroup[]>> {
+  return fetchApi<WorkspaceGroup[]>("/v1/workspace/groups");
+}
+
+export async function getWorkspaceGroup(id: string): Promise<ApiResponse<WorkspaceGroup>> {
+  return fetchApi<WorkspaceGroup>(`/v1/workspace/groups/${id}`);
+}
+
+export async function getGroupMembers(groupId: string): Promise<ApiResponse<WorkspaceGroupMember[]>> {
+  return fetchApi<WorkspaceGroupMember[]>(`/v1/workspace/groups/${groupId}/members`);
+}
+
+// Workspace: Org Units
+export async function getWorkspaceOrgUnits(): Promise<ApiResponse<WorkspaceOrgUnit[]>> {
+  return fetchApi<WorkspaceOrgUnit[]>("/v1/workspace/org-units");
+}
+
+export async function getWorkspaceOrgUnit(id: string): Promise<ApiResponse<WorkspaceOrgUnit>> {
+  return fetchApi<WorkspaceOrgUnit>(`/v1/workspace/org-units/${id}`);
+}
+
+// Workspace: Sync
+export async function getWorkspaceSyncStatus(): Promise<ApiResponse<WorkspaceSyncResponse>> {
+  return fetchApi<WorkspaceSyncResponse>("/v1/workspace/sync/status");
+}
+
+export async function triggerWorkspaceSync(syncType: WorkspaceSyncType): Promise<ApiResponse<WorkspaceSyncStatusItem>> {
+  return fetchApi<WorkspaceSyncStatusItem>("/v1/workspace/sync", {
+    method: "POST",
+    body: JSON.stringify({ sync_type: syncType }),
+  });
+}
+
+// Workspace: User groups
+export async function getUserGroups(userId: string): Promise<ApiResponse<WorkspaceGroup[]>> {
+  return fetchApi<WorkspaceGroup[]>(`/v1/users/${userId}/groups`);
 }
