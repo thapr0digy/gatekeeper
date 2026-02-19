@@ -4,7 +4,7 @@ import { useState, useEffect, useCallback } from "react";
 import { ProtectedLayout } from "@/components/protected-layout";
 import { getWorkspaceSyncStatus, triggerWorkspaceSync } from "@/lib/api";
 import { SyncStatusIndicator } from "@/components/workspace";
-import type { WorkspaceSyncResponse, WorkspaceSyncType } from "@/lib/types";
+import type { WorkspaceSyncResponse, WorkspaceSyncType, WorkspaceSyncStatusItem } from "@/lib/types";
 import {
   Card,
   CardHeader,
@@ -22,6 +22,13 @@ import {
   TableHead,
   TableCell,
 } from "@/components/ui/table";
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+  DialogDescription,
+} from "@/components/ui/dialog";
 import { RefreshCw } from "lucide-react";
 import { formatDistanceToNow } from "date-fns";
 
@@ -41,11 +48,22 @@ function statusColor(status: string): "default" | "secondary" | "destructive" | 
   }
 }
 
+function parseSyncErrors(item: WorkspaceSyncStatusItem): string[] {
+  if (!item.sync_details) return [];
+  try {
+    const details = JSON.parse(item.sync_details);
+    if (Array.isArray(details.errors)) return details.errors;
+  } catch { /* invalid JSON */ }
+  return [];
+}
+
 export default function WorkspaceSyncPage() {
   const [syncData, setSyncData] = useState<WorkspaceSyncResponse | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [triggering, setTriggering] = useState<WorkspaceSyncType | null>(null);
+  const [detailItem, setDetailItem] = useState<WorkspaceSyncStatusItem | null>(null);
+  const [refreshing, setRefreshing] = useState(false);
 
   const loadSyncStatus = useCallback(async () => {
     const resp = await getWorkspaceSyncStatus();
@@ -57,6 +75,12 @@ export default function WorkspaceSyncPage() {
     }
     setLoading(false);
   }, []);
+
+  async function handleRefresh() {
+    setRefreshing(true);
+    await loadSyncStatus();
+    setRefreshing(false);
+  }
 
   useEffect(() => {
     loadSyncStatus();
@@ -87,8 +111,8 @@ export default function WorkspaceSyncPage() {
               Monitor and trigger Google Workspace sync operations
             </p>
           </div>
-          <Button variant="outline" size="sm" onClick={loadSyncStatus}>
-            <RefreshCw className="h-4 w-4 mr-1" />
+          <Button variant="outline" size="sm" onClick={handleRefresh} disabled={refreshing}>
+            <RefreshCw className={`h-4 w-4 mr-1 ${refreshing ? "animate-spin" : ""}`} />
             Refresh
           </Button>
         </div>
@@ -176,8 +200,18 @@ export default function WorkspaceSyncPage() {
                         <TableCell className="text-sm text-slate-500">
                           {formatDistanceToNow(new Date(item.started_at), { addSuffix: true })}
                         </TableCell>
-                        <TableCell className="text-sm text-red-500 max-w-xs truncate">
-                          {item.error_message || "—"}
+                        <TableCell className="text-sm">
+                          {item.error_message || item.failed_records > 0 ? (
+                            <button
+                              type="button"
+                              onClick={() => setDetailItem(item)}
+                              className="text-red-600 hover:text-red-800 underline underline-offset-2 cursor-pointer"
+                            >
+                              View details
+                            </button>
+                          ) : (
+                            <span className="text-slate-400">—</span>
+                          )}
                         </TableCell>
                       </TableRow>
                     ))}
@@ -187,6 +221,56 @@ export default function WorkspaceSyncPage() {
             </CardContent>
           </Card>
         )}
+        <Dialog open={detailItem !== null} onOpenChange={(open) => !open && setDetailItem(null)}>
+          <DialogContent className="max-w-lg max-h-[80vh] flex flex-col">
+            <DialogHeader>
+              <DialogTitle>Sync Details</DialogTitle>
+              {detailItem && (
+                <DialogDescription>
+                  <Badge variant="outline" className="mr-2">{detailItem.sync_type}</Badge>
+                  <Badge variant={statusColor(detailItem.status)}>{detailItem.status}</Badge>
+                  <span className="ml-2 text-slate-500">
+                    {detailItem.processed_records}/{detailItem.total_records} records
+                    {detailItem.failed_records > 0 && ` (${detailItem.failed_records} failed)`}
+                  </span>
+                </DialogDescription>
+              )}
+            </DialogHeader>
+            {detailItem && (
+              <div className="overflow-y-auto space-y-3 pr-1">
+                {detailItem.error_message && (
+                  <div>
+                    <p className="text-xs font-medium text-slate-500 uppercase tracking-wide mb-1">Error</p>
+                    <p className="text-sm text-red-600 bg-red-50 rounded-md p-3 border border-red-100">
+                      {detailItem.error_message}
+                    </p>
+                  </div>
+                )}
+                {(() => {
+                  const errors = parseSyncErrors(detailItem);
+                  if (errors.length === 0) return null;
+                  return (
+                    <div>
+                      <p className="text-xs font-medium text-slate-500 uppercase tracking-wide mb-1">
+                        Failed Records ({errors.length})
+                      </p>
+                      <ul className="space-y-1.5">
+                        {errors.map((err, i) => (
+                          <li key={i} className="text-sm text-red-600 bg-red-50 rounded-md p-2 border border-red-100 break-words">
+                            {err}
+                          </li>
+                        ))}
+                      </ul>
+                    </div>
+                  );
+                })()}
+                {!detailItem.error_message && parseSyncErrors(detailItem).length === 0 && (
+                  <p className="text-sm text-slate-400 text-center py-4">No error details available</p>
+                )}
+              </div>
+            )}
+          </DialogContent>
+        </Dialog>
       </div>
     </ProtectedLayout>
   );

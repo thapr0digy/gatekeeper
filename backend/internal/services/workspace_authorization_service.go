@@ -40,42 +40,52 @@ func NewWorkspaceAuthorizationService(
 }
 
 // CheckAdminAccess verifies if a user has admin access via Google Workspace groups.
-// It uses a database-first approach with Google API fallback for critical checks.
+// It trusts the DB for positive results (fast path) but always verifies negative
+// results against the Google API to prevent false denials during sync operations.
 func (s *WorkspaceAuthorizationService) CheckAdminAccess(ctx context.Context, userEmail string) (bool, error) {
 	if s.adminGroupEmail == "" {
-		// Group-based admin checking is disabled, delegate to legacy system
 		return false, nil
 	}
 
-	// First, try checking from database (fast path)
+	// DB fast path: trust "yes" answers from the database
 	hasAccess, err := s.checkGroupMembershipFromDB(ctx, userEmail, s.adminGroupEmail)
-	if err == nil {
-		return hasAccess, nil
+	if err == nil && hasAccess {
+		return true, nil
 	}
 
-	log.Printf("Database check failed for user %s in group %s: %v", userEmail, s.adminGroupEmail, err)
-
-	// Fallback to Google API for critical admin checks (fail-safe)
+	// DB said "no" or errored — verify against Google API.
+	// This prevents false denials when sync temporarily deletes memberships.
 	if s.wsClient != nil {
 		return s.checkGroupMembershipFromGoogle(ctx, userEmail, s.adminGroupEmail)
 	}
 
-	// No workspace client available - fail closed
+	// No workspace client — trust DB result if we got one without error
+	if err == nil {
+		return hasAccess, nil
+	}
+
 	log.Printf("No workspace client available for admin check, denying access for user %s", userEmail)
 	return false, fmt.Errorf("workspace client unavailable for admin verification")
 }
 
 // CheckGroupMembership verifies if a user belongs to a specific Google Workspace group.
+// Trusts the DB for positive results (fast path) but verifies negative results against
+// the Google API to prevent false denials when the DB is temporarily inconsistent.
 func (s *WorkspaceAuthorizationService) CheckGroupMembership(ctx context.Context, userEmail, groupEmail string) (bool, error) {
-	// Database-first approach
+	// DB fast path: trust "yes" answers
 	hasAccess, err := s.checkGroupMembershipFromDB(ctx, userEmail, groupEmail)
-	if err == nil {
-		return hasAccess, nil
+	if err == nil && hasAccess {
+		return true, nil
 	}
 
-	// Fallback to Google API
+	// DB said "no" or errored — verify against Google API
 	if s.wsClient != nil {
 		return s.checkGroupMembershipFromGoogle(ctx, userEmail, groupEmail)
+	}
+
+	// No Google client — trust DB result if we got one
+	if err == nil {
+		return hasAccess, nil
 	}
 
 	return false, fmt.Errorf("unable to verify group membership: %w", err)

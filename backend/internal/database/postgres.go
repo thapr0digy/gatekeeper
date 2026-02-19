@@ -3,6 +3,7 @@ package database
 import (
 	"fmt"
 	"os"
+	"time"
 
 	"gorm.io/driver/postgres"
 	"gorm.io/gorm"
@@ -23,6 +24,11 @@ func NewPostgreSQLWithConfig(dsn string) (*gorm.DB, error) {
 	}
 
 	db, err := gorm.Open(postgres.Open(dsn), &gorm.Config{
+		// Use UTC for all GORM-managed timestamps (autoCreateTime, autoUpdateTime)
+		// to avoid timezone mismatches when PostgreSQL TIMESTAMP columns strip tz info.
+		NowFunc: func() time.Time {
+			return time.Now().UTC()
+		},
 		// Disable FK constraint creation during AutoMigrate.
 		// The DB was created via SQL migrations with UUID types, but GORM models use
 		// Go string (maps to text). Without this flag, GORM tries to ALTER existing

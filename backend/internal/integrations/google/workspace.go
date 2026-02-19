@@ -134,8 +134,9 @@ func (c *WorkspaceClient) GetGroup(ctx context.Context, groupKey string) (*admin
 func (c *WorkspaceClient) ListOrgUnits(ctx context.Context) ([]*admin.OrgUnit, error) {
 	var all []*admin.OrgUnit
 
-	// Get all organizational units starting from the root
-	resp, err := c.service.Orgunits.List(c.domain).
+	// Get all organizational units starting from the root.
+	// Orgunits.List requires a customerId (not a domain name); "my_customer" is the alias.
+	resp, err := c.service.Orgunits.List("my_customer").
 		Type("all").
 		Context(ctx).Do()
 	if err != nil {
@@ -152,7 +153,7 @@ func (c *WorkspaceClient) ListOrgUnits(ctx context.Context) ([]*admin.OrgUnit, e
 // GetOrgUnit returns an organizational unit by its path or Google ID.
 func (c *WorkspaceClient) GetOrgUnit(ctx context.Context, orgUnitPath string) (*admin.OrgUnit, error) {
 	// The orgUnitPath should be the full path like "/Engineering" or the Google org unit ID
-	orgUnit, err := c.service.Orgunits.Get(c.domain, orgUnitPath).Context(ctx).Do()
+	orgUnit, err := c.service.Orgunits.Get("my_customer", orgUnitPath).Context(ctx).Do()
 	if err != nil {
 		return nil, fmt.Errorf("getting organizational unit %s: %w", orgUnitPath, err)
 	}
@@ -391,7 +392,7 @@ func (c *WorkspaceClient) ListOrgUnitsDelta(ctx context.Context, options *DeltaQ
 	var allChanges []DeltaChange
 	totalChanges := 0
 
-	resp, err := c.service.Orgunits.List(c.domain).
+	resp, err := c.service.Orgunits.List("my_customer").
 		Type("all").
 		Context(ctx).Do()
 	if err != nil {

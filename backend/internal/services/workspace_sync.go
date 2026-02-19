@@ -132,6 +132,9 @@ func (s *WorkspaceSyncService) PerformFullSync(ctx context.Context, options *Syn
 		return result, err
 	}
 
+	// Persist any per-record errors into sync_details before completing
+	s.persistSyncErrors(syncStatus, result.ErrorsEncountered)
+
 	// Mark sync as completed
 	syncStatus.MarkCompleted()
 	if err := s.syncStatusRepo.Update(ctx, syncStatus); err != nil {
@@ -174,6 +177,9 @@ func (s *WorkspaceSyncService) SyncGroups(ctx context.Context, options *SyncOpti
 		return result, err
 	}
 
+	// Persist any per-record errors into sync_details before completing
+	s.persistSyncErrors(syncStatus, result.ErrorsEncountered)
+
 	// Mark sync as completed
 	syncStatus.MarkCompleted()
 	if err := s.syncStatusRepo.Update(ctx, syncStatus); err != nil {
@@ -215,6 +221,9 @@ func (s *WorkspaceSyncService) SyncOrgUnits(ctx context.Context, options *SyncOp
 		s.markSyncFailed(ctx, syncStatus, fmt.Sprintf("org units sync failed: %v", err))
 		return result, err
 	}
+
+	// Persist any per-record errors into sync_details before completing
+	s.persistSyncErrors(syncStatus, result.ErrorsEncountered)
 
 	// Mark sync as completed
 	syncStatus.MarkCompleted()
@@ -387,6 +396,8 @@ func (s *WorkspaceSyncService) syncGroups(ctx context.Context, syncStatus *model
 }
 
 // syncGroupMemberships synchronizes group memberships from Google Workspace.
+// Uses a reconcile approach (add missing, remove stale, update changed) instead of
+// delete-then-recreate to avoid a race window where admin access checks fail.
 func (s *WorkspaceSyncService) syncGroupMemberships(ctx context.Context, syncStatus *models.WorkspaceSyncStatus, result *WorkspaceSyncResult) error {
 	log.Println("Starting group memberships synchronization...")
 
@@ -406,22 +417,28 @@ func (s *WorkspaceSyncService) syncGroupMemberships(ctx context.Context, syncSta
 			continue
 		}
 
-		// Clear existing memberships for this group
-		if err := s.groupMemberRepo.DeleteByGroup(ctx, group.ID); err != nil {
-			errMsg := fmt.Sprintf("clearing existing memberships for group %s: %v", group.Name, err)
+		// Fetch existing memberships from DB for this group
+		existingMembers, err := s.groupMemberRepo.ListByGroup(ctx, group.ID)
+		if err != nil {
+			errMsg := fmt.Sprintf("fetching existing members for group %s: %v", group.Name, err)
 			result.ErrorsEncountered = append(result.ErrorsEncountered, errMsg)
 			syncStatus.FailedRecords++
 			continue
 		}
 
-		// Create new memberships
-		var members []*models.WorkspaceGroupMember
+		// Build a map of existing DB memberships keyed by userID
+		existingByUser := make(map[string]*models.WorkspaceGroupMember, len(existingMembers))
+		for _, m := range existingMembers {
+			existingByUser[m.UserID] = m
+		}
+
+		// Build desired membership set from Google
+		desiredUserIDs := make(map[string]string) // userID → role
+		var toCreate []*models.WorkspaceGroupMember
 		for _, adminMember := range adminMembers {
-			// Find the user by email
 			user, err := s.userRepo.GetByEmail(ctx, adminMember.Email)
 			if err != nil {
 				if err == gorm.ErrRecordNotFound {
-					// User doesn't exist in our system, skip
 					log.Printf("User %s not found in system, skipping group membership", adminMember.Email)
 					continue
 				}
@@ -431,34 +448,64 @@ func (s *WorkspaceSyncService) syncGroupMemberships(ctx context.Context, syncSta
 				continue
 			}
 
-			member := &models.WorkspaceGroupMember{
-				GroupID:    group.ID,
-				UserID:     user.ID,
-				MemberType: adminMember.Role, // MEMBER, MANAGER, OWNER
-				JoinedAt:   time.Now(),
-				SyncedAt:   time.Now(),
-			}
+			desiredUserIDs[user.ID] = adminMember.Role
 
-			members = append(members, member)
+			if existing, ok := existingByUser[user.ID]; ok {
+				// Member exists — update role if changed
+				if existing.MemberType != adminMember.Role {
+					existing.MemberType = adminMember.Role
+					existing.UpdatedAt = time.Now()
+					if err := s.groupMemberRepo.Update(ctx, existing); err != nil {
+						errMsg := fmt.Sprintf("updating member %s in group %s: %v", adminMember.Email, group.Name, err)
+						result.ErrorsEncountered = append(result.ErrorsEncountered, errMsg)
+						syncStatus.FailedRecords++
+					}
+				}
+			} else {
+				// New member — stage for creation
+				toCreate = append(toCreate, &models.WorkspaceGroupMember{
+					GroupID:    group.ID,
+					UserID:     user.ID,
+					MemberType: adminMember.Role,
+					JoinedAt:   time.Now(),
+				})
+			}
 		}
 
-		// Bulk create memberships
-		if err := s.groupMemberRepo.BulkCreate(ctx, members); err != nil {
-			errMsg := fmt.Sprintf("creating memberships for group %s: %v", group.Name, err)
-			result.ErrorsEncountered = append(result.ErrorsEncountered, errMsg)
-			syncStatus.FailedRecords++
-			continue
+		// Create new memberships
+		if len(toCreate) > 0 {
+			if err := s.groupMemberRepo.BulkCreate(ctx, toCreate); err != nil {
+				errMsg := fmt.Sprintf("creating memberships for group %s: %v", group.Name, err)
+				result.ErrorsEncountered = append(result.ErrorsEncountered, errMsg)
+				syncStatus.FailedRecords++
+			}
+		}
+
+		// Remove memberships that no longer exist in Google
+		var staleIDs []string
+		for _, m := range existingMembers {
+			if _, ok := desiredUserIDs[m.UserID]; !ok {
+				staleIDs = append(staleIDs, m.ID)
+			}
+		}
+		if len(staleIDs) > 0 {
+			if err := s.groupMemberRepo.BulkDelete(ctx, staleIDs); err != nil {
+				errMsg := fmt.Sprintf("removing stale memberships for group %s: %v", group.Name, err)
+				result.ErrorsEncountered = append(result.ErrorsEncountered, errMsg)
+				syncStatus.FailedRecords++
+			}
 		}
 
 		// Update group member count
-		group.DirectMembersCount = len(members)
+		finalCount := len(existingMembers) + len(toCreate) - len(staleIDs)
+		group.DirectMembersCount = finalCount
 		group.LastSyncedAt = workspaceTimePtr(time.Now())
 		if err := s.groupRepo.Update(ctx, group); err != nil {
 			log.Printf("Failed to update group member count for %s: %v", group.Name, err)
 		}
 
-		syncStatus.ProcessedRecords += len(members)
-		result.UsersProcessed += len(members)
+		syncStatus.ProcessedRecords += finalCount
+		result.UsersProcessed += finalCount
 	}
 
 	if err := s.syncStatusRepo.Update(ctx, syncStatus); err != nil {
@@ -533,6 +580,27 @@ func (s *WorkspaceSyncService) markSyncFailed(ctx context.Context, syncStatus *m
 	if err := s.syncStatusRepo.Update(ctx, syncStatus); err != nil {
 		log.Printf("Failed to mark sync as failed: %v", err)
 	}
+}
+
+// persistSyncErrors merges ErrorsEncountered into the sync_details JSON so they are
+// available when viewing sync history (the in-memory list is otherwise lost).
+func (s *WorkspaceSyncService) persistSyncErrors(syncStatus *models.WorkspaceSyncStatus, errors []string) {
+	if len(errors) == 0 {
+		return
+	}
+
+	var details map[string]interface{}
+	if err := json.Unmarshal([]byte(syncStatus.SyncDetails), &details); err != nil {
+		details = make(map[string]interface{})
+	}
+	details["errors"] = errors
+
+	data, err := json.Marshal(details)
+	if err != nil {
+		log.Printf("Failed to marshal sync details with errors: %v", err)
+		return
+	}
+	syncStatus.SyncDetails = string(data)
 }
 
 // Helper functions for creating pointers (prefixed to avoid conflicts)
@@ -616,6 +684,9 @@ func (s *WorkspaceSyncService) PerformDeltaSync(ctx context.Context, options *Sy
 
 	// Calculate overall efficiency
 	result.EfficiencyGained = s.calculateOverallEfficiency(result)
+
+	// Persist any per-record errors into sync_details before completing
+	s.persistSyncErrors(syncStatus, result.ErrorsEncountered)
 
 	// Mark sync as completed
 	syncStatus.MarkCompleted()
@@ -997,7 +1068,6 @@ func (s *WorkspaceSyncService) processMembershipDeltaChange(ctx context.Context,
 					UserID:     user.ID,
 					MemberType: member.Role,
 					JoinedAt:   time.Now(),
-					SyncedAt:   time.Now(),
 				}
 				return s.groupMemberRepo.Create(ctx, newMembership)
 			}
@@ -1006,7 +1076,7 @@ func (s *WorkspaceSyncService) processMembershipDeltaChange(ctx context.Context,
 
 		// Update existing membership
 		existing.MemberType = member.Role
-		existing.SyncedAt = time.Now()
+		existing.UpdatedAt = time.Now()
 		return s.groupMemberRepo.Update(ctx, existing)
 
 	case "deleted":

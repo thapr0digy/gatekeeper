@@ -50,7 +50,8 @@ type WorkspaceGroupMember struct {
 	UserID     string    `json:"user_id" gorm:"not null;index"`
 	MemberType string    `json:"member_type" gorm:"size:20;default:'MEMBER'"` // MEMBER, MANAGER, OWNER
 	JoinedAt   time.Time `json:"joined_at" gorm:"autoCreateTime"`
-	SyncedAt   time.Time `json:"synced_at" gorm:"autoUpdateTime"`
+	CreatedAt  time.Time `json:"created_at"`
+	UpdatedAt  time.Time `json:"updated_at"`
 
 	// Associations
 	Group WorkspaceGroup `json:"group,omitempty" gorm:"foreignKey:GroupID"`

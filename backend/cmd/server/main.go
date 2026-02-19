@@ -12,6 +12,7 @@ import (
 	"github.com/yourorg/gatekeeper/internal/handlers"
 	googlews "github.com/yourorg/gatekeeper/internal/integrations/google"
 	"github.com/yourorg/gatekeeper/internal/middleware"
+	"github.com/yourorg/gatekeeper/internal/models"
 	"github.com/yourorg/gatekeeper/internal/repositories"
 	"github.com/yourorg/gatekeeper/internal/services"
 	"github.com/yourorg/gatekeeper/pkg/config"
@@ -504,6 +505,21 @@ func main() {
 	ctx := context.Background()
 	terraformSyncWorker.Start(ctx)
 	defer terraformSyncWorker.Stop()
+
+	// Run initial workspace data sync (groups + memberships) so the DB is
+	// populated before any permission checks rely on it.
+	go func() {
+		log.Println("Running initial workspace data sync (groups + memberships)")
+		result, err := workspaceSyncService.PerformFullSync(ctx, &services.SyncOptions{
+			SyncType: models.SyncTypeFullSync,
+		})
+		if err != nil {
+			log.Printf("Initial workspace data sync failed: %v", err)
+		} else {
+			log.Printf("Initial workspace data sync completed: %d groups, %d members, %d org units, %d failed",
+				result.GroupsProcessed, result.UsersProcessed, result.OrgUnitsProcessed, result.SyncStatus.FailedRecords)
+		}
+	}()
 
 	// Start workspace permission sync service (background job)
 	if workspacePermissionSyncService != nil {

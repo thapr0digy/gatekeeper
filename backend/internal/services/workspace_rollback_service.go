@@ -757,7 +757,6 @@ func (s *WorkspaceRollbackService) replaceMembersData(ctx context.Context, opera
 			// Update existing membership
 			existing.MemberType = membership.MemberType
 			existing.JoinedAt = membership.JoinedAt
-			existing.SyncedAt = membership.SyncedAt
 
 			if err := s.groupMemberRepo.Update(ctx, existing); err != nil {
 				operation.FailedSteps++

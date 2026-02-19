@@ -65,13 +65,14 @@ docker exec $(docker ps -q --filter "ancestor=postgres:15" --filter "publish=543
 docker exec $(docker ps -q --filter "ancestor=postgres:15" --filter "publish=5433") psql -U gatekeeper -d gatekeeper_test
 ```
 **Do NOT use `psql -h localhost`** — the psql client may not be installed locally. Always use `docker exec`.
-### **Critical: Backend Compilation**
-When making changes to backend code, **always** make sure to recompile the backend code and restart the server:
+### **Critical: Backend Compilation & Restart**
+When making changes to backend code, **always** verify compilation and restart the running server. If the backend server is running, it **must** be restarted after any Go code changes for them to take effect:
 
 ```bash
 # After any Go code changes:
 cd backend
-go build ./cmd/server  # Test compilation
+go build ./cmd/server  # Verify compilation
+# Then kill the running server process and restart:
 go run ./cmd/server    # Restart server
 ```
 
