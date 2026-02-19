@@ -14,6 +14,7 @@ type UserRoleRepository interface {
 	Update(ctx context.Context, userRole *models.UserRole) error
 	GetByUserAndRole(ctx context.Context, userID, roleID string) (*models.UserRole, error)
 	GetActiveByUser(ctx context.Context, userID string) ([]*models.UserRole, error)
+	GetActiveByRole(ctx context.Context, roleID string) ([]*models.UserRole, error)
 	GetExpired(ctx context.Context) ([]*models.UserRole, error)
 	GetByBaseAssignment(ctx context.Context, baseAssignmentID string) ([]*models.UserRole, error)
 	DeactivateExpired(ctx context.Context, id string) error
@@ -68,6 +69,15 @@ func (r *userRoleRepository) GetActiveByUser(ctx context.Context, userID string)
 		Where("user_id = ? AND is_active = ?", userID, true).
 		Preload("Role").
 		Preload("Role.Application").
+		Find(&userRoles).Error
+	return userRoles, err
+}
+
+func (r *userRoleRepository) GetActiveByRole(ctx context.Context, roleID string) ([]*models.UserRole, error) {
+	var userRoles []*models.UserRole
+	err := r.db.WithContext(ctx).
+		Where("role_id = ? AND is_active = ?", roleID, true).
+		Preload("User").
 		Find(&userRoles).Error
 	return userRoles, err
 }

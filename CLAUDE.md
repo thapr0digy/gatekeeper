@@ -12,7 +12,7 @@ Gatekeeper is an access control management platform that integrates with Google 
 - **Multiple System Owners**: Support for multiple owners per application using PostgreSQL arrays
 - **Access Requests**: Dual approval workflow (manager + owner) with time-bound access
 - **Real-time Risk Assessment**: Dynamic criticality calculation with automatic access duration limits
-- **Google Workspace Group-Based Access Control**: Application roles mapped to Google groups with Terraform-managed membership
+- **Google Workspace Group-Based Access Control**: Application roles mapped to Google groups with Terraform-managed membership; admin UI for role-to-group mapping with automatic revocation on group changes
 - **GitHub Integration**: API client for team/org membership management (used by Terraform sync)
 - **Terraform Integration**: Active background sync worker for infrastructure-as-code role management
 - **Expiration Service**: Automated access expiration (runs every 5 minutes)
@@ -143,11 +143,12 @@ gatekeeper/
 19. **Auto-Provisioning**: Group-to-application mappings, provisioning rules, jobs, and events
 
 20. **Workspace Frontend Pages**: Three admin-only pages (`/admin/workspace/groups`, `/admin/workspace/org-units`, `/admin/workspace/sync`) with API client and sidebar navigation
+21. **Role Group Mapping UI**: Admin UI on applications page to create/edit roles with Google Workspace group assignments; changing a role's group automatically revokes all active user_roles for that role; group badges displayed on role cards
 
 **Planned**
-21. **Rippling HRIS Integration**: HR data sync (not implemented — empty directory)
-22. **Audit Log Enhancements**: Filtering by resource/action/date, export/download
-23. **Advanced Features**: Role inheritance, temporary access, emergency overrides
+22. **Rippling HRIS Integration**: HR data sync (not implemented — empty directory)
+23. **Audit Log Enhancements**: Filtering by resource/action/date, export/download
+24. **Advanced Features**: Role inheritance, temporary access, emergency overrides
 
 ## Current Features & Usage
 
@@ -155,6 +156,7 @@ gatekeeper/
 - **Create Applications**: Use three-factor classification with real-time risk preview
 - **Smart Defaults**: External tools with "important" business impact
 - **Risk Visualization**: Color-coded criticality levels (Critical=red, Sensitive=orange, Standard=green)
+- **Role Group Mapping**: Admins can assign Google Workspace groups to roles during creation or via edit; changing a group triggers automatic revocation of all active access for that role
 
 ### **Access Control**
 - **Multiple System Owners**: Each application can have multiple owners for distributed responsibility
@@ -193,7 +195,7 @@ bun run build    # Production build
 
 ### **Currently Active**
 - Workspace client, repositories, sync service, and handlers are initialized in `main.go`
-- 55+ API endpoints live and serving traffic (groups, org-units, sync, conflicts, rollback, approval workflows, delegations)
+- 57+ API endpoints live and serving traffic (groups, org-units, sync, conflicts, rollback, approval workflows, delegations, role group mappings)
 - Permission sync runs as a background job (hourly) and on every login
 - Core group sync works end-to-end
 - Conflict resolution (25+ endpoints), rollback system (15 endpoints), advanced approval workflows (15 endpoints), delta sync — all active

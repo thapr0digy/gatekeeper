@@ -322,6 +322,15 @@ export interface WorkspaceSyncResponse {
   latest_group_sync?: WorkspaceSyncStatusItem;
 }
 
+export interface ApplicationGroupMapping {
+  id: string;
+  application_id: string;
+  role_id: string;
+  google_group_email: string;
+  created_at: string;
+  updated_at: string;
+}
+
 export interface WorkspaceGroupFilter {
   email?: string;
   group_type?: string;

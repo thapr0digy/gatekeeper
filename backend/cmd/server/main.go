@@ -270,7 +270,7 @@ func main() {
 	userHandler := handlers.NewUserHandler(userRepo, roleRepo)
 	accessRequestHandler := handlers.NewAccessRequestHandler(requestRepo, roleRepo, userRepo, appRepo, auditLogRepo, accessEventService)
 	applicationHandler := handlers.NewApplicationHandler(appRepo, userRepo, tfGenService)
-	roleHandler := handlers.NewRoleHandler(roleRepo, appRepo)
+	roleHandler := handlers.NewRoleHandler(roleRepo, appRepo, appGroupMappingRepo, userRoleRepo, auditLogRepo, accessEventService)
 	baseAssignmentHandler := handlers.NewBaseAssignmentHandler(baseAssignmentRepo, appRepo, userRepo)
 	auditLogHandler := handlers.NewAuditLogHandler(auditLogRepo)
 	terraformSyncHandler := handlers.NewTerraformSyncHandler(terraformSyncService, terraformSyncWorker, terraformSyncOperationRepo, terraformResourceRepo, nil)
@@ -380,6 +380,8 @@ func main() {
 	// Admin role routes
 	mux.Handle("POST /api/v1/roles", authMiddleware.ThenFunc(requireAdmin(roleHandler.Create)))
 	mux.Handle("PATCH /api/v1/roles/{id}", authMiddleware.ThenFunc(requireAdmin(roleHandler.Update)))
+	mux.Handle("GET /api/v1/roles/{id}/group-mapping", authMiddleware.ThenFunc(requireAdmin(roleHandler.GetMapping)))
+	mux.Handle("GET /api/v1/applications/{id}/group-mappings", authMiddleware.ThenFunc(requireAdmin(roleHandler.ListMappingsByApplication)))
 
 	// Base assignment routes (admin only)
 	mux.Handle("GET /api/v1/admin/base-assignments", authMiddleware.ThenFunc(requireAdmin(baseAssignmentHandler.List)))

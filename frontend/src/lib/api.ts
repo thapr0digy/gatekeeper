@@ -6,6 +6,7 @@ import {
   AuditLog,
   ApiResponse,
   PaginatedResponse,
+  ApplicationGroupMapping,
   WorkspaceGroup,
   WorkspaceGroupMember,
   WorkspaceOrgUnit,
@@ -163,6 +164,7 @@ export async function createRole(data: {
   name: string;
   description?: string;
   permission?: string;
+  google_group_email?: string;
 }): Promise<ApiResponse<Role>> {
   return fetchApi<Role>("/v1/roles", {
     method: "POST",
@@ -180,6 +182,24 @@ export async function getRoles(
 
 export async function getRole(id: string): Promise<ApiResponse<Role>> {
   return fetchApi<Role>(`/v1/roles/${id}`);
+}
+
+export async function updateRole(
+  id: string,
+  data: { name?: string; description?: string; permission?: string; is_active?: boolean; google_group_email?: string }
+): Promise<ApiResponse<Role>> {
+  return fetchApi<Role>(`/v1/roles/${id}`, {
+    method: "PATCH",
+    body: JSON.stringify(data),
+  });
+}
+
+export async function getApplicationGroupMappings(
+  appId: string
+): Promise<ApiResponse<ApplicationGroupMapping[]>> {
+  const resp = await fetchApi<{ mappings: ApplicationGroupMapping[] }>(`/v1/applications/${appId}/group-mappings`);
+  if (resp.error) return { error: resp.error };
+  return { data: resp.data?.mappings ?? [] };
 }
 
 // Access Requests

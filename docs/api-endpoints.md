@@ -182,6 +182,11 @@ GET /api/v1/roles
 }
 ```
 
+### Get Role
+```http
+GET /api/v1/roles/{id}
+```
+
 ### Create Role
 ```http
 POST /api/v1/roles
@@ -193,8 +198,59 @@ POST /api/v1/roles
   "application_id": "app-uuid",
   "name": "Admin",
   "description": "Full administrative access",
-  "terraform_resource": "github_team.admins",
-  "permission": {"read": true, "write": true, "admin": true}
+  "permission": "admin",
+  "google_group_email": "app-admins@yourdomain.com"
+}
+```
+
+- `google_group_email` (optional) — If provided, creates an `ApplicationGroupMapping` linking this role to the specified Google Workspace group.
+
+### Update Role (Admin)
+```http
+PATCH /api/v1/roles/{id}
+```
+
+**Request Body (all fields optional):**
+```json
+{
+  "name": "Updated Role Name",
+  "description": "Updated description",
+  "permission": "push",
+  "is_active": true,
+  "google_group_email": "new-group@yourdomain.com"
+}
+```
+
+- `google_group_email` — Set to a group email to create/update the mapping. Set to `""` (empty string) to remove the mapping.
+- **Revocation behavior**: If the role's group mapping changes and users have active access through the previous group, all active `user_roles` for this role are automatically revoked and an audit log entry is created.
+
+### Get Role Group Mapping (Admin)
+```http
+GET /api/v1/roles/{id}/group-mapping
+```
+
+Returns the `ApplicationGroupMapping` for the specified role, or 404 if none exists.
+
+### List Application Group Mappings (Admin)
+```http
+GET /api/v1/applications/{id}/group-mappings
+```
+
+**Response:**
+```json
+{
+  "data": {
+    "mappings": [
+      {
+        "id": "mapping-uuid",
+        "application_id": "app-uuid",
+        "role_id": "role-uuid",
+        "google_group_email": "team@yourdomain.com",
+        "created_at": "2024-01-15T10:30:00Z",
+        "updated_at": "2024-01-15T10:30:00Z"
+      }
+    ]
+  }
 }
 ```
 

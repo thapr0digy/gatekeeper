@@ -11,6 +11,9 @@ import {
   updateApplication,
   deleteApplication,
   createRole,
+  updateRole as updateRoleApi,
+  getApplicationGroupMappings,
+  getWorkspaceGroups,
 } from "@/lib/api";
 import { useAuth } from "@/lib/auth-context";
 import {
@@ -21,6 +24,8 @@ import {
   DataSensitivity,
   ToolType,
   BusinessCriticality,
+  ApplicationGroupMapping,
+  WorkspaceGroup,
   TOOL_TYPE_OPTIONS,
   DATA_SENSITIVITY_OPTIONS,
   BUSINESS_CRITICALITY_OPTIONS,
@@ -67,11 +72,13 @@ const appTypeLabels: Record<Application["app_type"], string> = {
 interface RoleEntry {
   name: string;
   description: string;
+  google_group_email: string;
 }
 
 const emptyRole = (): RoleEntry => ({
   name: "",
   description: "",
+  google_group_email: "",
 });
 
 export default function ApplicationsPage() {
@@ -118,6 +125,19 @@ export default function ApplicationsPage() {
   const [deleteSubmitting, setDeleteSubmitting] = useState(false);
   const [deleteError, setDeleteError] = useState("");
 
+  // Group mapping state
+  const [groupMappings, setGroupMappings] = useState<Record<string, ApplicationGroupMapping[]>>({});
+  const [workspaceGroups, setWorkspaceGroups] = useState<WorkspaceGroup[]>([]);
+
+  // Role edit modal state
+  const [showRoleEditModal, setShowRoleEditModal] = useState(false);
+  const [editingRole, setEditingRole] = useState<Role | null>(null);
+  const [editRoleName, setEditRoleName] = useState("");
+  const [editRoleDescription, setEditRoleDescription] = useState("");
+  const [editRoleGroupEmail, setEditRoleGroupEmail] = useState("");
+  const [editRoleSubmitting, setEditRoleSubmitting] = useState(false);
+  const [editRoleError, setEditRoleError] = useState("");
+
   const fetchApplications = useCallback(async () => {
     const response = await getApplications();
     if (response.data) {
@@ -135,21 +155,29 @@ export default function ApplicationsPage() {
       setExpandedApp(expandedApp === appId ? null : appId);
       return;
     }
-    const response = await getRoles(appId);
-    if (response.data) {
-      setRoles((prev) => ({ ...prev, [appId]: response.data! }));
+    const [rolesResp, mappingsResp] = await Promise.all([
+      getRoles(appId),
+      user?.is_admin ? getApplicationGroupMappings(appId) : Promise.resolve({ data: [] as ApplicationGroupMapping[] }),
+    ]);
+    if (rolesResp.data) {
+      setRoles((prev) => ({ ...prev, [appId]: rolesResp.data! }));
+    }
+    if (mappingsResp.data) {
+      setGroupMappings((prev) => ({ ...prev, [appId]: mappingsResp.data! }));
     }
     setExpandedApp(appId);
   };
 
   const openModal = async () => {
     setShowModal(true);
+    const promises: Promise<unknown>[] = [];
     if (allUsers.length === 0) {
-      const resp = await getUsers(1, 100);
-      if (resp.data) {
-        setAllUsers(resp.data.data);
-      }
+      promises.push(getUsers(1, 100).then((resp) => {
+        if (resp.data) setAllUsers(resp.data.data);
+      }));
     }
+    promises.push(loadWorkspaceGroups());
+    await Promise.all(promises);
   };
 
   const resetModal = () => {
@@ -165,7 +193,7 @@ export default function ApplicationsPage() {
     setBusinessCriticality("important");
   };
 
-  const updateRole = (index: number, field: keyof RoleEntry, value: string) => {
+  const updateRoleEntry = (index: number, field: keyof RoleEntry, value: string) => {
     setRoleEntries((prev) =>
       prev.map((r, i) => (i === index ? { ...r, [field]: value } : r))
     );
@@ -212,6 +240,7 @@ export default function ApplicationsPage() {
         application_id: appId,
         name: role.name.trim(),
         description: role.description.trim() || undefined,
+        google_group_email: role.google_group_email || undefined,
       });
       if (roleResp.error) {
         setError(`Application created but failed to add role "${role.name}": ${roleResp.error}`);
@@ -270,6 +299,73 @@ export default function ApplicationsPage() {
         ? prev.filter((id) => id !== userId)
         : [...prev, userId]
     );
+  };
+
+  const loadWorkspaceGroups = async () => {
+    if (workspaceGroups.length > 0) return;
+    const resp = await getWorkspaceGroups();
+    if (resp.data) {
+      setWorkspaceGroups(resp.data);
+    }
+  };
+
+  const openRoleEditModal = async (role: Role, appId: string) => {
+    setEditingRole(role);
+    setEditRoleName(role.name);
+    setEditRoleDescription(role.description || "");
+    setEditRoleError("");
+
+    // Find current group mapping for this role
+    const mapping = groupMappings[appId]?.find((m) => m.role_id === role.id);
+    setEditRoleGroupEmail(mapping?.google_group_email || "");
+
+    setShowRoleEditModal(true);
+    await loadWorkspaceGroups();
+  };
+
+  const resetRoleEditModal = () => {
+    setShowRoleEditModal(false);
+    setEditingRole(null);
+    setEditRoleName("");
+    setEditRoleDescription("");
+    setEditRoleGroupEmail("");
+    setEditRoleError("");
+  };
+
+  const handleRoleEditSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!editingRole) return;
+
+    setEditRoleSubmitting(true);
+    setEditRoleError("");
+
+    const resp = await updateRoleApi(editingRole.id, {
+      name: editRoleName,
+      description: editRoleDescription,
+      google_group_email: editRoleGroupEmail,
+    });
+
+    if (resp.error) {
+      setEditRoleError(resp.error);
+      setEditRoleSubmitting(false);
+      return;
+    }
+
+    // Refresh roles and mappings for this app
+    const appId = editingRole.application_id;
+    const [rolesResp, mappingsResp] = await Promise.all([
+      getRoles(appId),
+      getApplicationGroupMappings(appId),
+    ]);
+    if (rolesResp.data) {
+      setRoles((prev) => ({ ...prev, [appId]: rolesResp.data! }));
+    }
+    if (mappingsResp.data) {
+      setGroupMappings((prev) => ({ ...prev, [appId]: mappingsResp.data! }));
+    }
+
+    resetRoleEditModal();
+    setEditRoleSubmitting(false);
   };
 
   const openEditModal = async (app: Application) => {
@@ -515,30 +611,53 @@ export default function ApplicationsPage() {
                         </p>
                       ) : (
                         <div className="space-y-2">
-                          {roles[app.id]?.map((role) => (
-                            <div
-                              key={role.id}
-                              className="flex items-center justify-between p-3 bg-white rounded-md border border-slate-100"
-                            >
-                              <div>
-                                <p className="font-medium text-slate-900">
-                                  {role.name}
-                                </p>
-                                {role.description && (
-                                  <p className="text-sm text-slate-500">
-                                    {role.description}
-                                  </p>
-                                )}
+                          {roles[app.id]?.map((role) => {
+                            const mapping = groupMappings[app.id]?.find((m) => m.role_id === role.id);
+                            return (
+                              <div
+                                key={role.id}
+                                className="flex items-center justify-between p-3 bg-white rounded-md border border-slate-100"
+                              >
+                                <div>
+                                  <div className="flex items-center gap-2">
+                                    <p className="font-medium text-slate-900">
+                                      {role.name}
+                                    </p>
+                                    {mapping && (
+                                      <Badge variant="outline" className="text-xs font-normal">
+                                        {mapping.google_group_email}
+                                      </Badge>
+                                    )}
+                                  </div>
+                                  {role.description && (
+                                    <p className="text-sm text-slate-500">
+                                      {role.description}
+                                    </p>
+                                  )}
+                                </div>
+                                <div className="flex items-center gap-2">
+                                  {user?.is_admin && (
+                                    <Button
+                                      variant="ghost"
+                                      size="icon"
+                                      className="h-8 w-8 text-slate-400 hover:text-slate-600"
+                                      onClick={() => openRoleEditModal(role, app.id)}
+                                    >
+                                      <Pencil className="h-3.5 w-3.5" />
+                                      <span className="sr-only">Edit role</span>
+                                    </Button>
+                                  )}
+                                  <Button variant="default" size="sm" asChild>
+                                    <Link
+                                      href={`/requests/new?app=${app.id}&role=${role.id}`}
+                                    >
+                                      Request
+                                    </Link>
+                                  </Button>
+                                </div>
                               </div>
-                              <Button variant="default" size="sm" asChild>
-                                <Link
-                                  href={`/requests/new?app=${app.id}&role=${role.id}`}
-                                >
-                                  Request
-                                </Link>
-                              </Button>
-                            </div>
-                          ))}
+                            );
+                          })}
                         </div>
                       )}
                     </div>
@@ -1086,16 +1205,28 @@ export default function ApplicationsPage() {
                       type="text"
                       placeholder="Role name *"
                       value={role.name}
-                      onChange={(e) => updateRole(i, "name", e.target.value)}
+                      onChange={(e) => updateRoleEntry(i, "name", e.target.value)}
                     />
                     <Input
                       type="text"
                       placeholder="Description (optional)"
                       value={role.description}
                       onChange={(e) =>
-                        updateRole(i, "description", e.target.value)
+                        updateRoleEntry(i, "description", e.target.value)
                       }
                     />
+                    <select
+                      className="flex h-9 w-full rounded-md border border-input bg-transparent px-3 py-1 text-sm shadow-sm transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
+                      value={role.google_group_email}
+                      onChange={(e) => updateRoleEntry(i, "google_group_email", e.target.value)}
+                    >
+                      <option value="">Google Group (optional)</option>
+                      {workspaceGroups.map((g) => (
+                        <option key={g.id} value={g.email}>
+                          {g.name} ({g.email})
+                        </option>
+                      ))}
+                    </select>
                   </div>
                 ))}
               </div>
@@ -1115,6 +1246,96 @@ export default function ApplicationsPage() {
                 disabled={submitting}
               >
                 {submitting ? "Creating..." : "Create Application"}
+              </Button>
+            </DialogFooter>
+          </form>
+        </DialogContent>
+      </Dialog>
+      {/* Role Edit Modal */}
+      <Dialog open={showRoleEditModal && !!editingRole} onOpenChange={(open) => { if (!open) resetRoleEditModal(); }}>
+        <DialogContent className="max-w-lg">
+          <DialogHeader>
+            <DialogTitle>Edit Role</DialogTitle>
+            <DialogDescription>
+              Update the role details and Google Group mapping.
+            </DialogDescription>
+          </DialogHeader>
+          <form onSubmit={handleRoleEditSubmit} className="space-y-4">
+            {editRoleError && (
+              <div className="text-sm text-red-600 bg-red-50 p-3 rounded-md">
+                {editRoleError}
+              </div>
+            )}
+
+            <div className="space-y-2">
+              <Label htmlFor="role-edit-name">
+                Name <span className="text-red-500">*</span>
+              </Label>
+              <Input
+                id="role-edit-name"
+                type="text"
+                required
+                value={editRoleName}
+                onChange={(e) => setEditRoleName(e.target.value)}
+              />
+            </div>
+
+            <div className="space-y-2">
+              <Label htmlFor="role-edit-description">Description</Label>
+              <Input
+                id="role-edit-description"
+                type="text"
+                value={editRoleDescription}
+                onChange={(e) => setEditRoleDescription(e.target.value)}
+              />
+            </div>
+
+            <div className="space-y-2">
+              <Label htmlFor="role-edit-group">Google Group</Label>
+              <select
+                id="role-edit-group"
+                className="flex h-9 w-full rounded-md border border-input bg-transparent px-3 py-1 text-sm shadow-sm transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
+                value={editRoleGroupEmail}
+                onChange={(e) => setEditRoleGroupEmail(e.target.value)}
+              >
+                <option value="">None</option>
+                {workspaceGroups.map((g) => (
+                  <option key={g.id} value={g.email}>
+                    {g.name} ({g.email})
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            {/* Warning if group is being changed and there was a previous mapping */}
+            {editingRole && (() => {
+              const currentMapping = groupMappings[editingRole.application_id]?.find(
+                (m) => m.role_id === editingRole.id
+              );
+              const currentGroup = currentMapping?.google_group_email || "";
+              if (currentGroup && editRoleGroupEmail !== currentGroup) {
+                return (
+                  <div className="text-sm text-amber-700 bg-amber-50 border border-amber-200 p-3 rounded-md">
+                    Changing or removing the group will revoke access for all users currently assigned this role through the previous group.
+                  </div>
+                );
+              }
+              return null;
+            })()}
+
+            <DialogFooter>
+              <Button
+                type="button"
+                variant="outline"
+                onClick={resetRoleEditModal}
+              >
+                Cancel
+              </Button>
+              <Button
+                type="submit"
+                disabled={editRoleSubmitting}
+              >
+                {editRoleSubmitting ? "Saving..." : "Save Changes"}
               </Button>
             </DialogFooter>
           </form>

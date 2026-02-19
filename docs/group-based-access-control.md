@@ -176,6 +176,18 @@ The script:
 2. Removes each member via `gcloud identity groups memberships delete`
 3. Requires manual confirmation (`Type 'yes' to continue`)
 
+## Managing Role-to-Group Mappings via UI
+
+Admins can create and edit role-to-group mappings directly from the Applications page:
+
+1. **During application creation**: Each role entry in the "Add Application" form includes a Google Group dropdown populated from synced workspace groups.
+2. **Editing an existing role**: Click the pencil icon on any role card in the expanded application view. The "Edit Role" dialog allows changing the name, description, and Google Group.
+3. **Revocation on group change**: When an admin changes or removes a role's group mapping, all active `user_roles` for that role are automatically revoked via `AccessEventService.PublishRevoked()` and `RoleRepository.RevokeFromUser()`. An audit log entry records the mapping change.
+4. **API endpoints**:
+   - `GET /api/v1/applications/{id}/group-mappings` — list all mappings for an application
+   - `GET /api/v1/roles/{id}/group-mapping` — get the mapping for a specific role
+   - `PATCH /api/v1/roles/{id}` with `google_group_email` — create, update, or remove a mapping
+
 ## Extending to Other Applications
 
 To add group-based access for a new application:
@@ -185,6 +197,8 @@ To add group-based access for a new application:
 3. **Run terraform** to read the new group; sync worker imports it automatically
 4. **Verify mappings** appear in the database (`application_group_mappings` table)
 5. The access request workflow automatically handles the rest via `AccessEventService`
+
+Alternatively, admins can skip Terraform and create mappings directly via the Applications page UI (see above).
 
 ## Audit Trail
 
@@ -196,5 +210,6 @@ All group operations are logged to the `audit_logs` table:
 | `group.access_granted` | Access grant event recorded after approval |
 | `group.access_revoked` | Access revocation event recorded |
 | `group.access_expired` | Access expiration event recorded |
+| `role.group_mapping_changed` | Admin changed a role's Google group mapping (includes previous/new group in metadata) |
 
 Each audit entry includes `user_email`, `group_email`, `application_id`, and `role_id` in the metadata.
