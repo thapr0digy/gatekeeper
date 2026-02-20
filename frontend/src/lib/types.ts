@@ -314,10 +314,20 @@ export interface WorkspaceSyncStatusItem {
   trigger?: User;
 }
 
+export interface PaginationMeta {
+  current_page: number;
+  per_page: number;
+  total_count: number;
+  total_pages: number;
+  has_next: boolean;
+  has_prev: boolean;
+}
+
 export interface WorkspaceSyncResponse {
   active_syncs: WorkspaceSyncStatusItem[];
   recent_history: WorkspaceSyncStatusItem[];
   history_count: number;
+  pagination: PaginationMeta;
   latest_full_sync?: WorkspaceSyncStatusItem;
   latest_group_sync?: WorkspaceSyncStatusItem;
 }

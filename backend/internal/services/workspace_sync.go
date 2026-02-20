@@ -72,6 +72,15 @@ type SyncOptions struct {
 	ForceFull    bool // If true, force full sync instead of delta sync
 }
 
+// SyncChange records a single mutation that occurred during sync.
+type SyncChange struct {
+	Action   string `json:"action"`   // "added", "removed", "updated"
+	Resource string `json:"resource"` // "group", "member", "org_unit"
+	Group    string `json:"group,omitempty"`
+	Name     string `json:"name"`
+	Detail   string `json:"detail,omitempty"`
+}
+
 // WorkspaceSyncResult contains the results of a workspace synchronization operation.
 type WorkspaceSyncResult struct {
 	SyncStatus        *models.WorkspaceSyncStatus
@@ -84,6 +93,7 @@ type WorkspaceSyncResult struct {
 	GroupNames        []string                               // names of groups synced
 	MembersByGroup    map[string]int                         // group name → member count
 	OrgUnitNames      []string                               // names of org units synced
+	Changes           []SyncChange                           // individual mutations
 
 	// Delta sync specific results
 	IsDeltaSync       bool                                   `json:"is_delta_sync"`
@@ -298,6 +308,8 @@ func (s *WorkspaceSyncService) syncOrgUnits(ctx context.Context, syncStatus *mod
 					errMsg := fmt.Sprintf("creating org unit %s: %v", orgUnit.Name, err)
 					result.ErrorsEncountered = append(result.ErrorsEncountered, errMsg)
 					syncStatus.FailedRecords++
+				} else {
+					result.Changes = append(result.Changes, SyncChange{Action: "added", Resource: "org_unit", Name: orgUnit.Name})
 				}
 			} else {
 				errMsg := fmt.Sprintf("checking existing org unit %s: %v", orgUnit.Name, err)
@@ -362,6 +374,8 @@ func (s *WorkspaceSyncService) syncGroups(ctx context.Context, syncStatus *model
 					errMsg := fmt.Sprintf("creating group %s: %v", group.Name, err)
 					result.ErrorsEncountered = append(result.ErrorsEncountered, errMsg)
 					syncStatus.FailedRecords++
+				} else {
+					result.Changes = append(result.Changes, SyncChange{Action: "added", Resource: "group", Name: group.Name})
 				}
 			} else {
 				errMsg := fmt.Sprintf("checking existing group %s: %v", group.Name, err)
@@ -453,12 +467,18 @@ func (s *WorkspaceSyncService) syncGroupMemberships(ctx context.Context, syncSta
 			if existing, ok := existingByUser[user.ID]; ok {
 				// Member exists — update role if changed
 				if existing.MemberType != adminMember.Role {
+					oldRole := existing.MemberType
 					existing.MemberType = adminMember.Role
 					existing.UpdatedAt = time.Now()
 					if err := s.groupMemberRepo.Update(ctx, existing); err != nil {
 						errMsg := fmt.Sprintf("updating member %s in group %s: %v", adminMember.Email, group.Name, err)
 						result.ErrorsEncountered = append(result.ErrorsEncountered, errMsg)
 						syncStatus.FailedRecords++
+					} else {
+						result.Changes = append(result.Changes, SyncChange{
+							Action: "updated", Resource: "member", Group: group.Name,
+							Name: adminMember.Email, Detail: fmt.Sprintf("role %s → %s", oldRole, adminMember.Role),
+						})
 					}
 				}
 			} else {
@@ -468,6 +488,10 @@ func (s *WorkspaceSyncService) syncGroupMemberships(ctx context.Context, syncSta
 					UserID:     user.ID,
 					MemberType: adminMember.Role,
 					JoinedAt:   time.Now(),
+				})
+				result.Changes = append(result.Changes, SyncChange{
+					Action: "added", Resource: "member", Group: group.Name,
+					Name: adminMember.Email, Detail: adminMember.Role,
 				})
 			}
 		}
@@ -486,6 +510,13 @@ func (s *WorkspaceSyncService) syncGroupMemberships(ctx context.Context, syncSta
 		for _, m := range existingMembers {
 			if _, ok := desiredUserIDs[m.UserID]; !ok {
 				staleIDs = append(staleIDs, m.ID)
+				email := m.UserID // fallback to ID
+				if user, err := s.userRepo.GetByID(ctx, m.UserID); err == nil {
+					email = user.Email
+				}
+				result.Changes = append(result.Changes, SyncChange{
+					Action: "removed", Resource: "member", Group: group.Name, Name: email,
+				})
 			}
 		}
 		if len(staleIDs) > 0 {
@@ -639,6 +670,10 @@ func (s *WorkspaceSyncService) persistSyncResult(syncStatus *models.WorkspaceSyn
 		summary["efficiency_gained"] = result.EfficiencyGained
 	}
 	details["summary"] = summary
+
+	if len(result.Changes) > 0 {
+		details["changes"] = result.Changes
+	}
 
 	if len(result.ErrorsEncountered) > 0 {
 		details["errors"] = result.ErrorsEncountered

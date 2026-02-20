@@ -378,8 +378,8 @@ export async function getWorkspaceOrgUnit(id: string): Promise<ApiResponse<Works
 
 // Workspace: Sync
 // Backend returns { data: { active_syncs, recent_history, history_count, ... } } — matches WorkspaceSyncResponse
-export async function getWorkspaceSyncStatus(): Promise<ApiResponse<WorkspaceSyncResponse>> {
-  return fetchApi<WorkspaceSyncResponse>("/v1/workspace/sync/status");
+export async function getWorkspaceSyncStatus(page = 1): Promise<ApiResponse<WorkspaceSyncResponse>> {
+  return fetchApi<WorkspaceSyncResponse>(`/v1/workspace/sync/status?page=${page}&per_page=10`);
 }
 
 export async function triggerWorkspaceSync(syncType: WorkspaceSyncType): Promise<ApiResponse<WorkspaceSyncStatusItem>> {

@@ -60,27 +60,45 @@ interface SyncSummary {
   efficiency_gained?: number;
 }
 
-function parseSyncDetails(item: WorkspaceSyncStatusItem): { summary: SyncSummary | null; errors: string[] } {
-  if (!item.sync_details) return { summary: null, errors: [] };
+interface SyncChangeItem {
+  action: "added" | "removed" | "updated";
+  resource: "group" | "member" | "org_unit";
+  group?: string;
+  name: string;
+  detail?: string;
+}
+
+interface ParsedSyncDetails {
+  summary: SyncSummary | null;
+  changes: SyncChangeItem[];
+  errors: string[];
+}
+
+function parseSyncDetails(item: WorkspaceSyncStatusItem): ParsedSyncDetails {
+  if (!item.sync_details) return { summary: null, changes: [], errors: [] };
   try {
     const details = JSON.parse(item.sync_details);
     return {
       summary: details.summary ?? null,
+      changes: Array.isArray(details.changes) ? details.changes : [],
       errors: Array.isArray(details.errors) ? details.errors : [],
     };
   } catch {
-    return { summary: null, errors: [] };
+    return { summary: null, changes: [], errors: [] };
   }
 }
 
 function resultSummaryText(item: WorkspaceSyncStatusItem): string | null {
-  const { summary } = parseSyncDetails(item);
+  const { summary, changes } = parseSyncDetails(item);
   if (!summary) return null;
+  if (changes.length > 0) {
+    return `${changes.length} change${changes.length !== 1 ? "s" : ""}`;
+  }
   const parts: string[] = [];
   if (summary.groups_synced !== undefined && summary.groups_synced > 0) parts.push(`${summary.groups_synced} groups`);
   if (summary.members_synced !== undefined && summary.members_synced > 0) parts.push(`${summary.members_synced} members`);
   if (summary.org_units_synced !== undefined && summary.org_units_synced > 0) parts.push(`${summary.org_units_synced} org units`);
-  return parts.length > 0 ? parts.join(", ") : null;
+  return parts.length > 0 ? `No changes — ${parts.join(", ")}` : null;
 }
 
 export default function WorkspaceSyncPage() {
@@ -90,9 +108,10 @@ export default function WorkspaceSyncPage() {
   const [triggering, setTriggering] = useState<WorkspaceSyncType | null>(null);
   const [detailItem, setDetailItem] = useState<WorkspaceSyncStatusItem | null>(null);
   const [refreshing, setRefreshing] = useState(false);
+  const [page, setPage] = useState(1);
 
-  const loadSyncStatus = useCallback(async () => {
-    const resp = await getWorkspaceSyncStatus();
+  const loadSyncStatus = useCallback(async (p = page) => {
+    const resp = await getWorkspaceSyncStatus(p);
     if (resp.error) {
       setError(resp.error);
     } else if (resp.data) {
@@ -100,7 +119,7 @@ export default function WorkspaceSyncPage() {
       setError(null);
     }
     setLoading(false);
-  }, []);
+  }, [page]);
 
   async function handleRefresh() {
     setRefreshing(true);
@@ -108,9 +127,14 @@ export default function WorkspaceSyncPage() {
     setRefreshing(false);
   }
 
+  function handlePageChange(newPage: number) {
+    setPage(newPage);
+    loadSyncStatus(newPage);
+  }
+
   useEffect(() => {
     loadSyncStatus();
-    const interval = setInterval(loadSyncStatus, 15000);
+    const interval = setInterval(() => loadSyncStatus(), 15000);
     return () => clearInterval(interval);
   }, [loadSyncStatus]);
 
@@ -246,6 +270,32 @@ export default function WorkspaceSyncPage() {
                   </TableBody>
                 </Table>
               )}
+              {syncData.pagination && syncData.pagination.total_pages > 1 && (
+                <div className="flex items-center justify-between pt-4 border-t mt-4">
+                  <p className="text-sm text-slate-500">
+                    Page {syncData.pagination.current_page} of {syncData.pagination.total_pages}
+                    <span className="ml-1 text-slate-400">({syncData.pagination.total_count} total)</span>
+                  </p>
+                  <div className="flex gap-2">
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      disabled={!syncData.pagination.has_prev}
+                      onClick={() => handlePageChange(page - 1)}
+                    >
+                      Previous
+                    </Button>
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      disabled={!syncData.pagination.has_next}
+                      onClick={() => handlePageChange(page + 1)}
+                    >
+                      Next
+                    </Button>
+                  </div>
+                </div>
+              )}
             </CardContent>
           </Card>
         )}
@@ -265,7 +315,7 @@ export default function WorkspaceSyncPage() {
               )}
             </DialogHeader>
             {detailItem && (() => {
-              const { summary, errors } = parseSyncDetails(detailItem);
+              const { summary, changes, errors } = parseSyncDetails(detailItem);
               return (
                 <div className="overflow-y-auto space-y-3 pr-1">
                   {summary && (
@@ -296,32 +346,33 @@ export default function WorkspaceSyncPage() {
                           Delta sync: {summary.changes_detected} changes detected, {summary.efficiency_gained?.toFixed(1)}% efficiency gained
                         </p>
                       )}
-                      {summary.groups && summary.groups.length > 0 && (
-                        <div className="mt-3">
-                          <p className="text-xs font-medium text-slate-500 uppercase tracking-wide mb-1">Groups</p>
-                          <div className="flex flex-wrap gap-1.5">
-                            {summary.groups.map((name) => (
-                              <Badge key={name} variant="outline" className="text-xs">
-                                {name}
-                                {summary.members_by_group?.[name] !== undefined && (
-                                  <span className="ml-1 text-slate-400">({summary.members_by_group[name]})</span>
-                                )}
-                              </Badge>
-                            ))}
-                          </div>
-                        </div>
-                      )}
-                      {summary.org_units && summary.org_units.length > 0 && (
-                        <div className="mt-3">
-                          <p className="text-xs font-medium text-slate-500 uppercase tracking-wide mb-1">Org Units</p>
-                          <div className="flex flex-wrap gap-1.5">
-                            {summary.org_units.map((name) => (
-                              <Badge key={name} variant="outline" className="text-xs">{name}</Badge>
-                            ))}
-                          </div>
-                        </div>
-                      )}
                     </div>
+                  )}
+                  {changes.length > 0 ? (
+                    <div>
+                      <p className="text-xs font-medium text-slate-500 uppercase tracking-wide mb-1">
+                        Changes ({changes.length})
+                      </p>
+                      <ul className="space-y-1">
+                        {changes.map((c, i) => (
+                          <li key={i} className="flex items-center gap-2 text-sm py-1 px-2 rounded-md bg-slate-50 border border-slate-100">
+                            <span className={`inline-flex items-center justify-center w-[4.25rem] shrink-0 rounded px-1.5 py-0.5 text-xs font-medium ${
+                              c.action === "added" ? "bg-green-100 text-green-700" :
+                              c.action === "removed" ? "bg-red-100 text-red-700" :
+                              "bg-amber-100 text-amber-700"
+                            }`}>
+                              {c.action}
+                            </span>
+                            <span className="text-slate-400 text-xs">{c.resource}</span>
+                            <span className="font-medium text-slate-800 truncate">{c.name}</span>
+                            {c.group && <span className="text-slate-400 text-xs shrink-0">in {c.group}</span>}
+                            {c.detail && <span className="text-slate-400 text-xs shrink-0">({c.detail})</span>}
+                          </li>
+                        ))}
+                      </ul>
+                    </div>
+                  ) : summary && (
+                    <p className="text-sm text-slate-400 text-center py-2">No changes detected</p>
                   )}
                   {detailItem.error_message && (
                     <div>
@@ -345,7 +396,7 @@ export default function WorkspaceSyncPage() {
                       </ul>
                     </div>
                   )}
-                  {!summary && !detailItem.error_message && errors.length === 0 && (
+                  {!summary && !detailItem.error_message && errors.length === 0 && changes.length === 0 && (
                     <p className="text-sm text-slate-400 text-center py-4">No details available</p>
                   )}
                 </div>

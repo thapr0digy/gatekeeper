@@ -331,8 +331,11 @@ func (h *WorkspaceHandler) GetSyncStatus(w http.ResponseWriter, r *http.Request)
 		return
 	}
 
-	// Get recent sync history
-	page, perPage := 1, 10
+	// Get paginated sync history (default 10 per page)
+	page, perPage := h.getPagination(r)
+	if perPage > 10 {
+		perPage = 10
+	}
 	syncHistory, total, err := h.syncService.GetSyncHistory(r.Context(), page, perPage)
 	if err != nil {
 		response.InternalServerError(w, "failed to get sync history")
@@ -347,6 +350,7 @@ func (h *WorkspaceHandler) GetSyncStatus(w http.ResponseWriter, r *http.Request)
 		"active_syncs":        activeSyncs,
 		"recent_history":      syncHistory,
 		"history_count":       total,
+		"pagination":          h.createPagination(page, perPage, total),
 		"latest_full_sync":    latestFullSync,
 		"latest_group_sync":   latestGroupSync,
 	})
