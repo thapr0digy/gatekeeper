@@ -506,6 +506,9 @@ func main() {
 	terraformSyncWorker.Start(ctx)
 	defer terraformSyncWorker.Stop()
 
+	// Clean up any sync records left in running/pending state from a previous server run.
+	workspaceSyncService.CleanupStaleSyncs(ctx)
+
 	// Run initial workspace data sync (groups + memberships) so the DB is
 	// populated before any permission checks rely on it.
 	go func() {

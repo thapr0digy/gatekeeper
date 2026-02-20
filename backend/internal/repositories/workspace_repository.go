@@ -2,6 +2,7 @@ package repositories
 
 import (
 	"context"
+	"time"
 
 	"github.com/yourorg/gatekeeper/internal/models"
 	"gorm.io/gorm"
@@ -73,6 +74,7 @@ type WorkspaceSyncStatusRepository interface {
 	GetLatestByType(ctx context.Context, syncType models.WorkspaceSyncType) (*models.WorkspaceSyncStatus, error)
 	GetActive(ctx context.Context) ([]*models.WorkspaceSyncStatus, error)
 	List(ctx context.Context, page, perPage int) ([]*models.WorkspaceSyncStatus, int64, error)
+	MarkStaleAsFailed(ctx context.Context, reason string) (int64, error)
 }
 
 // workspaceGroupRepository implements WorkspaceGroupRepository using GORM.
@@ -486,4 +488,17 @@ func (r *workspaceSyncStatusRepository) List(ctx context.Context, page, perPage 
 
 	err := query.Preload("Trigger").Order("started_at DESC").Find(&syncStatuses).Error
 	return syncStatuses, total, err
+}
+
+func (r *workspaceSyncStatusRepository) MarkStaleAsFailed(ctx context.Context, reason string) (int64, error) {
+	now := time.Now()
+	result := r.db.WithContext(ctx).
+		Model(&models.WorkspaceSyncStatus{}).
+		Where("status IN ?", []models.WorkspaceSyncStatusEnum{models.SyncStatusPending, models.SyncStatusRunning}).
+		Updates(map[string]interface{}{
+			"status":        models.SyncStatusFailed,
+			"error_message": reason,
+			"completed_at":  now,
+		})
+	return result.RowsAffected, result.Error
 }

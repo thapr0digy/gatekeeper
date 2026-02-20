@@ -106,6 +106,7 @@ func (s *WorkspaceSyncService) PerformFullSync(ctx context.Context, options *Syn
 	if err := s.syncStatusRepo.Create(ctx, syncStatus); err != nil {
 		return nil, fmt.Errorf("creating sync status: %w", err)
 	}
+	defer s.finalizeSyncOnExit(syncStatus)
 
 	result := &WorkspaceSyncResult{
 		SyncStatus:        syncStatus,
@@ -165,6 +166,7 @@ func (s *WorkspaceSyncService) SyncGroups(ctx context.Context, options *SyncOpti
 	if err := s.syncStatusRepo.Create(ctx, syncStatus); err != nil {
 		return nil, fmt.Errorf("creating sync status: %w", err)
 	}
+	defer s.finalizeSyncOnExit(syncStatus)
 
 	result := &WorkspaceSyncResult{
 		SyncStatus:        syncStatus,
@@ -210,6 +212,7 @@ func (s *WorkspaceSyncService) SyncOrgUnits(ctx context.Context, options *SyncOp
 	if err := s.syncStatusRepo.Create(ctx, syncStatus); err != nil {
 		return nil, fmt.Errorf("creating sync status: %w", err)
 	}
+	defer s.finalizeSyncOnExit(syncStatus)
 
 	result := &WorkspaceSyncResult{
 		SyncStatus:        syncStatus,
@@ -569,6 +572,32 @@ func (s *WorkspaceSyncService) markSyncFailed(ctx context.Context, syncStatus *m
 	}
 }
 
+// finalizeSyncOnExit ensures a sync record is not left in "running" state if the
+// function exits unexpectedly (panic, context cancellation, etc.). Uses
+// context.Background() so the DB write succeeds even when the request context is done.
+func (s *WorkspaceSyncService) finalizeSyncOnExit(syncStatus *models.WorkspaceSyncStatus) {
+	if syncStatus.Status != models.SyncStatusRunning {
+		return
+	}
+	syncStatus.MarkFailed("sync interrupted unexpectedly")
+	if err := s.syncStatusRepo.Update(context.Background(), syncStatus); err != nil {
+		log.Printf("Failed to finalize interrupted sync: %v", err)
+	}
+}
+
+// CleanupStaleSyncs marks any running/pending sync records as failed.
+// Should be called on startup before launching new syncs.
+func (s *WorkspaceSyncService) CleanupStaleSyncs(ctx context.Context) {
+	count, err := s.syncStatusRepo.MarkStaleAsFailed(ctx, "interrupted by server restart")
+	if err != nil {
+		log.Printf("Failed to cleanup stale sync records: %v", err)
+		return
+	}
+	if count > 0 {
+		log.Printf("Cleaned up %d stale sync records from previous run", count)
+	}
+}
+
 // persistSyncErrors merges ErrorsEncountered into the sync_details JSON so they are
 // available when viewing sync history (the in-memory list is otherwise lost).
 func (s *WorkspaceSyncService) persistSyncErrors(syncStatus *models.WorkspaceSyncStatus, errors []string) {
@@ -618,6 +647,7 @@ func (s *WorkspaceSyncService) PerformDeltaSync(ctx context.Context, options *Sy
 	if err := s.syncStatusRepo.Create(ctx, syncStatus); err != nil {
 		return nil, fmt.Errorf("creating sync status: %w", err)
 	}
+	defer s.finalizeSyncOnExit(syncStatus)
 
 	result := &WorkspaceSyncResult{
 		SyncStatus:        syncStatus,
