@@ -12,9 +12,9 @@ import (
 // ApplicationGroupMapping links an application role to a Google Workspace group.
 // When a user is granted a role, they are added to the corresponding group.
 type ApplicationGroupMapping struct {
-	ID               string      `json:"id" gorm:"primaryKey"`
-	ApplicationID    string      `json:"application_id" gorm:"not null;uniqueIndex:idx_app_role_unique"`
-	RoleID           string      `json:"role_id" gorm:"not null;uniqueIndex:idx_app_role_unique"`
+	ID               string      `json:"id" gorm:"type:uuid;primaryKey"`
+	ApplicationID    string      `json:"application_id" gorm:"type:uuid;not null;uniqueIndex:idx_app_role_unique"`
+	RoleID           string      `json:"role_id" gorm:"type:uuid;not null;uniqueIndex:idx_app_role_unique"`
 	GoogleGroupEmail string      `json:"google_group_email" gorm:"not null;index:idx_group_email"`
 	CreatedAt        time.Time   `json:"created_at" gorm:"autoCreateTime"`
 	UpdatedAt        time.Time   `json:"updated_at" gorm:"autoUpdateTime"`

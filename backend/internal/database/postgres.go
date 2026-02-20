@@ -30,10 +30,10 @@ func NewPostgreSQLWithConfig(dsn string) (*gorm.DB, error) {
 			return time.Now().UTC()
 		},
 		// Disable FK constraint creation during AutoMigrate.
-		// The DB was created via SQL migrations with UUID types, but GORM models use
-		// Go string (maps to text). Without this flag, GORM tries to ALTER existing
-		// tables to reconcile types when creating new tables with FK references.
-		// FK constraints from the original migrations remain intact.
+		// Models now carry gorm:"type:uuid" tags so GORM maps columns correctly,
+		// but this flag is kept for safety with self-referential (e.g. User.ManagerID)
+		// and many-to-many relationships where migration order matters.
+		// FK constraints from the original SQL migrations remain intact.
 		DisableForeignKeyConstraintWhenMigrating: true,
 	})
 	if err != nil {

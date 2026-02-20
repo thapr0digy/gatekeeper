@@ -173,7 +173,7 @@ func isRegulatoryData(dataSensitivity DataSensitivity) bool {
 
 // Application represents a third-party application that users can request access to.
 type Application struct {
-	ID                string          `json:"id" gorm:"primaryKey"`
+	ID                string          `json:"id" gorm:"type:uuid;primaryKey"`
 	Name              string          `json:"name" gorm:"not null"`
 	Description       string          `json:"description"`
 	AppType           AppType         `json:"app_type"`
@@ -287,9 +287,9 @@ func (a *Application) BeforeCreate(tx *gorm.DB) error {
 
 // ApplicationRole represents the mapping between applications and roles.
 type ApplicationRole struct {
-	ID            string    `json:"id" gorm:"primaryKey"`
-	ApplicationID string    `json:"application_id" gorm:"not null"`
-	RoleID        string    `json:"role_id" gorm:"not null"`
+	ID            string    `json:"id" gorm:"type:uuid;primaryKey"`
+	ApplicationID string    `json:"application_id" gorm:"type:uuid;not null"`
+	RoleID        string    `json:"role_id" gorm:"type:uuid;not null"`
 	AccessLevel   string    `json:"access_level"`
 	CreatedAt     time.Time `json:"created_at"`
 

@@ -9,7 +9,7 @@ import (
 
 // WorkspaceGroup represents a Google Workspace group.
 type WorkspaceGroup struct {
-	ID                 string                  `json:"id" gorm:"primaryKey"`
+	ID                 string                  `json:"id" gorm:"type:uuid;primaryKey"`
 	GoogleGroupID      string                  `json:"google_group_id" gorm:"uniqueIndex;not null"`
 	Email              string                  `json:"email" gorm:"uniqueIndex;not null"`
 	Name               string                  `json:"name" gorm:"not null"`
@@ -45,9 +45,9 @@ func (wg *WorkspaceGroup) IsUserMember(userID string) bool {
 
 // WorkspaceGroupMember represents a user's membership in a Google Workspace group.
 type WorkspaceGroupMember struct {
-	ID         string    `json:"id" gorm:"primaryKey"`
-	GroupID    string    `json:"group_id" gorm:"not null;index"`
-	UserID     string    `json:"user_id" gorm:"not null;index"`
+	ID         string    `json:"id" gorm:"type:uuid;primaryKey"`
+	GroupID    string    `json:"group_id" gorm:"type:uuid;not null;index"`
+	UserID     string    `json:"user_id" gorm:"type:uuid;not null;index"`
 	MemberType string    `json:"member_type" gorm:"size:20;default:'MEMBER'"` // MEMBER, MANAGER, OWNER
 	JoinedAt   time.Time `json:"joined_at" gorm:"autoCreateTime"`
 	CreatedAt  time.Time `json:"created_at"`
@@ -78,11 +78,11 @@ func (wgm *WorkspaceGroupMember) IsManager() bool {
 
 // WorkspaceOrgUnit represents a Google Workspace organizational unit.
 type WorkspaceOrgUnit struct {
-	ID               string              `json:"id" gorm:"primaryKey"`
+	ID               string              `json:"id" gorm:"type:uuid;primaryKey"`
 	GoogleOrgUnitID  string              `json:"google_org_unit_id" gorm:"uniqueIndex;not null"`
 	Name             string              `json:"name" gorm:"not null"`
 	OrgUnitPath      string              `json:"org_unit_path" gorm:"not null;index"`
-	ParentOrgUnitID  *string             `json:"parent_org_unit_id"`
+	ParentOrgUnitID  *string             `json:"parent_org_unit_id" gorm:"type:uuid"`
 	IsActive         bool                `json:"is_active" gorm:"default:true"`
 	LastSyncedAt     *time.Time          `json:"last_synced_at"`
 	CreatedAt        time.Time           `json:"created_at"`
@@ -124,7 +124,7 @@ func (wou *WorkspaceOrgUnit) GetDepth() int {
 
 // WorkspaceSyncStatus represents the status of a workspace synchronization operation.
 type WorkspaceSyncStatus struct {
-	ID                 string                 `json:"id" gorm:"primaryKey"`
+	ID                 string                 `json:"id" gorm:"type:uuid;primaryKey"`
 	SyncType           WorkspaceSyncType      `json:"sync_type" gorm:"size:20;not null"`
 	Status             WorkspaceSyncStatusEnum `json:"status" gorm:"size:20;not null"`
 	StartedAt          time.Time              `json:"started_at" gorm:"autoCreateTime"`
@@ -138,7 +138,7 @@ type WorkspaceSyncStatus struct {
 	FailedRecords      int                    `json:"failed_records" gorm:"default:0"`
 
 	// Metadata for the sync operation
-	TriggerUser        *string                `json:"trigger_user"` // User who initiated the sync
+	TriggerUser        *string                `json:"trigger_user" gorm:"type:uuid"` // User who initiated the sync
 	SyncDetails        string                 `json:"sync_details"` // JSON metadata about the sync
 
 	CreatedAt          time.Time              `json:"created_at"`

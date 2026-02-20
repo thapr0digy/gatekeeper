@@ -10,8 +10,8 @@ import (
 
 // WorkspaceConflict represents a data conflict detected during workspace synchronization.
 type WorkspaceConflict struct {
-	ID           string                        `json:"id" gorm:"primaryKey"`
-	SyncStatusID string                        `json:"sync_status_id" gorm:"not null;index"`
+	ID           string                        `json:"id" gorm:"type:uuid;primaryKey"`
+	SyncStatusID string                        `json:"sync_status_id" gorm:"type:uuid;not null;index"`
 	ResourceType WorkspaceDeltaResourceType    `json:"resource_type" gorm:"size:20;not null"`
 	ResourceID   string                        `json:"resource_id" gorm:"not null;index"`        // Google ID of conflicted resource
 	ConflictType WorkspaceConflictType         `json:"conflict_type" gorm:"size:30;not null"`
@@ -27,7 +27,7 @@ type WorkspaceConflict struct {
 	ResolutionStrategy WorkspaceConflictResolutionStrategy `json:"resolution_strategy" gorm:"size:30"`               // Applied or planned resolution strategy
 	ResolutionData     string                            `json:"resolution_data"`                                     // JSON representation of resolution details
 	ResolvedAt         *time.Time                        `json:"resolved_at"`                                         // When conflict was resolved
-	ResolvedBy         *string                           `json:"resolved_by"`                                         // User who resolved conflict
+	ResolvedBy         *string                           `json:"resolved_by" gorm:"type:uuid"`                        // User who resolved conflict
 
 	// Auto-resolution tracking
 	AutoResolution     bool      `json:"auto_resolution" gorm:"default:false"`     // Whether conflict was auto-resolved
@@ -38,7 +38,7 @@ type WorkspaceConflict struct {
 	// Escalation
 	EscalationLevel    int        `json:"escalation_level" gorm:"default:0"`         // Current escalation level
 	EscalatedAt        *time.Time `json:"escalated_at"`                             // When conflict was escalated
-	EscalatedBy        *string    `json:"escalated_by"`                             // Who escalated the conflict
+	EscalatedBy        *string    `json:"escalated_by" gorm:"type:uuid"`            // Who escalated the conflict
 	EscalationReason   string     `json:"escalation_reason"`                        // Reason for escalation
 
 	// Error tracking
@@ -246,7 +246,7 @@ func (wc *WorkspaceConflict) GetResolutionDataAsMap() (map[string]any, error) {
 
 // WorkspaceConflictRule represents a rule for automated conflict resolution.
 type WorkspaceConflictRule struct {
-	ID               string                              `json:"id" gorm:"primaryKey"`
+	ID               string                              `json:"id" gorm:"type:uuid;primaryKey"`
 	Name             string                              `json:"name" gorm:"not null;size:100"`
 	Description      string                              `json:"description"`
 	ResourceType     WorkspaceDeltaResourceType          `json:"resource_type" gorm:"size:20"`
@@ -263,7 +263,7 @@ type WorkspaceConflictRule struct {
 	LastAppliedAt    *time.Time                          `json:"last_applied_at"`                  // When rule was last applied
 
 	// Metadata
-	CreatedBy        string                              `json:"created_by" gorm:"not null"`
+	CreatedBy        string                              `json:"created_by" gorm:"type:uuid;not null"`
 	CreatedAt        time.Time                           `json:"created_at"`
 	UpdatedAt        time.Time                           `json:"updated_at"`
 
@@ -352,9 +352,9 @@ func (wcr *WorkspaceConflictRule) GetRuleConfigAsMap() (map[string]any, error) {
 
 // WorkspaceConflictNotification represents notifications for conflict escalations.
 type WorkspaceConflictNotification struct {
-	ID               string                              `json:"id" gorm:"primaryKey"`
-	ConflictID       string                              `json:"conflict_id" gorm:"not null;index"`
-	RecipientID      string                              `json:"recipient_id" gorm:"not null;index"`
+	ID               string                              `json:"id" gorm:"type:uuid;primaryKey"`
+	ConflictID       string                              `json:"conflict_id" gorm:"type:uuid;not null;index"`
+	RecipientID      string                              `json:"recipient_id" gorm:"type:uuid;not null;index"`
 	NotificationType WorkspaceConflictNotificationType   `json:"notification_type" gorm:"size:30;not null"`
 	Status           WorkspaceConflictNotificationStatus `json:"status" gorm:"size:20;default:'pending'"`
 

@@ -18,12 +18,12 @@ const (
 // BaseApplicationAssignment represents an application assigned as base for a job role/department.
 // Users matching the assignment criteria receive permanent access (no expiration).
 type BaseApplicationAssignment struct {
-	ID              string         `json:"id" gorm:"primaryKey"`
-	ApplicationID   string         `json:"application_id" gorm:"not null;index"`
+	ID              string         `json:"id" gorm:"type:uuid;primaryKey"`
+	ApplicationID   string         `json:"application_id" gorm:"type:uuid;not null;index"`
 	AssignmentType  AssignmentType `json:"assignment_type" gorm:"size:20;not null"`
 	AssignmentValue string         `json:"assignment_value" gorm:"size:255;not null"`
 	AccessLevel     string         `json:"access_level" gorm:"size:50;default:'read'"`
-	AssignedBy      *string        `json:"assigned_by"`
+	AssignedBy      *string        `json:"assigned_by" gorm:"type:uuid"`
 	CreatedAt       time.Time      `json:"created_at"`
 	UpdatedAt       time.Time      `json:"updated_at"`
 

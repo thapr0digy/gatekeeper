@@ -10,7 +10,7 @@ import (
 // WorkspaceDeltaState tracks the state of delta synchronization for each resource type.
 // This allows us to perform incremental syncs by remembering the last successful sync point.
 type WorkspaceDeltaState struct {
-	ID           string                     `json:"id" gorm:"primaryKey"`
+	ID           string                     `json:"id" gorm:"type:uuid;primaryKey"`
 	ResourceType WorkspaceDeltaResourceType `json:"resource_type" gorm:"size:20;uniqueIndex;not null"`
 
 	// Delta sync tracking
@@ -112,8 +112,8 @@ func (wds *WorkspaceDeltaState) RequiresFullSyncDueToAge(maxAge time.Duration) b
 
 // WorkspaceDeltaChange represents a single change detected during delta synchronization.
 type WorkspaceDeltaChange struct {
-	ID           string                     `json:"id" gorm:"primaryKey"`
-	SyncStatusID string                     `json:"sync_status_id" gorm:"not null;index"`
+	ID           string                     `json:"id" gorm:"type:uuid;primaryKey"`
+	SyncStatusID string                     `json:"sync_status_id" gorm:"type:uuid;not null;index"`
 	ResourceType WorkspaceDeltaResourceType `json:"resource_type" gorm:"size:20;not null"`
 	ResourceID   string                     `json:"resource_id" gorm:"not null"`        // Google ID of the changed resource
 	ChangeType   WorkspaceDeltaChangeType   `json:"change_type" gorm:"size:20;not null"`
@@ -190,8 +190,8 @@ func (wdc *WorkspaceDeltaChange) MarkSkipped(reason string) {
 
 // WorkspaceDeltaSyncMetrics provides metrics about delta synchronization performance.
 type WorkspaceDeltaSyncMetrics struct {
-	ID           string                     `json:"id" gorm:"primaryKey"`
-	SyncStatusID string                     `json:"sync_status_id" gorm:"not null;index"`
+	ID           string                     `json:"id" gorm:"type:uuid;primaryKey"`
+	SyncStatusID string                     `json:"sync_status_id" gorm:"type:uuid;not null;index"`
 	ResourceType WorkspaceDeltaResourceType `json:"resource_type" gorm:"size:20;not null"`
 
 	// Performance metrics

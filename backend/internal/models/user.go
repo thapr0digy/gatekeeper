@@ -9,7 +9,7 @@ import (
 
 // User represents an employee in the system.
 type User struct {
-	ID               string     `json:"id" gorm:"primaryKey"`
+	ID               string     `json:"id" gorm:"type:uuid;primaryKey"`
 	Email            string     `json:"email" gorm:"uniqueIndex;not null"`
 	GoogleID         string     `json:"-" gorm:"uniqueIndex;not null"`
 	RipplingID       *string    `json:"-" gorm:"uniqueIndex"`
@@ -18,7 +18,7 @@ type User struct {
 	LastName         string     `json:"last_name"`
 	Department       string     `json:"department"`
 	JobTitle         string     `json:"job_title"`
-	ManagerID        *string    `json:"manager_id"`
+	ManagerID        *string    `json:"manager_id" gorm:"type:uuid"`
 	Manager          *User      `json:"manager,omitempty" gorm:"foreignKey:ManagerID"`
 	EmploymentStatus string     `json:"employment_status"`
 	StartDate        *time.Time `json:"start_date"`
@@ -29,7 +29,7 @@ type User struct {
 	EmployeeID       *string    `json:"employee_id"`
 	Location         *string    `json:"location"`
 	PhoneNumber      *string    `json:"phone_number"`
-	OrgUnitID        *string    `json:"org_unit_id"`
+	OrgUnitID        *string    `json:"org_unit_id" gorm:"type:uuid"`
 	OrgUnit          *WorkspaceOrgUnit `json:"org_unit,omitempty" gorm:"foreignKey:OrgUnitID"`
 	LastWorkspaceSync *time.Time `json:"last_workspace_sync"`
 	CreatedAt        time.Time  `json:"created_at"`
@@ -106,17 +106,17 @@ const (
 
 // UserRole represents the assignment of a role to a user.
 type UserRole struct {
-	ID        string     `json:"id" gorm:"primaryKey"`
-	UserID    string     `json:"user_id" gorm:"not null"`
-	RoleID    string     `json:"role_id" gorm:"not null"`
-	GrantedBy *string    `json:"granted_by"`
+	ID        string     `json:"id" gorm:"type:uuid;primaryKey"`
+	UserID    string     `json:"user_id" gorm:"type:uuid;not null"`
+	RoleID    string     `json:"role_id" gorm:"type:uuid;not null"`
+	GrantedBy *string    `json:"granted_by" gorm:"type:uuid"`
 	GrantedAt time.Time  `json:"granted_at" gorm:"autoCreateTime"`
 	ExpiresAt *time.Time `json:"expires_at"`
 	IsActive  bool       `json:"is_active" gorm:"default:true"`
 
 	// Access source tracking
 	AccessSource     AccessSource `json:"access_source" gorm:"size:20;default:'request'"`
-	BaseAssignmentID *string      `json:"base_assignment_id,omitempty"`
+	BaseAssignmentID *string      `json:"base_assignment_id,omitempty" gorm:"type:uuid"`
 
 	// Provisioning status for group membership operations
 	ProvisioningStatus string `json:"provisioning_status" gorm:"size:30;default:'none'"`

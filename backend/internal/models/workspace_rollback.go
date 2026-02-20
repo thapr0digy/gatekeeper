@@ -10,8 +10,8 @@ import (
 
 // WorkspaceRollbackSnapshot represents a state snapshot that can be used for rollback operations.
 type WorkspaceRollbackSnapshot struct {
-	ID                  string                       `json:"id" gorm:"primaryKey"`
-	SyncStatusID        string                       `json:"sync_status_id" gorm:"not null;index"`
+	ID                  string                       `json:"id" gorm:"type:uuid;primaryKey"`
+	SyncStatusID        string                       `json:"sync_status_id" gorm:"type:uuid;not null;index"`
 	SnapshotType        WorkspaceSnapshotType        `json:"snapshot_type" gorm:"size:30;not null"`
 	ResourceType        WorkspaceDeltaResourceType   `json:"resource_type" gorm:"size:20;not null"`
 	TriggerType         WorkspaceSnapshotTriggerType `json:"trigger_type" gorm:"size:20;not null"`
@@ -27,7 +27,7 @@ type WorkspaceRollbackSnapshot struct {
 	RecordCount         int                          `json:"record_count"`               // Number of records in snapshot
 	StateDescription    string                       `json:"state_description"`          // Human readable description
 	DeltaToken          string                       `json:"delta_token"`                // Google sync token at time of snapshot
-	PreviousSnapshotID  *string                      `json:"previous_snapshot_id"`       // Link to previous snapshot for chain
+	PreviousSnapshotID  *string                      `json:"previous_snapshot_id" gorm:"type:uuid"`       // Link to previous snapshot for chain
 
 	// Rollback metadata
 	IsRollbackTarget    bool                         `json:"is_rollback_target" gorm:"default:false"` // Whether this can be rolled back to
@@ -131,10 +131,10 @@ func (wrs *WorkspaceRollbackSnapshot) MarkArchived() {
 
 // WorkspaceRollbackOperation represents a rollback operation.
 type WorkspaceRollbackOperation struct {
-	ID                    string                           `json:"id" gorm:"primaryKey"`
-	TargetSnapshotID      string                           `json:"target_snapshot_id" gorm:"not null;index"`
-	InitiatedBy           string                           `json:"initiated_by" gorm:"not null;index"`
-	ApprovedBy            *string                          `json:"approved_by"`
+	ID                    string                           `json:"id" gorm:"type:uuid;primaryKey"`
+	TargetSnapshotID      string                           `json:"target_snapshot_id" gorm:"type:uuid;not null;index"`
+	InitiatedBy           string                           `json:"initiated_by" gorm:"type:uuid;not null;index"`
+	ApprovedBy            *string                          `json:"approved_by" gorm:"type:uuid"`
 	OperationStatus       WorkspaceRollbackOperationStatus `json:"operation_status" gorm:"size:20;not null"`
 	OperationType         WorkspaceRollbackOperationType   `json:"operation_type" gorm:"size:30;not null"`
 
@@ -324,8 +324,8 @@ func (wro *WorkspaceRollbackOperation) GetSuccessRate() float64 {
 
 // WorkspaceRollbackValidation represents validation results for rollback operations.
 type WorkspaceRollbackValidation struct {
-	ID                   string                            `json:"id" gorm:"primaryKey"`
-	RollbackOperationID  string                            `json:"rollback_operation_id" gorm:"not null;index"`
+	ID                   string                            `json:"id" gorm:"type:uuid;primaryKey"`
+	RollbackOperationID  string                            `json:"rollback_operation_id" gorm:"type:uuid;not null;index"`
 	ValidationType       WorkspaceRollbackValidationType   `json:"validation_type" gorm:"size:30;not null"`
 	ValidationStatus     WorkspaceRollbackValidationStatus `json:"validation_status" gorm:"size:20;not null"`
 
@@ -395,8 +395,8 @@ func (wrv *WorkspaceRollbackValidation) MarkCompleted(result bool, message strin
 
 // WorkspaceRollbackAuditEntry represents detailed audit trail for rollback operations.
 type WorkspaceRollbackAuditEntry struct {
-	ID                   string                         `json:"id" gorm:"primaryKey"`
-	RollbackOperationID  string                         `json:"rollback_operation_id" gorm:"not null;index"`
+	ID                   string                         `json:"id" gorm:"type:uuid;primaryKey"`
+	RollbackOperationID  string                         `json:"rollback_operation_id" gorm:"type:uuid;not null;index"`
 	AuditAction          WorkspaceRollbackAuditAction   `json:"audit_action" gorm:"size:30;not null"`
 	ResourceType         WorkspaceDeltaResourceType     `json:"resource_type" gorm:"size:20"`
 	ResourceID           string                         `json:"resource_id"`
@@ -410,7 +410,7 @@ type WorkspaceRollbackAuditEntry struct {
 	// Context
 	StepNumber           int                            `json:"step_number"`              // Step in rollback process
 	StepDescription      string                         `json:"step_description"`         // Description of this step
-	PerformedBy          *string                        `json:"performed_by"`             // Who performed this action
+	PerformedBy          *string                        `json:"performed_by" gorm:"type:uuid"`             // Who performed this action
 	AutomatedAction      bool                           `json:"automated_action" gorm:"default:true"` // Whether action was automated
 
 	// Result tracking

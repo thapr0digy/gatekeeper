@@ -9,17 +9,17 @@ import (
 
 // ApprovalWorkflow defines approval chains for access requests
 type ApprovalWorkflow struct {
-	ID                string    `json:"id" gorm:"primaryKey"`
+	ID                string    `json:"id" gorm:"type:uuid;primaryKey"`
 	Name              string    `json:"name" gorm:"not null"`
 	Description       *string   `json:"description"`
-	ApplicationID     *string   `json:"application_id" gorm:"index"` // NULL means applies to all applications
-	RoleID            *string   `json:"role_id" gorm:"index"`        // NULL means applies to all roles in application
-	WorkspaceGroupID  *string   `json:"workspace_group_id" gorm:"index"` // NULL means applies regardless of group membership
-	OrgUnitID         *string   `json:"org_unit_id" gorm:"index"`    // NULL means applies regardless of org unit
+	ApplicationID     *string   `json:"application_id" gorm:"type:uuid;index"` // NULL means applies to all applications
+	RoleID            *string   `json:"role_id" gorm:"type:uuid;index"`        // NULL means applies to all roles in application
+	WorkspaceGroupID  *string   `json:"workspace_group_id" gorm:"type:uuid;index"` // NULL means applies regardless of group membership
+	OrgUnitID         *string   `json:"org_unit_id" gorm:"type:uuid;index"`    // NULL means applies regardless of org unit
 	Priority          int       `json:"priority" gorm:"default:100"` // Lower number = higher priority
 	IsActive          bool      `json:"is_active" gorm:"default:true"`
 	RequireAllSteps   bool      `json:"require_all_steps" gorm:"default:true"` // If false, any step approval is sufficient
-	CreatedBy         string    `json:"created_by" gorm:"not null"`
+	CreatedBy         string    `json:"created_by" gorm:"type:uuid;not null"`
 	CreatedAt         time.Time `json:"created_at" gorm:"autoCreateTime"`
 	UpdatedAt         time.Time `json:"updated_at" gorm:"autoUpdateTime"`
 
@@ -41,8 +41,8 @@ func (w *ApprovalWorkflow) BeforeCreate(tx *gorm.DB) error {
 
 // ApprovalStep defines individual steps in an approval workflow
 type ApprovalStep struct {
-	ID           string    `json:"id" gorm:"primaryKey"`
-	WorkflowID   string    `json:"workflow_id" gorm:"not null;index"`
+	ID           string    `json:"id" gorm:"type:uuid;primaryKey"`
+	WorkflowID   string    `json:"workflow_id" gorm:"type:uuid;not null;index"`
 	StepOrder    int       `json:"step_order" gorm:"not null"` // Order of execution (1, 2, 3...)
 	Name         string    `json:"name" gorm:"not null"`
 	Description  *string   `json:"description"`
@@ -66,10 +66,10 @@ func (s *ApprovalStep) BeforeCreate(tx *gorm.DB) error {
 
 // ApprovalApprover defines who can approve for each step
 type ApprovalApprover struct {
-	ID               string    `json:"id" gorm:"primaryKey"`
-	StepID           string    `json:"step_id" gorm:"not null;index"`
+	ID               string    `json:"id" gorm:"type:uuid;primaryKey"`
+	StepID           string    `json:"step_id" gorm:"type:uuid;not null;index"`
 	ApproverType     string    `json:"approver_type" gorm:"not null"` // "user", "group", "org_unit", "role"
-	ApproverID       string    `json:"approver_id" gorm:"not null"`   // ID of user, group, org_unit, or role
+	ApproverID       string    `json:"approver_id" gorm:"type:uuid;not null"`   // ID of user, group, org_unit, or role
 	CanDelegate      bool      `json:"can_delegate" gorm:"default:false"`
 	IsActive         bool      `json:"is_active" gorm:"default:true"`
 	CreatedAt        time.Time `json:"created_at" gorm:"autoCreateTime"`
@@ -87,13 +87,13 @@ func (a *ApprovalApprover) BeforeCreate(tx *gorm.DB) error {
 
 // AccessRequestApproval tracks individual approval steps for access requests
 type AccessRequestApproval struct {
-	ID              string    `json:"id" gorm:"primaryKey"`
-	AccessRequestID string    `json:"access_request_id" gorm:"not null;index"`
-	WorkflowID      string    `json:"workflow_id" gorm:"not null;index"`
-	StepID          string    `json:"step_id" gorm:"not null;index"`
+	ID              string    `json:"id" gorm:"type:uuid;primaryKey"`
+	AccessRequestID string    `json:"access_request_id" gorm:"type:uuid;not null;index"`
+	WorkflowID      string    `json:"workflow_id" gorm:"type:uuid;not null;index"`
+	StepID          string    `json:"step_id" gorm:"type:uuid;not null;index"`
 	Status          string    `json:"status" gorm:"default:'pending'"` // "pending", "approved", "rejected", "timeout", "delegated"
-	ApproverID      *string   `json:"approver_id" gorm:"index"`       // Who actually approved/rejected
-	DelegatedTo     *string   `json:"delegated_to" gorm:"index"`      // If delegated
+	ApproverID      *string   `json:"approver_id" gorm:"type:uuid;index"`       // Who actually approved/rejected
+	DelegatedTo     *string   `json:"delegated_to" gorm:"type:uuid;index"`      // If delegated
 	ApprovedAt      *time.Time `json:"approved_at"`
 	RejectedAt      *time.Time `json:"rejected_at"`
 	Notes           *string   `json:"notes"`
@@ -118,16 +118,16 @@ func (a *AccessRequestApproval) BeforeCreate(tx *gorm.DB) error {
 
 // ApprovalDelegation tracks delegation of approval authority
 type ApprovalDelegation struct {
-	ID           string    `json:"id" gorm:"primaryKey"`
-	DelegatorID  string    `json:"delegator_id" gorm:"not null;index"`
-	DelegateID   string    `json:"delegate_id" gorm:"not null;index"`
-	WorkflowID   *string   `json:"workflow_id" gorm:"index"`     // NULL means all workflows
-	ApplicationID *string  `json:"application_id" gorm:"index"` // NULL means all applications
+	ID           string    `json:"id" gorm:"type:uuid;primaryKey"`
+	DelegatorID  string    `json:"delegator_id" gorm:"type:uuid;not null;index"`
+	DelegateID   string    `json:"delegate_id" gorm:"type:uuid;not null;index"`
+	WorkflowID   *string   `json:"workflow_id" gorm:"type:uuid;index"`     // NULL means all workflows
+	ApplicationID *string  `json:"application_id" gorm:"type:uuid;index"` // NULL means all applications
 	StartDate    time.Time `json:"start_date" gorm:"not null"`
 	EndDate      time.Time `json:"end_date" gorm:"not null"`
 	IsActive     bool      `json:"is_active" gorm:"default:true"`
 	Reason       *string   `json:"reason"`
-	CreatedBy    string    `json:"created_by" gorm:"not null"`
+	CreatedBy    string    `json:"created_by" gorm:"type:uuid;not null"`
 	CreatedAt    time.Time `json:"created_at" gorm:"autoCreateTime"`
 
 	// Relationships

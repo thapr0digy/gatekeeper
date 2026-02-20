@@ -78,8 +78,8 @@ const (
 
 // AuditLog represents an audit log entry.
 type AuditLog struct {
-	ID           string          `json:"id" gorm:"primaryKey"`
-	UserID       *string         `json:"user_id"`
+	ID           string          `json:"id" gorm:"type:uuid;primaryKey"`
+	UserID       *string         `json:"user_id" gorm:"type:uuid"`
 	User         *User           `json:"user,omitempty" gorm:"foreignKey:UserID"`
 	Action       AuditAction     `json:"action" gorm:"not null"`
 	ResourceType ResourceType    `json:"resource_type"`

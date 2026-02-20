@@ -9,14 +9,14 @@ import (
 
 // GroupApplicationMapping defines how Google Workspace groups map to application roles
 type GroupApplicationMapping struct {
-	ID                   string    `json:"id" gorm:"primaryKey"`
-	WorkspaceGroupID     string    `json:"workspace_group_id" gorm:"not null;index"`
-	ApplicationID        string    `json:"application_id" gorm:"not null;index"`
-	RoleID               *string   `json:"role_id" gorm:"index"` // NULL means create role from group
+	ID                   string    `json:"id" gorm:"type:uuid;primaryKey"`
+	WorkspaceGroupID     string    `json:"workspace_group_id" gorm:"type:uuid;not null;index"`
+	ApplicationID        string    `json:"application_id" gorm:"type:uuid;not null;index"`
+	RoleID               *string   `json:"role_id" gorm:"type:uuid;index"` // NULL means create role from group
 	AutoCreateRole       bool      `json:"auto_create_role" gorm:"default:false"`
 	RoleNameTemplate     string    `json:"role_name_template" gorm:"default:'{group_name}'"`
 	IsActive             bool      `json:"is_active" gorm:"default:true"`
-	CreatedBy            string    `json:"created_by" gorm:"not null"`
+	CreatedBy            string    `json:"created_by" gorm:"type:uuid;not null"`
 	CreatedAt            time.Time `json:"created_at" gorm:"autoCreateTime"`
 	UpdatedAt            time.Time `json:"updated_at" gorm:"autoUpdateTime"`
 	LastProvisionedAt    *time.Time `json:"last_provisioned_at"`
@@ -39,7 +39,7 @@ func (m *GroupApplicationMapping) BeforeCreate(tx *gorm.DB) error {
 
 // ProvisioningRule defines rules for automatic provisioning
 type ProvisioningRule struct {
-	ID              string    `json:"id" gorm:"primaryKey"`
+	ID              string    `json:"id" gorm:"type:uuid;primaryKey"`
 	Name            string    `json:"name" gorm:"not null"`
 	Description     *string   `json:"description"`
 	RuleType        string    `json:"rule_type" gorm:"not null"` // "group_membership", "org_unit", "department"
@@ -47,7 +47,7 @@ type ProvisioningRule struct {
 	Actions         string    `json:"actions" gorm:"type:jsonb"`    // JSON-encoded actions
 	Priority        int       `json:"priority" gorm:"default:100"`
 	IsActive        bool      `json:"is_active" gorm:"default:true"`
-	CreatedBy       string    `json:"created_by" gorm:"not null"`
+	CreatedBy       string    `json:"created_by" gorm:"type:uuid;not null"`
 	CreatedAt       time.Time `json:"created_at" gorm:"autoCreateTime"`
 	UpdatedAt       time.Time `json:"updated_at" gorm:"autoUpdateTime"`
 	LastExecutedAt  *time.Time `json:"last_executed_at"`
@@ -69,11 +69,11 @@ func (r *ProvisioningRule) BeforeCreate(tx *gorm.DB) error {
 
 // ProvisioningJob tracks bulk provisioning operations
 type ProvisioningJob struct {
-	ID                    string    `json:"id" gorm:"primaryKey"`
+	ID                    string    `json:"id" gorm:"type:uuid;primaryKey"`
 	JobType               string    `json:"job_type" gorm:"not null"` // "sync_triggered", "manual", "scheduled"
 	Status                string    `json:"status" gorm:"default:'pending'"` // "pending", "running", "completed", "failed"
 	TriggerType           string    `json:"trigger_type" gorm:"not null"` // "group_sync", "manual", "rule_change"
-	TriggerResourceID     *string   `json:"trigger_resource_id"` // ID of triggering resource (group, rule, etc.)
+	TriggerResourceID     *string   `json:"trigger_resource_id" gorm:"type:uuid"` // ID of triggering resource (group, rule, etc.)
 	StartedAt             time.Time `json:"started_at" gorm:"autoCreateTime"`
 	CompletedAt           *time.Time `json:"completed_at"`
 	TotalMappings         int       `json:"total_mappings" gorm:"default:0"`
@@ -84,7 +84,7 @@ type ProvisioningJob struct {
 	AssignedUsers         int       `json:"assigned_users" gorm:"default:0"`
 	RemovedUsers          int       `json:"removed_users" gorm:"default:0"`
 	ErrorMessages         []string  `json:"error_messages" gorm:"type:jsonb"`
-	ExecutedBy            string    `json:"executed_by" gorm:"not null"`
+	ExecutedBy            string    `json:"executed_by" gorm:"type:uuid;not null"`
 
 	// Relationships
 	Executor *User `json:"executor,omitempty" gorm:"foreignKey:ExecutedBy"`
@@ -99,14 +99,14 @@ func (j *ProvisioningJob) BeforeCreate(tx *gorm.DB) error {
 
 // ProvisioningEvent tracks individual provisioning actions for audit trail
 type ProvisioningEvent struct {
-	ID              string    `json:"id" gorm:"primaryKey"`
-	JobID           string    `json:"job_id" gorm:"not null;index"`
-	MappingID       string    `json:"mapping_id" gorm:"not null;index"`
+	ID              string    `json:"id" gorm:"type:uuid;primaryKey"`
+	JobID           string    `json:"job_id" gorm:"type:uuid;not null;index"`
+	MappingID       string    `json:"mapping_id" gorm:"type:uuid;not null;index"`
 	EventType       string    `json:"event_type" gorm:"not null"` // "role_created", "user_assigned", "user_removed", "error"
-	UserID          *string   `json:"user_id" gorm:"index"`
-	RoleID          *string   `json:"role_id" gorm:"index"`
-	ApplicationID   string    `json:"application_id" gorm:"not null;index"`
-	WorkspaceGroupID string   `json:"workspace_group_id" gorm:"not null;index"`
+	UserID          *string   `json:"user_id" gorm:"type:uuid;index"`
+	RoleID          *string   `json:"role_id" gorm:"type:uuid;index"`
+	ApplicationID   string    `json:"application_id" gorm:"type:uuid;not null;index"`
+	WorkspaceGroupID string   `json:"workspace_group_id" gorm:"type:uuid;not null;index"`
 	Success         bool      `json:"success" gorm:"default:true"`
 	ErrorMessage    *string   `json:"error_message"`
 	Metadata        string    `json:"metadata" gorm:"type:jsonb"` // Additional event data

@@ -140,12 +140,12 @@ const (
 
 // UserPermission represents a permission granted to a user.
 type UserPermission struct {
-	ID           string          `json:"id" gorm:"primaryKey"`
-	UserID       string          `json:"user_id" gorm:"not null;index"`
+	ID           string          `json:"id" gorm:"type:uuid;primaryKey"`
+	UserID       string          `json:"user_id" gorm:"type:uuid;not null;index"`
 	Permission   Permission      `json:"permission" gorm:"size:100;not null"`
 	Scope        PermissionScope `json:"scope" gorm:"size:20;not null;default:'global'"`
-	ResourceID   *string         `json:"resource_id" gorm:"index"` // ID of the specific resource (app, role, etc.)
-	GrantedBy    *string         `json:"granted_by"`
+	ResourceID   *string         `json:"resource_id" gorm:"type:uuid;index"` // ID of the specific resource (app, role, etc.)
+	GrantedBy    *string         `json:"granted_by" gorm:"type:uuid"`
 	GrantedAt    time.Time       `json:"granted_at" gorm:"autoCreateTime"`
 	ExpiresAt    *time.Time      `json:"expires_at"`
 	IsActive     bool            `json:"is_active" gorm:"default:true"`
@@ -180,7 +180,7 @@ func (up *UserPermission) IsValid() bool {
 
 // PermissionGroup represents a predefined group of permissions.
 type PermissionGroup struct {
-	ID          string          `json:"id" gorm:"primaryKey"`
+	ID          string          `json:"id" gorm:"type:uuid;primaryKey"`
 	Name        string          `json:"name" gorm:"uniqueIndex;not null"`
 	Description string          `json:"description"`
 	Permissions PermissionSlice `json:"permissions" gorm:"type:text[]"` // Array of permission strings
@@ -209,12 +209,12 @@ func (pg *PermissionGroup) HasPermission(permission Permission) bool {
 
 // UserPermissionGroup represents a user's assignment to a permission group.
 type UserPermissionGroup struct {
-	ID                string          `json:"id" gorm:"primaryKey"`
-	UserID            string          `json:"user_id" gorm:"not null;index"`
-	PermissionGroupID string          `json:"permission_group_id" gorm:"not null;index"`
+	ID                string          `json:"id" gorm:"type:uuid;primaryKey"`
+	UserID            string          `json:"user_id" gorm:"type:uuid;not null;index"`
+	PermissionGroupID string          `json:"permission_group_id" gorm:"type:uuid;not null;index"`
 	Scope             PermissionScope `json:"scope" gorm:"size:20;not null;default:'global'"`
-	ResourceID        *string         `json:"resource_id" gorm:"index"`
-	GrantedBy         *string         `json:"granted_by"`
+	ResourceID        *string         `json:"resource_id" gorm:"type:uuid;index"`
+	GrantedBy         *string         `json:"granted_by" gorm:"type:uuid"`
 	GrantedAt         time.Time       `json:"granted_at" gorm:"autoCreateTime"`
 	ExpiresAt         *time.Time      `json:"expires_at"`
 	IsActive          bool            `json:"is_active" gorm:"default:true"`

@@ -29,12 +29,12 @@ const (
 
 // AccessRequest represents a user's request for access to an application.
 type AccessRequest struct {
-	ID            string        `json:"id" gorm:"primaryKey"`
-	RequesterID   string        `json:"requester_id" gorm:"not null;index"`
+	ID            string        `json:"id" gorm:"type:uuid;primaryKey"`
+	RequesterID   string        `json:"requester_id" gorm:"type:uuid;not null;index"`
 	Requester     User          `json:"requester,omitempty" gorm:"foreignKey:RequesterID"`
-	ApplicationID string        `json:"application_id" gorm:"not null;index"`
+	ApplicationID string        `json:"application_id" gorm:"type:uuid;not null;index"`
 	Application   Application   `json:"application,omitempty" gorm:"foreignKey:ApplicationID"`
-	RoleID        string        `json:"role_id" gorm:"not null;index"`
+	RoleID        string        `json:"role_id" gorm:"type:uuid;not null;index"`
 	Role          Role          `json:"role,omitempty" gorm:"foreignKey:RoleID"`
 	Status        RequestStatus `json:"status" gorm:"default:'pending'"`
 	Justification string        `json:"justification" gorm:"not null"`
@@ -43,14 +43,14 @@ type AccessRequest struct {
 
 	// Manager approval tracking
 	ManagerStatus     ApprovalStatus `json:"manager_status" gorm:"default:'pending'"`
-	ManagerReviewedBy *string        `json:"manager_reviewed_by"`
+	ManagerReviewedBy *string        `json:"manager_reviewed_by" gorm:"type:uuid"`
 	ManagerReviewer   *User          `json:"manager_reviewer,omitempty" gorm:"foreignKey:ManagerReviewedBy"`
 	ManagerReviewedAt *time.Time     `json:"manager_reviewed_at"`
 	ManagerNotes      string         `json:"manager_notes"`
 
 	// System owner approval tracking
 	OwnerStatus     ApprovalStatus `json:"owner_status" gorm:"default:'pending'"`
-	OwnerReviewedBy *string        `json:"owner_reviewed_by"`
+	OwnerReviewedBy *string        `json:"owner_reviewed_by" gorm:"type:uuid"`
 	OwnerReviewer   *User          `json:"owner_reviewer,omitempty" gorm:"foreignKey:OwnerReviewedBy"`
 	OwnerReviewedAt *time.Time     `json:"owner_reviewed_at"`
 	OwnerNotes      string         `json:"owner_notes"`
@@ -60,7 +60,7 @@ type AccessRequest struct {
 
 	// Legacy fields (kept for backwards compatibility)
 	ReviewedAt  *time.Time `json:"reviewed_at"`
-	ReviewedBy  *string    `json:"reviewed_by"`
+	ReviewedBy  *string    `json:"reviewed_by" gorm:"type:uuid"`
 	Reviewer    *User      `json:"reviewer,omitempty" gorm:"foreignKey:ReviewedBy"`
 	ReviewNotes string     `json:"review_notes"`
 
