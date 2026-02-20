@@ -277,40 +277,32 @@ func (s *WorkspaceSyncService) syncOrgUnits(ctx context.Context, syncStatus *mod
 		result.OrgUnitsProcessed++
 	}
 
-	// Bulk create/update org units
-	if err := s.orgUnitRepo.BulkCreate(ctx, orgUnits); err != nil {
-		// Try individual updates if bulk create fails
-		for _, orgUnit := range orgUnits {
-			existing, err := s.orgUnitRepo.GetByGoogleOrgUnitID(ctx, orgUnit.GoogleOrgUnitID)
-			if err != nil {
-				if err == gorm.ErrRecordNotFound {
-					// Create new org unit
-					if err := s.orgUnitRepo.Create(ctx, orgUnit); err != nil {
-						errMsg := fmt.Sprintf("creating org unit %s: %v", orgUnit.Name, err)
-						result.ErrorsEncountered = append(result.ErrorsEncountered, errMsg)
-						syncStatus.FailedRecords++
-						continue
-					}
-				} else {
-					errMsg := fmt.Sprintf("checking existing org unit %s: %v", orgUnit.Name, err)
+	// Upsert org units individually (create new, update existing)
+	for _, orgUnit := range orgUnits {
+		existing, err := s.orgUnitRepo.GetByGoogleOrgUnitID(ctx, orgUnit.GoogleOrgUnitID)
+		if err != nil {
+			if err == gorm.ErrRecordNotFound {
+				if err := s.orgUnitRepo.Create(ctx, orgUnit); err != nil {
+					errMsg := fmt.Sprintf("creating org unit %s: %v", orgUnit.Name, err)
 					result.ErrorsEncountered = append(result.ErrorsEncountered, errMsg)
 					syncStatus.FailedRecords++
-					continue
 				}
 			} else {
-				// Update existing org unit
-				existing.Name = orgUnit.Name
-				existing.OrgUnitPath = orgUnit.OrgUnitPath
-				existing.ParentOrgUnitID = orgUnit.ParentOrgUnitID
-				existing.IsActive = orgUnit.IsActive
-				existing.LastSyncedAt = orgUnit.LastSyncedAt
+				errMsg := fmt.Sprintf("checking existing org unit %s: %v", orgUnit.Name, err)
+				result.ErrorsEncountered = append(result.ErrorsEncountered, errMsg)
+				syncStatus.FailedRecords++
+			}
+		} else {
+			existing.Name = orgUnit.Name
+			existing.OrgUnitPath = orgUnit.OrgUnitPath
+			existing.ParentOrgUnitID = orgUnit.ParentOrgUnitID
+			existing.IsActive = orgUnit.IsActive
+			existing.LastSyncedAt = orgUnit.LastSyncedAt
 
-				if err := s.orgUnitRepo.Update(ctx, existing); err != nil {
-					errMsg := fmt.Sprintf("updating org unit %s: %v", orgUnit.Name, err)
-					result.ErrorsEncountered = append(result.ErrorsEncountered, errMsg)
-					syncStatus.FailedRecords++
-					continue
-				}
+			if err := s.orgUnitRepo.Update(ctx, existing); err != nil {
+				errMsg := fmt.Sprintf("updating org unit %s: %v", orgUnit.Name, err)
+				result.ErrorsEncountered = append(result.ErrorsEncountered, errMsg)
+				syncStatus.FailedRecords++
 			}
 		}
 	}
@@ -348,41 +340,33 @@ func (s *WorkspaceSyncService) syncGroups(ctx context.Context, syncStatus *model
 		result.GroupsProcessed++
 	}
 
-	// Bulk create/update groups
-	if err := s.groupRepo.BulkCreate(ctx, groups); err != nil {
-		// Try individual updates if bulk create fails
-		for _, group := range groups {
-			existing, err := s.groupRepo.GetByGoogleGroupID(ctx, group.GoogleGroupID)
-			if err != nil {
-				if err == gorm.ErrRecordNotFound {
-					// Create new group
-					if err := s.groupRepo.Create(ctx, group); err != nil {
-						errMsg := fmt.Sprintf("creating group %s: %v", group.Name, err)
-						result.ErrorsEncountered = append(result.ErrorsEncountered, errMsg)
-						syncStatus.FailedRecords++
-						continue
-					}
-				} else {
-					errMsg := fmt.Sprintf("checking existing group %s: %v", group.Name, err)
+	// Upsert groups individually (create new, update existing)
+	for _, group := range groups {
+		existing, err := s.groupRepo.GetByGoogleGroupID(ctx, group.GoogleGroupID)
+		if err != nil {
+			if err == gorm.ErrRecordNotFound {
+				if err := s.groupRepo.Create(ctx, group); err != nil {
+					errMsg := fmt.Sprintf("creating group %s: %v", group.Name, err)
 					result.ErrorsEncountered = append(result.ErrorsEncountered, errMsg)
 					syncStatus.FailedRecords++
-					continue
 				}
 			} else {
-				// Update existing group
-				existing.Name = group.Name
-				existing.Description = group.Description
-				existing.DirectMembersCount = group.DirectMembersCount
-				existing.GroupType = group.GroupType
-				existing.IsActive = group.IsActive
-				existing.LastSyncedAt = group.LastSyncedAt
+				errMsg := fmt.Sprintf("checking existing group %s: %v", group.Name, err)
+				result.ErrorsEncountered = append(result.ErrorsEncountered, errMsg)
+				syncStatus.FailedRecords++
+			}
+		} else {
+			existing.Name = group.Name
+			existing.Description = group.Description
+			existing.DirectMembersCount = group.DirectMembersCount
+			existing.GroupType = group.GroupType
+			existing.IsActive = group.IsActive
+			existing.LastSyncedAt = group.LastSyncedAt
 
-				if err := s.groupRepo.Update(ctx, existing); err != nil {
-					errMsg := fmt.Sprintf("updating group %s: %v", group.Name, err)
-					result.ErrorsEncountered = append(result.ErrorsEncountered, errMsg)
-					syncStatus.FailedRecords++
-					continue
-				}
+			if err := s.groupRepo.Update(ctx, existing); err != nil {
+				errMsg := fmt.Sprintf("updating group %s: %v", group.Name, err)
+				result.ErrorsEncountered = append(result.ErrorsEncountered, errMsg)
+				syncStatus.FailedRecords++
 			}
 		}
 	}
@@ -416,6 +400,9 @@ func (s *WorkspaceSyncService) syncGroupMemberships(ctx context.Context, syncSta
 			syncStatus.FailedRecords++
 			continue
 		}
+
+		// Include member count in total so processed never exceeds total
+		syncStatus.TotalRecords += len(adminMembers)
 
 		// Fetch existing memberships from DB for this group
 		existingMembers, err := s.groupMemberRepo.ListByGroup(ctx, group.ID)

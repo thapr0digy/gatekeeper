@@ -90,10 +90,15 @@ type AuditLog struct {
 	CreatedAt    time.Time       `json:"created_at" gorm:"autoCreateTime"`
 }
 
-// BeforeCreate generates a UUID before creating a new audit log.
+// BeforeCreate generates a UUID and sets defaults before creating a new audit log.
 func (a *AuditLog) BeforeCreate(tx *gorm.DB) error {
 	if a.ID == "" {
 		a.ID = uuid.New().String()
+	}
+	// The ip_address column may be INET type which rejects empty strings.
+	// Default to loopback for system-initiated operations.
+	if a.IPAddress == "" {
+		a.IPAddress = "127.0.0.1"
 	}
 	return nil
 }

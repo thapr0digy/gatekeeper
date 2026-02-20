@@ -135,7 +135,7 @@ gatekeeper/
 11. **Expiration Service**: Background job (every 5 min) auto-expires overdue access and sets pending_remove provisioning status
 12. **Permission Sync**: Workspace `gatekeeper-admins` group syncs to System Administrator (hourly + on login)
 13. **GitHub Client**: Team/org membership management API client (used by Terraform sync)
-14. **Google Workspace Core Sync**: Group and member sync to local DB, 10+ active API endpoints
+14. **Google Workspace Core Sync**: Full sync on startup + manual triggers via admin UI; group and member sync to local DB, 10+ active API endpoints
 
 15. **Advanced Approval Workflows**: Multi-step chains, group-based approvers, delegation, analytics (15 routes registered)
 16. **Rollback System**: Multi-stage rollback with approval gates, snapshot management (15 routes registered)
