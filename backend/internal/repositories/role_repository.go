@@ -89,6 +89,17 @@ func (r *roleRepository) AssignToUser(ctx context.Context, userID, roleID, grant
 }
 
 func (r *roleRepository) AssignToUserBySystem(ctx context.Context, userID, roleID string) error {
+	var existing models.UserRole
+	err := r.db.WithContext(ctx).
+		Where("user_id = ? AND role_id = ?", userID, roleID).
+		First(&existing).Error
+	if err == nil {
+		if existing.IsActive {
+			return nil // Already assigned and active
+		}
+		return r.db.WithContext(ctx).Model(&existing).Update("is_active", true).Error
+	}
+
 	userRole := &models.UserRole{
 		UserID:    userID,
 		RoleID:    roleID,
