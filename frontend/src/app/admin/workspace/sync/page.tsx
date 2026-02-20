@@ -48,13 +48,39 @@ function statusColor(status: string): "default" | "secondary" | "destructive" | 
   }
 }
 
-function parseSyncErrors(item: WorkspaceSyncStatusItem): string[] {
-  if (!item.sync_details) return [];
+interface SyncSummary {
+  groups_synced?: number;
+  members_synced?: number;
+  org_units_synced?: number;
+  groups?: string[];
+  members_by_group?: Record<string, number>;
+  org_units?: string[];
+  is_delta_sync?: boolean;
+  changes_detected?: number;
+  efficiency_gained?: number;
+}
+
+function parseSyncDetails(item: WorkspaceSyncStatusItem): { summary: SyncSummary | null; errors: string[] } {
+  if (!item.sync_details) return { summary: null, errors: [] };
   try {
     const details = JSON.parse(item.sync_details);
-    if (Array.isArray(details.errors)) return details.errors;
-  } catch { /* invalid JSON */ }
-  return [];
+    return {
+      summary: details.summary ?? null,
+      errors: Array.isArray(details.errors) ? details.errors : [],
+    };
+  } catch {
+    return { summary: null, errors: [] };
+  }
+}
+
+function resultSummaryText(item: WorkspaceSyncStatusItem): string | null {
+  const { summary } = parseSyncDetails(item);
+  if (!summary) return null;
+  const parts: string[] = [];
+  if (summary.groups_synced !== undefined && summary.groups_synced > 0) parts.push(`${summary.groups_synced} groups`);
+  if (summary.members_synced !== undefined && summary.members_synced > 0) parts.push(`${summary.members_synced} members`);
+  if (summary.org_units_synced !== undefined && summary.org_units_synced > 0) parts.push(`${summary.org_units_synced} org units`);
+  return parts.length > 0 ? parts.join(", ") : null;
 }
 
 export default function WorkspaceSyncPage() {
@@ -175,46 +201,48 @@ export default function WorkspaceSyncPage() {
                       <TableHead>Status</TableHead>
                       <TableHead>Records</TableHead>
                       <TableHead>Started</TableHead>
-                      <TableHead>Error</TableHead>
+                      <TableHead>Result</TableHead>
                     </TableRow>
                   </TableHeader>
                   <TableBody>
-                    {syncData.recent_history.map((item) => (
-                      <TableRow key={item.id}>
-                        <TableCell>
-                          <Badge variant="outline">{item.sync_type}</Badge>
-                        </TableCell>
-                        <TableCell>
-                          <Badge variant={statusColor(item.status)}>
-                            {item.status}
-                          </Badge>
-                        </TableCell>
-                        <TableCell className="text-sm text-slate-600">
-                          {item.processed_records}/{item.total_records}
-                          {item.failed_records > 0 && (
-                            <span className="text-red-500 ml-1">
-                              ({item.failed_records} failed)
-                            </span>
-                          )}
-                        </TableCell>
-                        <TableCell className="text-sm text-slate-500">
-                          {formatDistanceToNow(new Date(item.started_at), { addSuffix: true })}
-                        </TableCell>
-                        <TableCell className="text-sm">
-                          {item.error_message || item.failed_records > 0 ? (
+                    {syncData.recent_history.map((item) => {
+                      const summary = resultSummaryText(item);
+                      const hasErrors = !!item.error_message || item.failed_records > 0;
+                      return (
+                        <TableRow key={item.id}>
+                          <TableCell>
+                            <Badge variant="outline">{item.sync_type}</Badge>
+                          </TableCell>
+                          <TableCell>
+                            <Badge variant={statusColor(item.status)}>
+                              {item.status}
+                            </Badge>
+                          </TableCell>
+                          <TableCell className="text-sm text-slate-600">
+                            {item.processed_records}/{item.total_records}
+                            {item.failed_records > 0 && (
+                              <span className="text-red-500 ml-1">
+                                ({item.failed_records} failed)
+                              </span>
+                            )}
+                          </TableCell>
+                          <TableCell className="text-sm text-slate-500">
+                            {formatDistanceToNow(new Date(item.started_at), { addSuffix: true })}
+                          </TableCell>
+                          <TableCell className="text-sm">
                             <button
                               type="button"
                               onClick={() => setDetailItem(item)}
-                              className="text-red-600 hover:text-red-800 underline underline-offset-2 cursor-pointer"
+                              className={`underline underline-offset-2 cursor-pointer ${hasErrors ? "text-red-600 hover:text-red-800" : "text-slate-600 hover:text-slate-800"}`}
                             >
-                              View details
+                              {hasErrors
+                                ? "View errors"
+                                : summary ?? "View details"}
                             </button>
-                          ) : (
-                            <span className="text-slate-400">—</span>
-                          )}
-                        </TableCell>
-                      </TableRow>
-                    ))}
+                          </TableCell>
+                        </TableRow>
+                      );
+                    })}
                   </TableBody>
                 </Table>
               )}
@@ -236,20 +264,74 @@ export default function WorkspaceSyncPage() {
                 </DialogDescription>
               )}
             </DialogHeader>
-            {detailItem && (
-              <div className="overflow-y-auto space-y-3 pr-1">
-                {detailItem.error_message && (
-                  <div>
-                    <p className="text-xs font-medium text-slate-500 uppercase tracking-wide mb-1">Error</p>
-                    <p className="text-sm text-red-600 bg-red-50 rounded-md p-3 border border-red-100">
-                      {detailItem.error_message}
-                    </p>
-                  </div>
-                )}
-                {(() => {
-                  const errors = parseSyncErrors(detailItem);
-                  if (errors.length === 0) return null;
-                  return (
+            {detailItem && (() => {
+              const { summary, errors } = parseSyncDetails(detailItem);
+              return (
+                <div className="overflow-y-auto space-y-3 pr-1">
+                  {summary && (
+                    <div>
+                      <p className="text-xs font-medium text-slate-500 uppercase tracking-wide mb-1">Summary</p>
+                      <div className="grid grid-cols-3 gap-2">
+                        {summary.groups_synced !== undefined && (
+                          <div className="bg-slate-50 rounded-md p-2 border border-slate-100 text-center">
+                            <p className="text-lg font-semibold text-slate-800">{summary.groups_synced}</p>
+                            <p className="text-xs text-slate-500">Groups</p>
+                          </div>
+                        )}
+                        {summary.members_synced !== undefined && (
+                          <div className="bg-slate-50 rounded-md p-2 border border-slate-100 text-center">
+                            <p className="text-lg font-semibold text-slate-800">{summary.members_synced}</p>
+                            <p className="text-xs text-slate-500">Members</p>
+                          </div>
+                        )}
+                        {summary.org_units_synced !== undefined && (
+                          <div className="bg-slate-50 rounded-md p-2 border border-slate-100 text-center">
+                            <p className="text-lg font-semibold text-slate-800">{summary.org_units_synced}</p>
+                            <p className="text-xs text-slate-500">Org Units</p>
+                          </div>
+                        )}
+                      </div>
+                      {summary.is_delta_sync && (
+                        <p className="text-xs text-slate-500 mt-1.5">
+                          Delta sync: {summary.changes_detected} changes detected, {summary.efficiency_gained?.toFixed(1)}% efficiency gained
+                        </p>
+                      )}
+                      {summary.groups && summary.groups.length > 0 && (
+                        <div className="mt-3">
+                          <p className="text-xs font-medium text-slate-500 uppercase tracking-wide mb-1">Groups</p>
+                          <div className="flex flex-wrap gap-1.5">
+                            {summary.groups.map((name) => (
+                              <Badge key={name} variant="outline" className="text-xs">
+                                {name}
+                                {summary.members_by_group?.[name] !== undefined && (
+                                  <span className="ml-1 text-slate-400">({summary.members_by_group[name]})</span>
+                                )}
+                              </Badge>
+                            ))}
+                          </div>
+                        </div>
+                      )}
+                      {summary.org_units && summary.org_units.length > 0 && (
+                        <div className="mt-3">
+                          <p className="text-xs font-medium text-slate-500 uppercase tracking-wide mb-1">Org Units</p>
+                          <div className="flex flex-wrap gap-1.5">
+                            {summary.org_units.map((name) => (
+                              <Badge key={name} variant="outline" className="text-xs">{name}</Badge>
+                            ))}
+                          </div>
+                        </div>
+                      )}
+                    </div>
+                  )}
+                  {detailItem.error_message && (
+                    <div>
+                      <p className="text-xs font-medium text-slate-500 uppercase tracking-wide mb-1">Error</p>
+                      <p className="text-sm text-red-600 bg-red-50 rounded-md p-3 border border-red-100">
+                        {detailItem.error_message}
+                      </p>
+                    </div>
+                  )}
+                  {errors.length > 0 && (
                     <div>
                       <p className="text-xs font-medium text-slate-500 uppercase tracking-wide mb-1">
                         Failed Records ({errors.length})
@@ -262,13 +344,13 @@ export default function WorkspaceSyncPage() {
                         ))}
                       </ul>
                     </div>
-                  );
-                })()}
-                {!detailItem.error_message && parseSyncErrors(detailItem).length === 0 && (
-                  <p className="text-sm text-slate-400 text-center py-4">No error details available</p>
-                )}
-              </div>
-            )}
+                  )}
+                  {!summary && !detailItem.error_message && errors.length === 0 && (
+                    <p className="text-sm text-slate-400 text-center py-4">No details available</p>
+                  )}
+                </div>
+              );
+            })()}
           </DialogContent>
         </Dialog>
       </div>

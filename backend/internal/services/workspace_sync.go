@@ -80,6 +80,11 @@ type WorkspaceSyncResult struct {
 	OrgUnitsProcessed int
 	ErrorsEncountered []string
 
+	// Per-resource details for sync summary
+	GroupNames        []string                               // names of groups synced
+	MembersByGroup    map[string]int                         // group name → member count
+	OrgUnitNames      []string                               // names of org units synced
+
 	// Delta sync specific results
 	IsDeltaSync       bool                                   `json:"is_delta_sync"`
 	DeltaMetrics      []*models.WorkspaceDeltaSyncMetrics   `json:"delta_metrics,omitempty"`
@@ -111,6 +116,7 @@ func (s *WorkspaceSyncService) PerformFullSync(ctx context.Context, options *Syn
 	result := &WorkspaceSyncResult{
 		SyncStatus:        syncStatus,
 		ErrorsEncountered: make([]string, 0),
+		MembersByGroup:    make(map[string]int),
 	}
 
 	// Create pre-sync snapshots for rollback capability
@@ -134,7 +140,7 @@ func (s *WorkspaceSyncService) PerformFullSync(ctx context.Context, options *Syn
 	}
 
 	// Persist any per-record errors into sync_details before completing
-	s.persistSyncErrors(syncStatus, result.ErrorsEncountered)
+	s.persistSyncResult(syncStatus, result)
 
 	// Mark sync as completed
 	syncStatus.MarkCompleted()
@@ -171,6 +177,7 @@ func (s *WorkspaceSyncService) SyncGroups(ctx context.Context, options *SyncOpti
 	result := &WorkspaceSyncResult{
 		SyncStatus:        syncStatus,
 		ErrorsEncountered: make([]string, 0),
+		MembersByGroup:    make(map[string]int),
 	}
 
 	// Sync groups only
@@ -180,7 +187,7 @@ func (s *WorkspaceSyncService) SyncGroups(ctx context.Context, options *SyncOpti
 	}
 
 	// Persist any per-record errors into sync_details before completing
-	s.persistSyncErrors(syncStatus, result.ErrorsEncountered)
+	s.persistSyncResult(syncStatus, result)
 
 	// Mark sync as completed
 	syncStatus.MarkCompleted()
@@ -217,6 +224,7 @@ func (s *WorkspaceSyncService) SyncOrgUnits(ctx context.Context, options *SyncOp
 	result := &WorkspaceSyncResult{
 		SyncStatus:        syncStatus,
 		ErrorsEncountered: make([]string, 0),
+		MembersByGroup:    make(map[string]int),
 	}
 
 	// Sync org units only
@@ -226,7 +234,7 @@ func (s *WorkspaceSyncService) SyncOrgUnits(ctx context.Context, options *SyncOp
 	}
 
 	// Persist any per-record errors into sync_details before completing
-	s.persistSyncErrors(syncStatus, result.ErrorsEncountered)
+	s.persistSyncResult(syncStatus, result)
 
 	// Mark sync as completed
 	syncStatus.MarkCompleted()
@@ -276,6 +284,7 @@ func (s *WorkspaceSyncService) syncOrgUnits(ctx context.Context, syncStatus *mod
 		orgUnit := s.convertAdminOrgUnitToModel(adminOrgUnit)
 		orgUnits = append(orgUnits, orgUnit)
 
+		result.OrgUnitNames = append(result.OrgUnitNames, orgUnit.Name)
 		syncStatus.ProcessedRecords++
 		result.OrgUnitsProcessed++
 	}
@@ -339,6 +348,7 @@ func (s *WorkspaceSyncService) syncGroups(ctx context.Context, syncStatus *model
 		group := s.convertAdminGroupToModel(adminGroup)
 		groups = append(groups, group)
 
+		result.GroupNames = append(result.GroupNames, group.Name)
 		syncStatus.ProcessedRecords++
 		result.GroupsProcessed++
 	}
@@ -496,6 +506,9 @@ func (s *WorkspaceSyncService) syncGroupMemberships(ctx context.Context, syncSta
 
 		syncStatus.ProcessedRecords += finalCount
 		result.UsersProcessed += finalCount
+		if result.MembersByGroup != nil {
+			result.MembersByGroup[group.Name] = finalCount
+		}
 	}
 
 	if err := s.syncStatusRepo.Update(ctx, syncStatus); err != nil {
@@ -598,22 +611,42 @@ func (s *WorkspaceSyncService) CleanupStaleSyncs(ctx context.Context) {
 	}
 }
 
-// persistSyncErrors merges ErrorsEncountered into the sync_details JSON so they are
-// available when viewing sync history (the in-memory list is otherwise lost).
-func (s *WorkspaceSyncService) persistSyncErrors(syncStatus *models.WorkspaceSyncStatus, errors []string) {
-	if len(errors) == 0 {
-		return
-	}
-
+// persistSyncResult merges the sync result summary and any errors into sync_details
+// so the full outcome is available when viewing sync history.
+func (s *WorkspaceSyncService) persistSyncResult(syncStatus *models.WorkspaceSyncStatus, result *WorkspaceSyncResult) {
 	var details map[string]interface{}
 	if err := json.Unmarshal([]byte(syncStatus.SyncDetails), &details); err != nil {
 		details = make(map[string]interface{})
 	}
-	details["errors"] = errors
+
+	summary := map[string]interface{}{
+		"groups_synced":    result.GroupsProcessed,
+		"members_synced":   result.UsersProcessed,
+		"org_units_synced": result.OrgUnitsProcessed,
+	}
+	if len(result.GroupNames) > 0 {
+		summary["groups"] = result.GroupNames
+	}
+	if len(result.MembersByGroup) > 0 {
+		summary["members_by_group"] = result.MembersByGroup
+	}
+	if len(result.OrgUnitNames) > 0 {
+		summary["org_units"] = result.OrgUnitNames
+	}
+	if result.IsDeltaSync {
+		summary["is_delta_sync"] = true
+		summary["changes_detected"] = result.ChangesDetected
+		summary["efficiency_gained"] = result.EfficiencyGained
+	}
+	details["summary"] = summary
+
+	if len(result.ErrorsEncountered) > 0 {
+		details["errors"] = result.ErrorsEncountered
+	}
 
 	data, err := json.Marshal(details)
 	if err != nil {
-		log.Printf("Failed to marshal sync details with errors: %v", err)
+		log.Printf("Failed to marshal sync details: %v", err)
 		return
 	}
 	syncStatus.SyncDetails = string(data)
@@ -652,6 +685,7 @@ func (s *WorkspaceSyncService) PerformDeltaSync(ctx context.Context, options *Sy
 	result := &WorkspaceSyncResult{
 		SyncStatus:        syncStatus,
 		ErrorsEncountered: make([]string, 0),
+		MembersByGroup:    make(map[string]int),
 		IsDeltaSync:       true,
 	}
 
@@ -703,7 +737,7 @@ func (s *WorkspaceSyncService) PerformDeltaSync(ctx context.Context, options *Sy
 	result.EfficiencyGained = s.calculateOverallEfficiency(result)
 
 	// Persist any per-record errors into sync_details before completing
-	s.persistSyncErrors(syncStatus, result.ErrorsEncountered)
+	s.persistSyncResult(syncStatus, result)
 
 	// Mark sync as completed
 	syncStatus.MarkCompleted()
