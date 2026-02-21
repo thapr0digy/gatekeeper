@@ -120,7 +120,9 @@ func (r *roleRepository) GetUserRoles(ctx context.Context, userID string) ([]*mo
 	var roles []*models.Role
 	err := r.db.WithContext(ctx).
 		Joins("JOIN user_roles ON user_roles.role_id = roles.id").
+		Joins("JOIN applications ON applications.id = roles.application_id").
 		Where("user_roles.user_id = ? AND user_roles.is_active = ?", userID, true).
+		Where("applications.app_type != ?", models.AppTypeGoogleWorkspace).
 		Preload("Application").
 		Find(&roles).Error
 	return roles, err

@@ -10,6 +10,7 @@ import (
 // ApplicationFilter contains filters for listing applications.
 type ApplicationFilter struct {
 	AppType          models.AppType
+	ExcludeAppTypes  []models.AppType
 	RequiresApproval *bool
 	OwnerID          *string
 }
@@ -76,6 +77,9 @@ func (r *applicationRepository) List(ctx context.Context, filter *ApplicationFil
 	if filter != nil {
 		if filter.AppType != "" {
 			query = query.Where("app_type = ?", filter.AppType)
+		}
+		if len(filter.ExcludeAppTypes) > 0 {
+			query = query.Where("app_type NOT IN ?", filter.ExcludeAppTypes)
 		}
 		if filter.RequiresApproval != nil {
 			query = query.Where("requires_approval = ?", *filter.RequiresApproval)

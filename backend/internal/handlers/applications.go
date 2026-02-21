@@ -35,7 +35,11 @@ func NewApplicationHandler(
 
 // List handles GET /api/v1/applications.
 func (h *ApplicationHandler) List(w http.ResponseWriter, r *http.Request) {
-	apps, err := h.appRepo.List(r.Context(), nil)
+	filter := &repositories.ApplicationFilter{
+		ExcludeAppTypes: []models.AppType{models.AppTypeGoogleWorkspace},
+	}
+
+	apps, err := h.appRepo.List(r.Context(), filter)
 	if err != nil {
 		response.InternalServerError(w, "failed to list applications")
 		return
