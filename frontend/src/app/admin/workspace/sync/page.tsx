@@ -89,16 +89,11 @@ function parseSyncDetails(item: WorkspaceSyncStatusItem): ParsedSyncDetails {
 }
 
 function resultSummaryText(item: WorkspaceSyncStatusItem): string | null {
-  const { summary, changes } = parseSyncDetails(item);
-  if (!summary) return null;
+  const { changes } = parseSyncDetails(item);
   if (changes.length > 0) {
     return `${changes.length} change${changes.length !== 1 ? "s" : ""}`;
   }
-  const parts: string[] = [];
-  if (summary.groups_synced !== undefined && summary.groups_synced > 0) parts.push(`${summary.groups_synced} groups`);
-  if (summary.members_synced !== undefined && summary.members_synced > 0) parts.push(`${summary.members_synced} members`);
-  if (summary.org_units_synced !== undefined && summary.org_units_synced > 0) parts.push(`${summary.org_units_synced} org units`);
-  return parts.length > 0 ? `No changes — ${parts.join(", ")}` : null;
+  return null;
 }
 
 export default function WorkspaceSyncPage() {
@@ -225,7 +220,7 @@ export default function WorkspaceSyncPage() {
                       <TableHead>Status</TableHead>
                       <TableHead>Records</TableHead>
                       <TableHead>Started</TableHead>
-                      <TableHead>Result</TableHead>
+                      <TableHead>Details</TableHead>
                     </TableRow>
                   </TableHeader>
                   <TableBody>
