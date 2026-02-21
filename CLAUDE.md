@@ -130,7 +130,7 @@ gatekeeper/
 6. **Multiple System Owners**: PostgreSQL array-based with GIN indexes
 7. **Access Requests**: Dual approval workflow (manager + owner), cancellation, role assignment on approval; approval creates pending provisioning status for IT fulfillment
 8. **Audit Logging**: Events logged throughout codebase, paginated viewing (admin sees all, users see own)
-9. **Group-Based Access Control**: Application roles mapped to Google Workspace groups; GCP groups are read-only data sources (IT manages groups directly in Google Workspace)
+9. **Group-Based Access Control**: Application roles mapped to Google Workspace groups; GCP groups are read-only data sources (IT manages groups directly in Google Workspace); workspace group applications and roles are hidden from user-facing APIs (access requests, dashboard)
 10. **Terraform Integration**: Background sync worker reads terraform outputs; GCP module uses data sources (read-only), GitHub module manages teams via resources; sync auto-creates ApplicationGroupMappings
 11. **Expiration Service**: Background job (every 5 min) auto-expires overdue access and sets pending_remove provisioning status
 12. **Permission Sync**: Workspace `gatekeeper-admins` group syncs to System Administrator (hourly + on login)

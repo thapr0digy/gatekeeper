@@ -182,21 +182,26 @@ The system automatically determines application risk levels using three factors:
 
 ### Access Request Flow
 ```
-1. User submits request (Frontend)
+1. User opens access request form (Frontend)
    ↓
-2. POST /api/v1/access-requests (Backend Handler)
+2. GET /api/v1/applications returns only user-facing apps
+   (google_workspace apps are excluded from the list)
    ↓
-3. Validate expiration against application max duration
+3. User selects application and role, submits request
    ↓
-4. Save to database (Repository Layer)
+4. POST /api/v1/access-requests (Backend Handler)
    ↓
-5. Determine approvers: manager + application owner (Service Layer)
+5. Validate expiration against application max duration
    ↓
-6. Send notifications (Notification Service)
+6. Save to database (Repository Layer)
    ↓
-7. Create audit log (Audit Service)
+7. Determine approvers: manager + application owner (Service Layer)
    ↓
-8. Return response to user
+8. Send notifications (Notification Service)
+   ↓
+9. Create audit log (Audit Service)
+   ↓
+10. Return response to user
 ```
 
 ### Deactivation Flow (Automated)

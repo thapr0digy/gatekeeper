@@ -88,7 +88,7 @@ CREATE TABLE applications (
 
 **Key Fields:**
 - `owner_ids` - PostgreSQL array of application owner user IDs who can approve requests
-- `app_type` - Determines which integration to use for provisioning
+- `app_type` - Determines which integration to use for provisioning. Applications with `app_type = 'google_workspace'` are internal infrastructure and excluded from user-facing API endpoints (application list and user roles).
 - `is_active` - Whether users can request access to this application
 
 ### Roles Table

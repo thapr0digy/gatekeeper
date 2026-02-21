@@ -4,6 +4,8 @@
 
 Gatekeeper manages application access through Google Workspace groups. Groups and their membership are managed by IT directly in Google Workspace. Terraform reads existing groups via data sources and exports their metadata. When a user's access request is approved, Gatekeeper logs a pending provisioning request for IT to fulfill. Access revocation and expiration set a `pending_remove` status.
 
+Workspace groups are internal infrastructure — they are not visible to end users. The application list API and user roles API both exclude `google_workspace` app types, so workspace groups never appear in access request forms or the dashboard "My Access" view.
+
 **Current pilot:** GitHub application on `lindosecurity.com`.
 
 ## Architecture
@@ -53,11 +55,12 @@ Workspace sync confirms membership
 2. **Terraform reads groups**: GCP module uses `data "googleworkspace_group"` to read existing groups
 3. **Sync phase**: `TerraformSyncService` reads terraform outputs and creates roles + `ApplicationGroupMappings` automatically
 4. **Seed phase** (server startup): `SeedService` creates additional `application_group_mappings` entries for GitHub roles using the `github-<team>@<domain>` naming convention
-5. **Request phase**: User submits access request for a role → dual approval workflow
-6. **Grant phase**: On approval, `AccessEventService.PublishGranted()` resolves the mapping and logs a pending provisioning request (sets `provisioning_status = "pending_add"`)
-7. **IT fulfills**: IT adds the user to the Google group in Google Workspace
-8. **Confirm phase**: Workspace group sync detects the membership change
-9. **Revoke/Expire phase**: `PublishRevoked()` or `PublishExpired()` sets `provisioning_status = "pending_remove"` and logs the request for IT
+5. **API filtering**: The `GET /api/v1/applications` endpoint excludes `google_workspace` apps, and `GetUserRoles` excludes roles linked to workspace apps. Users only see actual applications in access request forms and dashboard views.
+6. **Request phase**: User submits access request for a role → dual approval workflow
+7. **Grant phase**: On approval, `AccessEventService.PublishGranted()` resolves the mapping and logs a pending provisioning request (sets `provisioning_status = "pending_add"`)
+8. **IT fulfills**: IT adds the user to the Google group in Google Workspace
+9. **Confirm phase**: Workspace group sync detects the membership change
+10. **Revoke/Expire phase**: `PublishRevoked()` or `PublishExpired()` sets `provisioning_status = "pending_remove"` and logs the request for IT
 
 ### Provisioning Status Flow
 

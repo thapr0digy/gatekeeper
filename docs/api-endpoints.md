@@ -22,6 +22,8 @@ Authorization: Bearer <jwt_token>
 GET /api/v1/applications
 ```
 
+> **Note:** Applications with `app_type = "google_workspace"` are excluded from this endpoint. Workspace group access is managed automatically when users are granted access to applications via role-to-group mappings.
+
 **Response:**
 ```json
 {
