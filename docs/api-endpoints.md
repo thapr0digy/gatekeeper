@@ -1070,3 +1070,73 @@ Returns dynamically generated gcloud commands for managing Google Workspace acce
 - `create` - gcloud commands to create all mapped Google Workspace groups
 - `verify` - gcloud commands to check that all required groups exist
 - `rollback` - Emergency script to remove all members from access groups
+
+## Audit Logs API
+
+### List Audit Logs
+```http
+GET /api/v1/audit-logs
+```
+
+Returns paginated audit log entries. Admins see all logs; regular users see only their own.
+
+**Query Parameters:**
+| Parameter | Type | Description |
+|-----------|------|-------------|
+| `page` | integer | Page number (default: 1) |
+| `per_page` | integer | Items per page (default: 50, max: 100) |
+| `action` | string | Filter by action type (e.g., `access_request.create`) |
+| `resource_type` | string | Filter by resource type (e.g., `application`) |
+| `start_date` | RFC3339 | Filter logs from this date (inclusive) |
+| `end_date` | RFC3339 | Filter logs until this date (inclusive) |
+| `user_id` | UUID | Filter by user (admin-only; ignored for regular users) |
+
+**Response:**
+```json
+{
+  "success": true,
+  "data": [
+    {
+      "id": "uuid",
+      "user_id": "user-uuid",
+      "action": "access_request.create",
+      "resource_type": "access_request",
+      "resource_id": "request-uuid",
+      "metadata": { "role_name": "dev-team", "application": "GitHub" },
+      "ip_address": "192.168.1.1",
+      "created_at": "2026-02-25T10:30:00Z",
+      "user": { "id": "user-uuid", "email": "user@example.com" }
+    }
+  ],
+  "meta": {
+    "page": 1,
+    "per_page": 50,
+    "total": 150,
+    "total_pages": 3
+  }
+}
+```
+
+### Export Audit Logs (CSV)
+```http
+GET /api/v1/audit-logs/export
+```
+
+Returns all matching audit logs as a CSV file download. Same access control as the list endpoint.
+
+**Query Parameters:**
+| Parameter | Type | Description |
+|-----------|------|-------------|
+| `action` | string | Filter by action type (e.g., `access_request.create`) |
+| `resource_type` | string | Filter by resource type (e.g., `application`) |
+| `start_date` | RFC3339 | Filter logs from this date (inclusive) |
+| `end_date` | RFC3339 | Filter logs until this date (inclusive) |
+| `user_id` | UUID | Filter by user (admin-only) |
+
+**Response:** CSV file with headers: `Timestamp, User Email, Action, Resource Type, Resource ID, IP Address, Metadata`
+
+**Headers:**
+- `Content-Type: text/csv`
+- `Content-Disposition: attachment; filename="audit-logs-YYYY-MM-DD.csv"`
+
+Max 10,000 rows per export.

@@ -17,7 +17,7 @@ Gatekeeper is an access control management platform that integrates with Google 
 - **Terraform Integration**: Active background sync worker for infrastructure-as-code role management
 - **Expiration Service**: Automated access expiration (runs every 5 minutes)
 - **Permission Sync**: Workspace group-based admin permissions (hourly background sync + login-time sync)
-- **Audit Logging**: Compliance trail with access history (view-only, no export)
+- **Audit Logging**: Compliance trail with access history, filtering by action/resource/date/user, and CSV export
 - **Admin Group Scripts UI**: Dynamic gcloud command generation with copy-to-clipboard
 
 ## Tech Stack
@@ -146,9 +146,10 @@ gatekeeper/
 20. **Workspace Frontend Pages**: Three admin-only pages (`/admin/workspace/groups`, `/admin/workspace/org-units`, `/admin/workspace/sync`) with API client and sidebar navigation
 21. **Role Group Mapping UI**: Admin UI on applications page to create/edit roles with Google Workspace group assignments; changing a role's group automatically revokes all active user_roles for that role; group badges displayed on role cards
 
+22. **Audit Log Enhancements**: Filtering by action, resource type, date range, and user; server-side CSV export with 10k row limit; filter bar UI with Apply/Clear controls
+
 **Planned**
-22. **Rippling HRIS Integration**: HR data sync (not implemented — empty directory)
-23. **Audit Log Enhancements**: Filtering by resource/action/date, export/download
+23. **Rippling HRIS Integration**: HR data sync (not implemented — empty directory)
 24. **Advanced Features**: Role inheritance, temporary access, emergency overrides
 
 ## Current Features & Usage
@@ -183,10 +184,9 @@ bun run build    # Production build
 
 ## Next Steps
 
-1. **Audit Log Enhancements**: Add filtering by resource/action/date, export/download
-2. **Expiration → Revocation**: Wire expiration service to actually trigger Terraform/GitHub revocation (currently just logs)
-3. **Rippling HRIS Integration**: Implement HR data sync (currently empty directory)
-4. **Integration Testing**: Test with real Google Workspace data
+1. **Expiration → Revocation**: Wire expiration service to actually trigger Terraform/GitHub revocation (currently just logs)
+2. **Rippling HRIS Integration**: Implement HR data sync (currently empty directory)
+3. **Integration Testing**: Test with real Google Workspace data
 
 ## Implementation Patterns
 
