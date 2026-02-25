@@ -396,6 +396,7 @@ func main() {
 
 	// Audit log routes
 	mux.Handle("GET /api/v1/audit-logs", authMiddleware.ThenFunc(auditLogHandler.List))
+	mux.Handle("GET /api/v1/audit-logs/export", authMiddleware.ThenFunc(auditLogHandler.Export))
 
 	// Group scripts routes (admin only)
 	mux.Handle("GET /api/v1/admin/group-scripts", authMiddleware.ThenFunc(requireAdmin(groupScriptsHandler.GetScripts)))

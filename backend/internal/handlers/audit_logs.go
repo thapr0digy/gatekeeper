@@ -1,13 +1,20 @@
 package handlers
 
 import (
+	"encoding/csv"
+	"encoding/json"
+	"fmt"
 	"net/http"
 	"strconv"
+	"time"
 
 	"github.com/yourorg/gatekeeper/internal/middleware"
+	"github.com/yourorg/gatekeeper/internal/models"
 	"github.com/yourorg/gatekeeper/internal/repositories"
 	"github.com/yourorg/gatekeeper/pkg/response"
 )
+
+const maxExportRows = 10000
 
 // AuditLogHandler handles audit log HTTP endpoints.
 type AuditLogHandler struct {
@@ -19,6 +26,36 @@ func NewAuditLogHandler(auditLogRepo repositories.AuditLogRepository) *AuditLogH
 	return &AuditLogHandler{
 		auditLogRepo: auditLogRepo,
 	}
+}
+
+func (h *AuditLogHandler) parseFilter(r *http.Request, userID string, isAdmin bool) *repositories.AuditLogFilter {
+	query := r.URL.Query()
+	filter := &repositories.AuditLogFilter{}
+
+	if !isAdmin {
+		filter.UserID = &userID
+	} else if uid := query.Get("user_id"); uid != "" {
+		filter.UserID = &uid
+	}
+
+	if v := query.Get("action"); v != "" {
+		filter.Action = models.AuditAction(v)
+	}
+	if v := query.Get("resource_type"); v != "" {
+		filter.ResourceType = models.ResourceType(v)
+	}
+	if v := query.Get("start_date"); v != "" {
+		if t, err := time.Parse(time.RFC3339, v); err == nil {
+			filter.StartDate = &t
+		}
+	}
+	if v := query.Get("end_date"); v != "" {
+		if t, err := time.Parse(time.RFC3339, v); err == nil {
+			filter.EndDate = &t
+		}
+	}
+
+	return filter
 }
 
 // List handles GET /api/v1/audit-logs.
@@ -41,15 +78,7 @@ func (h *AuditLogHandler) List(w http.ResponseWriter, r *http.Request) {
 	}
 
 	offset := (page - 1) * perPage
-
-	var filter *repositories.AuditLogFilter
-
-	// Non-admins can only see their own logs
-	if !middleware.IsAdmin(r.Context()) {
-		filter = &repositories.AuditLogFilter{
-			UserID: &userID,
-		}
-	}
+	filter := h.parseFilter(r, userID, middleware.IsAdmin(r.Context()))
 
 	logs, total, err := h.auditLogRepo.List(r.Context(), filter, perPage, offset)
 	if err != nil {
@@ -64,4 +93,60 @@ func (h *AuditLogHandler) List(w http.ResponseWriter, r *http.Request) {
 		Total:      int(total),
 		TotalPages: totalPages,
 	})
+}
+
+// Export handles GET /api/v1/audit-logs/export.
+// Streams all matching audit logs as a CSV file.
+func (h *AuditLogHandler) Export(w http.ResponseWriter, r *http.Request) {
+	userID, ok := middleware.GetUserID(r.Context())
+	if !ok {
+		response.Unauthorized(w, "user not authenticated")
+		return
+	}
+
+	filter := h.parseFilter(r, userID, middleware.IsAdmin(r.Context()))
+
+	logs, _, err := h.auditLogRepo.List(r.Context(), filter, maxExportRows, 0)
+	if err != nil {
+		response.InternalServerError(w, "failed to export audit logs")
+		return
+	}
+
+	filename := fmt.Sprintf("audit-logs-%s.csv", time.Now().Format("2006-01-02"))
+	w.Header().Set("Content-Type", "text/csv")
+	w.Header().Set("Content-Disposition", fmt.Sprintf(`attachment; filename="%s"`, filename))
+
+	writer := csv.NewWriter(w)
+	defer writer.Flush()
+
+	_ = writer.Write([]string{"Timestamp", "User Email", "Action", "Resource Type", "Resource ID", "IP Address", "Metadata"})
+
+	for _, log := range logs {
+		email := ""
+		if log.User != nil {
+			email = log.User.Email
+		}
+		resourceID := ""
+		if log.ResourceID != nil {
+			resourceID = *log.ResourceID
+		}
+		metadata := ""
+		if log.Metadata != nil {
+			// Re-marshal for consistent JSON formatting
+			var raw json.RawMessage
+			if json.Unmarshal(log.Metadata, &raw) == nil {
+				metadata = string(raw)
+			}
+		}
+
+		_ = writer.Write([]string{
+			log.CreatedAt.Format(time.RFC3339),
+			email,
+			string(log.Action),
+			string(log.ResourceType),
+			resourceID,
+			log.IPAddress,
+			metadata,
+		})
+	}
 }
