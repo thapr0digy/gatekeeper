@@ -237,6 +237,14 @@ export interface AuditLog {
   user?: User;
 }
 
+export interface AuditLogFilters {
+  action?: string;
+  resource_type?: string;
+  start_date?: string;
+  end_date?: string;
+  user_id?: string;
+}
+
 export interface ApiResponse<T> {
   data?: T;
   error?: string;

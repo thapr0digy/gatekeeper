@@ -4,6 +4,7 @@ import {
   Role,
   AccessRequest,
   AuditLog,
+  AuditLogFilters,
   ApiResponse,
   PaginatedResponse,
   ApplicationGroupMapping,
@@ -294,14 +295,29 @@ export async function getGroupScripts(): Promise<ApiResponse<GroupScriptsData>> 
 }
 
 // Audit Logs
+
+function buildAuditLogParams(filters?: AuditLogFilters): URLSearchParams {
+  const params = new URLSearchParams();
+  if (filters?.action) params.set("action", filters.action);
+  if (filters?.resource_type) params.set("resource_type", filters.resource_type);
+  if (filters?.start_date) params.set("start_date", filters.start_date);
+  if (filters?.end_date) params.set("end_date", filters.end_date);
+  if (filters?.user_id) params.set("user_id", filters.user_id);
+  return params;
+}
+
 export async function getAuditLogs(
   page = 1,
-  perPage = 50
+  perPage = 50,
+  filters?: AuditLogFilters
 ): Promise<ApiResponse<PaginatedResponse<AuditLog>>> {
+  const params = buildAuditLogParams(filters);
+  params.set("page", String(page));
+  params.set("per_page", String(perPage));
+  const url = `/api/v1/audit-logs?${params.toString()}`;
+
   try {
-    const response = await fetch(`/api/v1/audit-logs?page=${page}&per_page=${perPage}`, {
-      credentials: "include",
-    });
+    const response = await fetch(url, { credentials: "include" });
 
     if (response.status === 401) {
       const refreshResp = await fetch("/api/v1/auth/refresh", {
@@ -309,9 +325,7 @@ export async function getAuditLogs(
         credentials: "include",
       });
       if (refreshResp.ok) {
-        const retryResponse = await fetch(`/api/v1/audit-logs?page=${page}&per_page=${perPage}`, {
-          credentials: "include",
-        });
+        const retryResponse = await fetch(url, { credentials: "include" });
         if (retryResponse.ok) {
           const body = await retryResponse.json();
           return {
@@ -342,6 +356,34 @@ export async function getAuditLogs(
     };
   } catch (error) {
     return { error: error instanceof Error ? error.message : "Network error" };
+  }
+}
+
+export async function exportAuditLogs(
+  filters?: AuditLogFilters
+): Promise<Blob | null> {
+  const params = buildAuditLogParams(filters);
+  const url = `/api/v1/audit-logs/export?${params.toString()}`;
+
+  try {
+    const response = await fetch(url, { credentials: "include" });
+
+    if (response.status === 401) {
+      const refreshResp = await fetch("/api/v1/auth/refresh", {
+        method: "POST",
+        credentials: "include",
+      });
+      if (refreshResp.ok) {
+        const retryResponse = await fetch(url, { credentials: "include" });
+        if (retryResponse.ok) return retryResponse.blob();
+      }
+      return null;
+    }
+
+    if (!response.ok) return null;
+    return response.blob();
+  } catch {
+    return null;
   }
 }
 
