@@ -2,145 +2,132 @@
 
 > **For Claude:** REQUIRED SUB-SKILL: Use superpowers:executing-plans to implement this plan task-by-task.
 
-**Goal:** Wire the expiration service to automatically revoke Google Group membership when time-bound access expires, using an event-driven revocation worker with retry logic.
+**Goal:** Wire the expiration service to automatically revoke Google Group membership when time-bound access expires, using NATS JetStream for event-driven revocation with durable retry logic.
 
-**Architecture:** Expiration service detects expired roles and enqueues revocation tasks. A separate revocation worker processes the queue every 30s, calling Google Admin SDK to remove group membership with exponential backoff retries (3 attempts). Two expiration behaviors: new-app access removes group membership; role-change within same app just deactivates the expired role.
+**Architecture:** Expiration service detects expired roles and publishes revocation events to a NATS JetStream stream. A revocation consumer subscribes to the stream and calls Google Admin SDK to remove group membership. JetStream handles durability, at-least-once delivery, and retry via NAK with delay. Two expiration behaviors: new-app access removes group membership; role-change within same app just deactivates the expired role.
 
-**Tech Stack:** Go, GORM, PostgreSQL, Google Admin SDK (`google.golang.org/api/admin/directory/v1`), testify
+**Tech Stack:** Go, GORM, PostgreSQL, NATS JetStream (`github.com/nats-io/nats.go`), Google Admin SDK (`google.golang.org/api/admin/directory/v1`), testify
 
 ---
 
-### Task 1: Database Migration — `revocation_tasks` Table
+### Task 1: NATS Infrastructure Setup
 
 **Files:**
-- Create: `backend/migrations/000015_revocation_tasks.up.sql`
-- Create: `backend/migrations/000015_revocation_tasks.down.sql`
-- Modify: `backend/migrations/000000_bootstrap.up.sql` (append new table)
+- Modify: `docker-compose.yml` (add NATS service)
+- Modify: `backend/pkg/config/config.go` (add NATS + revocation config)
+- Modify: `backend/go.mod` (add nats.go dependency)
+
+**Step 1: Add NATS to Docker Compose**
+
+Add to `docker-compose.yml` services section:
+
+```yaml
+  nats:
+    image: nats:2.10-alpine
+    command: ["--jetstream", "--store_dir", "/data"]
+    ports:
+      - "4222:4222"
+      - "8222:8222"
+    volumes:
+      - nats_data:/data
+    healthcheck:
+      test: ["CMD", "nats-server", "--signal", "ldm"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+```
+
+Add `nats_data:` to the volumes section.
+
+**Step 2: Add NATS dependency**
+
+Run: `cd backend && go get github.com/nats-io/nats.go@latest`
+
+**Step 3: Add config fields**
+
+In `backend/pkg/config/config.go`, add to Config struct:
+
+```go
+	// NATS
+	NatsURL string
+
+	// Revocation
+	GoogleGroupAutoRevoke bool
+```
+
+In the `Load()` function, add:
+
+```go
+	NatsURL:               getEnv("NATS_URL", "nats://localhost:4222"),
+	GoogleGroupAutoRevoke: getEnv("GOOGLE_GROUP_AUTO_REVOKE", "false") == "true",
+```
+
+**Step 4: Verify compilation**
+
+Run: `cd backend && go build ./cmd/server`
+Expected: Compiles successfully
+
+**Step 5: Commit**
+
+```bash
+git add docker-compose.yml backend/go.mod backend/go.sum backend/pkg/config/config.go
+git commit -m "feat: add NATS JetStream infrastructure and config"
+```
+
+---
+
+### Task 2: Database Migration — expires_at Index
+
+**Files:**
+- Create: `backend/migrations/000015_user_roles_expires_at_index.up.sql`
+- Create: `backend/migrations/000015_user_roles_expires_at_index.down.sql`
+- Modify: `backend/migrations/000000_bootstrap.up.sql` (append index)
 
 **Step 1: Write the up migration**
 
 ```sql
--- backend/migrations/000015_revocation_tasks.up.sql
-CREATE TABLE revocation_tasks (
-    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-    user_id UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
-    role_id UUID NOT NULL REFERENCES roles(id) ON DELETE CASCADE,
-    application_id UUID NOT NULL REFERENCES applications(id) ON DELETE CASCADE,
-    action VARCHAR(20) NOT NULL,
-    google_group_email VARCHAR(255),
-    status VARCHAR(20) NOT NULL DEFAULT 'pending',
-    attempts INT NOT NULL DEFAULT 0,
-    max_attempts INT NOT NULL DEFAULT 3,
-    last_error TEXT,
-    next_retry_at TIMESTAMP,
-    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-    completed_at TIMESTAMP
-);
-
-CREATE INDEX idx_revocation_tasks_status ON revocation_tasks(status);
-CREATE INDEX idx_revocation_tasks_next_retry ON revocation_tasks(next_retry_at);
-CREATE INDEX idx_revocation_tasks_user ON revocation_tasks(user_id);
-CREATE INDEX idx_revocation_tasks_application ON revocation_tasks(application_id);
-
--- Add partial index on user_roles for efficient expired role queries
+-- backend/migrations/000015_user_roles_expires_at_index.up.sql
 CREATE INDEX idx_user_roles_expires_at ON user_roles(expires_at) WHERE is_active = true AND expires_at IS NOT NULL;
 ```
 
 **Step 2: Write the down migration**
 
 ```sql
--- backend/migrations/000015_revocation_tasks.down.sql
+-- backend/migrations/000015_user_roles_expires_at_index.down.sql
 DROP INDEX IF EXISTS idx_user_roles_expires_at;
-DROP TABLE IF EXISTS revocation_tasks;
 ```
 
 **Step 3: Append to bootstrap migration**
 
-Add the `revocation_tasks` table and index to the end of `backend/migrations/000000_bootstrap.up.sql`, before any trailing comments. Use the same SQL as the up migration.
+Add the index to the end of `backend/migrations/000000_bootstrap.up.sql`, after the existing `user_roles` indexes:
 
-**Step 4: Verify migration runs**
+```sql
+CREATE INDEX idx_user_roles_expires_at ON user_roles(expires_at) WHERE is_active = true AND expires_at IS NOT NULL;
+```
+
+**Step 4: Verify compilation**
 
 Run: `cd backend && go build ./cmd/server`
-Expected: Compiles successfully (embed.FS picks up new SQL files automatically)
+Expected: Compiles (embed.FS picks up new SQL files automatically)
 
 **Step 5: Commit**
 
 ```bash
 git add backend/migrations/
-git commit -m "feat: add revocation_tasks table and expires_at index migration"
+git commit -m "feat: add partial index on user_roles.expires_at for expiration queries"
 ```
 
 ---
 
-### Task 2: RevocationTask Model & Audit Actions
+### Task 3: Audit Actions + RevocationEvent Model
 
 **Files:**
-- Create: `backend/internal/models/revocation_task.go`
-- Modify: `backend/internal/models/audit_log.go` (add new audit actions)
+- Modify: `backend/internal/models/audit_log.go` (add new audit actions + resource type)
+- Create: `backend/internal/models/revocation_event.go` (NATS message payload)
 
-**Step 1: Create the RevocationTask model**
+**Step 1: Add new audit actions to `backend/internal/models/audit_log.go`**
 
-```go
-// backend/internal/models/revocation_task.go
-package models
-
-import (
-	"time"
-
-	"github.com/google/uuid"
-	"gorm.io/gorm"
-)
-
-type RevocationTaskStatus string
-
-const (
-	RevocationTaskStatusPending    RevocationTaskStatus = "pending"
-	RevocationTaskStatusProcessing RevocationTaskStatus = "processing"
-	RevocationTaskStatusCompleted  RevocationTaskStatus = "completed"
-	RevocationTaskStatusFailed     RevocationTaskStatus = "failed"
-)
-
-type RevocationTaskAction string
-
-const (
-	RevocationTaskActionRemoveGroup RevocationTaskAction = "remove_group"
-)
-
-type RevocationTask struct {
-	ID               string               `json:"id" gorm:"type:uuid;primaryKey"`
-	UserID           string               `json:"user_id" gorm:"type:uuid;not null"`
-	RoleID           string               `json:"role_id" gorm:"type:uuid;not null"`
-	ApplicationID    string               `json:"application_id" gorm:"type:uuid;not null"`
-	Action           RevocationTaskAction `json:"action" gorm:"size:20;not null"`
-	GoogleGroupEmail *string              `json:"google_group_email" gorm:"size:255"`
-	Status           RevocationTaskStatus `json:"status" gorm:"size:20;not null;default:'pending'"`
-	Attempts         int                  `json:"attempts" gorm:"not null;default:0"`
-	MaxAttempts      int                  `json:"max_attempts" gorm:"not null;default:3"`
-	LastError        *string              `json:"last_error"`
-	NextRetryAt      *time.Time           `json:"next_retry_at"`
-	CreatedAt        time.Time            `json:"created_at" gorm:"autoCreateTime"`
-	CompletedAt      *time.Time           `json:"completed_at"`
-
-	User        User        `json:"user,omitempty" gorm:"foreignKey:UserID"`
-	Role        Role        `json:"role,omitempty" gorm:"foreignKey:RoleID"`
-	Application Application `json:"application,omitempty" gorm:"foreignKey:ApplicationID"`
-}
-
-func (t *RevocationTask) BeforeCreate(tx *gorm.DB) error {
-	if t.ID == "" {
-		t.ID = uuid.New().String()
-	}
-	return nil
-}
-
-func (t *RevocationTask) IsRetryable() bool {
-	return t.Status == RevocationTaskStatusFailed && t.Attempts < t.MaxAttempts
-}
-```
-
-**Step 2: Add new audit actions to `backend/internal/models/audit_log.go`**
-
-Add these constants to the existing `AuditAction` const block, grouped under a `// Revocation actions` comment:
+Add to the existing `AuditAction` const block:
 
 ```go
 	// Revocation actions
@@ -150,10 +137,29 @@ Add these constants to the existing `AuditAction` const block, grouped under a `
 	AuditActionRevocationSkipped   AuditAction = "revocation.skipped"
 ```
 
-Add a new resource type:
+Add to the `ResourceType` const block:
 
 ```go
 	ResourceTypeRevocationTask ResourceType = "revocation_task"
+```
+
+**Step 2: Create the NATS message payload model**
+
+```go
+// backend/internal/models/revocation_event.go
+package models
+
+import "time"
+
+// RevocationEvent is the payload published to NATS JetStream for revocation processing.
+type RevocationEvent struct {
+	UserID        string    `json:"user_id"`
+	RoleID        string    `json:"role_id"`
+	ApplicationID string    `json:"application_id"`
+	UserEmail     string    `json:"user_email"`
+	Action        string    `json:"action"`
+	PublishedAt   time.Time `json:"published_at"`
+}
 ```
 
 **Step 3: Verify compilation**
@@ -165,191 +171,119 @@ Expected: Compiles successfully
 
 ```bash
 git add backend/internal/models/
-git commit -m "feat: add RevocationTask model and revocation audit actions"
+git commit -m "feat: add revocation audit actions and NATS event model"
 ```
 
 ---
 
-### Task 3: RevocationTask Repository
+### Task 4: NATS Connection & JetStream Stream Setup
 
 **Files:**
-- Create: `backend/internal/repositories/revocation_task_repository.go`
-- Create: `backend/internal/repositories/revocation_task_repository_test.go`
+- Create: `backend/internal/natsconn/natsconn.go`
+- Create: `backend/internal/natsconn/natsconn_test.go`
 
 **Step 1: Write the failing test**
 
 ```go
-// backend/internal/repositories/revocation_task_repository_test.go
-package repositories
+// backend/internal/natsconn/natsconn_test.go
+package natsconn
 
 import (
-	"context"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
-	"github.com/yourorg/gatekeeper/internal/models"
-	"gorm.io/driver/sqlite"
-	"gorm.io/gorm"
 )
 
-func setupRevocationTestDB(t *testing.T) *gorm.DB {
-	db, err := gorm.Open(sqlite.Open(":memory:"), &gorm.Config{})
-	if err != nil {
-		t.Skip("Cannot create test database")
-	}
-	db.AutoMigrate(&models.RevocationTask{})
-	return db
-}
-
-func TestRevocationTaskRepository_Create(t *testing.T) {
-	db := setupRevocationTestDB(t)
-	repo := NewRevocationTaskRepository(db)
-	ctx := context.Background()
-
-	task := &models.RevocationTask{
-		UserID:        "user-1",
-		RoleID:        "role-1",
-		ApplicationID: "app-1",
-		Action:        models.RevocationTaskActionRemoveGroup,
-	}
-
-	err := repo.Create(ctx, task)
-	assert.NoError(t, err)
-	assert.NotEmpty(t, task.ID)
-}
-
-func TestRevocationTaskRepository_GetPending(t *testing.T) {
-	db := setupRevocationTestDB(t)
-	repo := NewRevocationTaskRepository(db)
-	ctx := context.Background()
-
-	// Create a pending task
-	task := &models.RevocationTask{
-		UserID:        "user-1",
-		RoleID:        "role-1",
-		ApplicationID: "app-1",
-		Action:        models.RevocationTaskActionRemoveGroup,
-		Status:        models.RevocationTaskStatusPending,
-	}
-	repo.Create(ctx, task)
-
-	// Create a completed task (should not be returned)
-	completed := &models.RevocationTask{
-		UserID:        "user-2",
-		RoleID:        "role-2",
-		ApplicationID: "app-2",
-		Action:        models.RevocationTaskActionRemoveGroup,
-		Status:        models.RevocationTaskStatusCompleted,
-	}
-	repo.Create(ctx, completed)
-
-	tasks, err := repo.GetActionable(ctx)
-	assert.NoError(t, err)
-	assert.Len(t, tasks, 1)
-	assert.Equal(t, "user-1", tasks[0].UserID)
+func TestStreamConfig(t *testing.T) {
+	cfg := RevocationStreamConfig()
+	assert.Equal(t, "REVOCATION", cfg.Name)
+	assert.Contains(t, cfg.Subjects, "revocation.>")
 }
 ```
 
 **Step 2: Run test to verify it fails**
 
-Run: `cd backend && go test ./internal/repositories/ -run TestRevocationTaskRepository -v`
-Expected: FAIL — `NewRevocationTaskRepository` undefined
+Run: `cd backend && go test ./internal/natsconn/ -run TestStreamConfig -v`
+Expected: FAIL — package/function not defined
 
-**Step 3: Write the repository implementation**
+**Step 3: Write the implementation**
 
 ```go
-// backend/internal/repositories/revocation_task_repository.go
-package repositories
+// backend/internal/natsconn/natsconn.go
+package natsconn
 
 import (
-	"context"
+	"fmt"
+	"log"
 	"time"
 
-	"github.com/yourorg/gatekeeper/internal/models"
-	"gorm.io/gorm"
-	"gorm.io/gorm/clause"
+	"github.com/nats-io/nats.go"
+	"github.com/nats-io/nats.go/jetstream"
 )
 
-type RevocationTaskRepository interface {
-	Create(ctx context.Context, task *models.RevocationTask) error
-	GetActionable(ctx context.Context) ([]*models.RevocationTask, error)
-	UpdateStatus(ctx context.Context, id string, status models.RevocationTaskStatus, lastError *string) error
-	MarkCompleted(ctx context.Context, id string) error
-	MarkFailed(ctx context.Context, id string, err string, nextRetry *time.Time) error
-}
+const (
+	StreamName          = "REVOCATION"
+	SubjectRemoveGroup  = "revocation.remove_group"
+	ConsumerName        = "revocation-worker"
+	MaxDeliverAttempts  = 3
+)
 
-type revocationTaskRepository struct {
-	db *gorm.DB
-}
-
-func NewRevocationTaskRepository(db *gorm.DB) RevocationTaskRepository {
-	return &revocationTaskRepository{db: db}
-}
-
-func (r *revocationTaskRepository) Create(ctx context.Context, task *models.RevocationTask) error {
-	return r.db.WithContext(ctx).Create(task).Error
-}
-
-// GetActionable returns tasks that are pending or failed-but-retryable, locking them for processing.
-func (r *revocationTaskRepository) GetActionable(ctx context.Context) ([]*models.RevocationTask, error) {
-	var tasks []*models.RevocationTask
-	now := time.Now()
-	err := r.db.WithContext(ctx).
-		Clauses(clause.Locking{Strength: "UPDATE", Options: "SKIP LOCKED"}).
-		Where(
-			"(status = ?) OR (status = ? AND attempts < max_attempts AND (next_retry_at IS NULL OR next_retry_at <= ?))",
-			models.RevocationTaskStatusPending,
-			models.RevocationTaskStatusFailed,
-			now,
-		).
-		Preload("User").
-		Preload("Role").
-		Preload("Application").
-		Find(&tasks).Error
-	return tasks, err
-}
-
-func (r *revocationTaskRepository) UpdateStatus(ctx context.Context, id string, status models.RevocationTaskStatus, lastError *string) error {
-	updates := map[string]any{"status": status}
-	if lastError != nil {
-		updates["last_error"] = *lastError
+func Connect(natsURL string) (*nats.Conn, error) {
+	nc, err := nats.Connect(natsURL,
+		nats.RetryOnFailedConnect(true),
+		nats.MaxReconnects(-1),
+		nats.ReconnectWait(2*time.Second),
+		nats.DisconnectErrHandler(func(_ *nats.Conn, err error) {
+			log.Printf("NATS disconnected: %v", err)
+		}),
+		nats.ReconnectHandler(func(_ *nats.Conn) {
+			log.Println("NATS reconnected")
+		}),
+	)
+	if err != nil {
+		return nil, fmt.Errorf("nats connect: %w", err)
 	}
-	return r.db.WithContext(ctx).Model(&models.RevocationTask{}).Where("id = ?", id).Updates(updates).Error
+	log.Printf("Connected to NATS at %s", natsURL)
+	return nc, nil
 }
 
-func (r *revocationTaskRepository) MarkCompleted(ctx context.Context, id string) error {
-	now := time.Now()
-	return r.db.WithContext(ctx).Model(&models.RevocationTask{}).Where("id = ?", id).Updates(map[string]any{
-		"status":       models.RevocationTaskStatusCompleted,
-		"completed_at": now,
-	}).Error
+func RevocationStreamConfig() jetstream.StreamConfig {
+	return jetstream.StreamConfig{
+		Name:      StreamName,
+		Subjects:  []string{"revocation.>"},
+		Retention: jetstream.WorkQueuePolicy,
+		MaxAge:    24 * time.Hour,
+		Storage:   jetstream.FileStorage,
+	}
 }
 
-func (r *revocationTaskRepository) MarkFailed(ctx context.Context, id string, errMsg string, nextRetry *time.Time) error {
-	return r.db.WithContext(ctx).Model(&models.RevocationTask{}).Where("id = ?", id).Updates(map[string]any{
-		"status":        models.RevocationTaskStatusFailed,
-		"last_error":    errMsg,
-		"attempts":      gorm.Expr("attempts + 1"),
-		"next_retry_at": nextRetry,
-	}).Error
+func RevocationConsumerConfig() jetstream.ConsumerConfig {
+	return jetstream.ConsumerConfig{
+		Name:          ConsumerName,
+		Durable:       ConsumerName,
+		AckWait:       30 * time.Second,
+		MaxDeliver:    MaxDeliverAttempts,
+		BackOff:       []time.Duration{1 * time.Minute, 5 * time.Minute, 25 * time.Minute},
+		FilterSubject: SubjectRemoveGroup,
+	}
 }
 ```
 
 **Step 4: Run tests to verify they pass**
 
-Run: `cd backend && go test ./internal/repositories/ -run TestRevocationTaskRepository -v`
-Expected: PASS (note: `SKIP LOCKED` won't work in SQLite but `GetActionable` test works because SQLite ignores the clause)
+Run: `cd backend && go test ./internal/natsconn/ -run TestStreamConfig -v`
+Expected: PASS
 
 **Step 5: Commit**
 
 ```bash
-git add backend/internal/repositories/revocation_task_repository.go backend/internal/repositories/revocation_task_repository_test.go
-git commit -m "feat: add RevocationTask repository with queue semantics"
+git add backend/internal/natsconn/
+git commit -m "feat: add NATS connection and JetStream stream configuration"
 ```
 
 ---
 
-### Task 4: Google Admin Group Service (Real API)
+### Task 5: Google Admin Group Service (Real API)
 
 **Files:**
 - Create: `backend/internal/services/google_group_service.go`
@@ -368,7 +302,7 @@ import (
 	"github.com/stretchr/testify/assert"
 )
 
-func TestClassifyGoogleAPIError_Retryable(t *testing.T) {
+func TestGoogleAPIError_Retryable(t *testing.T) {
 	err := &GoogleAPIError{StatusCode: 429, Message: "rate limit"}
 	assert.True(t, err.IsRetryable())
 
@@ -376,7 +310,7 @@ func TestClassifyGoogleAPIError_Retryable(t *testing.T) {
 	assert.True(t, err.IsRetryable())
 }
 
-func TestClassifyGoogleAPIError_Permanent(t *testing.T) {
+func TestGoogleAPIError_Permanent(t *testing.T) {
 	err := &GoogleAPIError{StatusCode: 404, Message: "not found"}
 	assert.False(t, err.IsRetryable())
 	assert.True(t, err.IsNotFound())
@@ -385,7 +319,7 @@ func TestClassifyGoogleAPIError_Permanent(t *testing.T) {
 	assert.False(t, err.IsRetryable())
 }
 
-func TestClassifyGoogleAPIError_GenericError(t *testing.T) {
+func TestClassifyError_GenericError(t *testing.T) {
 	result := classifyError(errors.New("connection refused"))
 	assert.True(t, result.IsRetryable())
 }
@@ -393,7 +327,7 @@ func TestClassifyGoogleAPIError_GenericError(t *testing.T) {
 
 **Step 2: Run test to verify it fails**
 
-Run: `cd backend && go test ./internal/services/ -run TestClassifyGoogleAPIError -v`
+Run: `cd backend && go test ./internal/services/ -run TestGoogleAPIError -v`
 Expected: FAIL — types not defined
 
 **Step 3: Write the implementation**
@@ -404,6 +338,7 @@ package services
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"log"
 	"net/http"
@@ -412,7 +347,6 @@ import (
 	"google.golang.org/api/googleapi"
 )
 
-// GoogleAPIError wraps Google API errors with classification.
 type GoogleAPIError struct {
 	StatusCode int
 	Message    string
@@ -433,7 +367,7 @@ func (e *GoogleAPIError) IsRetryable() bool {
 		http.StatusBadGateway, http.StatusServiceUnavailable, http.StatusGatewayTimeout:
 		return true
 	case 0:
-		return true // Network errors (no status code)
+		return true // Network errors
 	}
 	return false
 }
@@ -447,59 +381,22 @@ func classifyError(err error) *GoogleAPIError {
 		return nil
 	}
 	var gErr *googleapi.Error
-	if ok := errorAs(err, &gErr); ok {
+	if errors.As(err, &gErr) {
 		return &GoogleAPIError{StatusCode: gErr.Code, Message: gErr.Message, Err: err}
 	}
-	// Network/unknown errors are retryable
 	return &GoogleAPIError{StatusCode: 0, Message: err.Error(), Err: err}
 }
 
-// errorAs is a wrapper to allow testing without importing errors in this file's tests.
-func errorAs(err error, target any) bool {
-	switch t := target.(type) {
-	case **googleapi.Error:
-		var gErr *googleapi.Error
-		if ok := isGoogleAPIError(err, &gErr); ok {
-			*t = gErr
-			return true
-		}
-	}
-	return false
-}
-
-func isGoogleAPIError(err error, target **googleapi.Error) bool {
-	for e := err; e != nil; {
-		if gErr, ok := e.(*googleapi.Error); ok {
-			*target = gErr
-			return true
-		}
-		if unwrapper, ok := e.(interface{ Unwrap() error }); ok {
-			e = unwrapper.Unwrap()
-		} else {
-			break
-		}
-	}
-	return false
-}
-
-// googleAdminGroupService implements TerraformGroupService using the real Google Admin SDK.
 type googleAdminGroupService struct {
 	adminService *admin.Service
-	auditRepo    interface {
-		Create(ctx context.Context, log interface{}) error
-	}
 }
 
-// NewGoogleAdminGroupService creates a TerraformGroupService backed by real Google API calls.
 func NewGoogleAdminGroupService(adminService *admin.Service) TerraformGroupService {
 	return &googleAdminGroupService{adminService: adminService}
 }
 
 func (s *googleAdminGroupService) AddUserToGroup(ctx context.Context, userEmail, groupEmail string) error {
-	member := &admin.Member{
-		Email: userEmail,
-		Role:  "MEMBER",
-	}
+	member := &admin.Member{Email: userEmail, Role: "MEMBER"}
 	_, err := s.adminService.Members.Insert(groupEmail, member).Context(ctx).Do()
 	if err != nil {
 		apiErr := classifyError(err)
@@ -530,7 +427,7 @@ func (s *googleAdminGroupService) RemoveUserFromGroup(ctx context.Context, userE
 
 **Step 4: Run tests to verify they pass**
 
-Run: `cd backend && go test ./internal/services/ -run TestClassifyGoogleAPIError -v`
+Run: `cd backend && go test ./internal/services/ -run "TestGoogleAPIError|TestClassifyError" -v`
 Expected: PASS
 
 **Step 5: Commit**
@@ -542,15 +439,14 @@ git commit -m "feat: add Google Admin SDK group service with error classificatio
 
 ---
 
-### Task 5: Fix `GetExpired()` and Update Expiration Service
+### Task 6: Fix `GetExpired()` and Update Expiration Service
 
 **Files:**
-- Modify: `backend/internal/repositories/user_role_repository.go` (fix `GetExpired`)
-- Modify: `backend/internal/repositories/user_role_repository.go` (add `GetActiveCountByUserAndApp`)
-- Modify: `backend/internal/services/expiration_service.go` (add revocation task enqueueing)
+- Modify: `backend/internal/repositories/user_role_repository.go` (fix `GetExpired`, add `GetActiveCountByUserAndApp`)
+- Modify: `backend/internal/services/expiration_service.go` (add NATS publishing + branching logic)
 - Create: `backend/internal/services/expiration_service_test.go`
 
-**Step 1: Write the failing test for expiration with revocation enqueueing**
+**Step 1: Write the failing test**
 
 ```go
 // backend/internal/services/expiration_service_test.go
@@ -565,6 +461,8 @@ import (
 	"github.com/stretchr/testify/mock"
 	"github.com/yourorg/gatekeeper/internal/models"
 )
+
+// --- Mocks ---
 
 type mockUserRoleRepo struct{ mock.Mock }
 
@@ -645,95 +543,85 @@ func (m *mockAccessEventSvc) PublishExpired(ctx context.Context, userID, roleID,
 	return m.Called(ctx, userID, roleID, appID).Error(0)
 }
 
-type mockRevocationTaskRepo struct{ mock.Mock }
+type mockRevocationPublisher struct{ mock.Mock }
 
-func (m *mockRevocationTaskRepo) Create(ctx context.Context, task *models.RevocationTask) error {
-	return m.Called(ctx, task).Error(0)
-}
-func (m *mockRevocationTaskRepo) GetActionable(ctx context.Context) ([]*models.RevocationTask, error) {
-	args := m.Called(ctx)
-	return args.Get(0).([]*models.RevocationTask), args.Error(1)
-}
-func (m *mockRevocationTaskRepo) UpdateStatus(ctx context.Context, id string, status models.RevocationTaskStatus, lastError *string) error {
-	return m.Called(ctx, id, status, lastError).Error(0)
-}
-func (m *mockRevocationTaskRepo) MarkCompleted(ctx context.Context, id string) error {
-	return m.Called(ctx, id).Error(0)
-}
-func (m *mockRevocationTaskRepo) MarkFailed(ctx context.Context, id string, errMsg string, nextRetry *time.Time) error {
-	return m.Called(ctx, id, errMsg, nextRetry).Error(0)
+func (m *mockRevocationPublisher) PublishRevocation(ctx context.Context, event models.RevocationEvent) error {
+	return m.Called(ctx, event).Error(0)
 }
 
-func TestProcessExpiredRole_NewAppAccess_EnqueuesRevocation(t *testing.T) {
+// --- Tests ---
+
+func TestProcessExpiredRole_NewAppAccess_PublishesRevocation(t *testing.T) {
 	userRoleRepo := &mockUserRoleRepo{}
 	auditRepo := &mockAuditLogRepo{}
 	accessEventSvc := &mockAccessEventSvc{}
-	revocationRepo := &mockRevocationTaskRepo{}
+	publisher := &mockRevocationPublisher{}
 
 	svc := NewExpirationService(userRoleRepo, auditRepo, accessEventSvc)
-	svc.SetRevocationTaskRepo(revocationRepo)
+	svc.SetRevocationPublisher(publisher)
 
 	now := time.Now()
 	app := &models.Application{ID: "app-1", Name: "TestApp"}
 	role := models.Role{ID: "role-1", Name: "Admin", ApplicationID: "app-1", Application: app}
-	expiredRole := &models.UserRole{
+	userRole := &models.UserRole{
 		ID:        "ur-1",
 		UserID:    "user-1",
 		RoleID:    "role-1",
 		ExpiresAt: &now,
 		IsActive:  true,
 		Role:      role,
+		User:      models.User{ID: "user-1", Email: "user@example.com"},
 	}
 
 	userRoleRepo.On("DeactivateExpired", mock.Anything, "ur-1").Return(nil)
 	auditRepo.On("Create", mock.Anything, mock.Anything).Return(nil)
-	// No other active roles in this app — new app access scenario
 	userRoleRepo.On("GetActiveCountByUserAndApp", mock.Anything, "user-1", "app-1", "role-1").Return(int64(0), nil)
-	revocationRepo.On("Create", mock.Anything, mock.MatchedBy(func(task *models.RevocationTask) bool {
-		return task.UserID == "user-1" && task.ApplicationID == "app-1" && task.Action == models.RevocationTaskActionRemoveGroup
+	publisher.On("PublishRevocation", mock.Anything, mock.MatchedBy(func(event models.RevocationEvent) bool {
+		return event.UserID == "user-1" && event.ApplicationID == "app-1" && event.Action == "remove_group"
 	})).Return(nil)
 
-	err := svc.processExpiredRole(context.Background(), expiredRole)
+	err := svc.processExpiredRole(context.Background(), userRole)
 	assert.NoError(t, err)
-	revocationRepo.AssertCalled(t, "Create", mock.Anything, mock.Anything)
+	publisher.AssertCalled(t, "PublishRevocation", mock.Anything, mock.Anything)
 }
 
 func TestProcessExpiredRole_RoleChange_SkipsRevocation(t *testing.T) {
 	userRoleRepo := &mockUserRoleRepo{}
 	auditRepo := &mockAuditLogRepo{}
 	accessEventSvc := &mockAccessEventSvc{}
-	revocationRepo := &mockRevocationTaskRepo{}
+	publisher := &mockRevocationPublisher{}
 
 	svc := NewExpirationService(userRoleRepo, auditRepo, accessEventSvc)
-	svc.SetRevocationTaskRepo(revocationRepo)
+	svc.SetRevocationPublisher(publisher)
 
 	now := time.Now()
 	app := &models.Application{ID: "app-1", Name: "TestApp"}
 	role := models.Role{ID: "role-1", Name: "Admin", ApplicationID: "app-1", Application: app}
-	expiredRole := &models.UserRole{
+	userRole := &models.UserRole{
 		ID:        "ur-1",
 		UserID:    "user-1",
 		RoleID:    "role-1",
 		ExpiresAt: &now,
 		IsActive:  true,
 		Role:      role,
+		User:      models.User{ID: "user-1", Email: "user@example.com"},
 	}
 
 	userRoleRepo.On("DeactivateExpired", mock.Anything, "ur-1").Return(nil)
 	auditRepo.On("Create", mock.Anything, mock.Anything).Return(nil)
-	// User has 1 other active role in this app — role change scenario
+	// User has 1 other active role — role change scenario
 	userRoleRepo.On("GetActiveCountByUserAndApp", mock.Anything, "user-1", "app-1", "role-1").Return(int64(1), nil)
 
-	err := svc.processExpiredRole(context.Background(), expiredRole)
+	err := svc.processExpiredRole(context.Background(), userRole)
 	assert.NoError(t, err)
-	revocationRepo.AssertNotCalled(t, "Create", mock.Anything, mock.Anything)
+	publisher.AssertNotCalled(t, "PublishRevocation", mock.Anything, mock.Anything)
 }
 ```
 
 **Step 2: Run test to verify it fails**
 
 Run: `cd backend && go test ./internal/services/ -run TestProcessExpiredRole -v`
-Expected: FAIL — `SetRevocationTaskRepo` and `GetActiveCountByUserAndApp` not defined
+Expected: FAIL — `SetRevocationPublisher`, `GetActiveCountByUserAndApp` not defined
 
 **Step 3: Add `GetActiveCountByUserAndApp` to UserRoleRepository**
 
@@ -741,7 +629,7 @@ In `backend/internal/repositories/user_role_repository.go`:
 
 Add to the interface:
 ```go
-GetActiveCountByUserAndApp(ctx context.Context, userID, appID, excludeRoleID string) (int64, error)
+	GetActiveCountByUserAndApp(ctx context.Context, userID, appID, excludeRoleID string) (int64, error)
 ```
 
 Add the implementation:
@@ -758,9 +646,11 @@ func (r *userRoleRepository) GetActiveCountByUserAndApp(ctx context.Context, use
 }
 ```
 
+Add `"time"` to imports if missing.
+
 **Step 4: Fix `GetExpired` in the same file**
 
-Replace the stub implementation:
+Replace the stub:
 ```go
 func (r *userRoleRepository) GetExpired(ctx context.Context) ([]*models.UserRole, error) {
 	var userRoles []*models.UserRole
@@ -774,19 +664,25 @@ func (r *userRoleRepository) GetExpired(ctx context.Context) ([]*models.UserRole
 }
 ```
 
-Add `"time"` to the imports if not already present.
-
-**Step 5: Update ExpirationService to enqueue revocation tasks**
+**Step 5: Define RevocationPublisher interface and update ExpirationService**
 
 In `backend/internal/services/expiration_service.go`:
 
-Add `revocationTaskRepo` field to the struct:
+Add the publisher interface:
+```go
+// RevocationPublisher publishes revocation events to the message queue.
+type RevocationPublisher interface {
+	PublishRevocation(ctx context.Context, event models.RevocationEvent) error
+}
+```
+
+Add `revocationPublisher` field to the struct:
 ```go
 type ExpirationService struct {
-	userRoleRepo       repositories.UserRoleRepository
-	auditLogRepo       repositories.AuditLogRepository
-	accessEventSvc     AccessEventService
-	revocationTaskRepo repositories.RevocationTaskRepository
+	userRoleRepo         repositories.UserRoleRepository
+	auditLogRepo         repositories.AuditLogRepository
+	accessEventSvc       AccessEventService
+	revocationPublisher  RevocationPublisher
 
 	interval time.Duration
 	stopCh   chan struct{}
@@ -796,29 +692,26 @@ type ExpirationService struct {
 }
 ```
 
-Add setter method:
+Add setter:
 ```go
-func (s *ExpirationService) SetRevocationTaskRepo(repo repositories.RevocationTaskRepository) {
-	s.revocationTaskRepo = repo
+func (s *ExpirationService) SetRevocationPublisher(pub RevocationPublisher) {
+	s.revocationPublisher = pub
 }
 ```
 
-Replace `triggerRevocation` and update `processExpiredRole` to use the new branching logic:
+Replace `processExpiredRole` and `triggerRevocation` with:
 ```go
 func (s *ExpirationService) processExpiredRole(ctx context.Context, userRole *models.UserRole) error {
-	// Mark as inactive
 	if err := s.userRoleRepo.DeactivateExpired(ctx, userRole.ID); err != nil {
 		return err
 	}
 
-	// Create audit log
 	metadata := map[string]interface{}{
 		"user_id":       userRole.UserID,
 		"role_id":       userRole.RoleID,
 		"expired_at":    userRole.ExpiresAt,
 		"access_source": userRole.AccessSource,
 	}
-
 	if userRole.Role.Application != nil {
 		metadata["application_id"] = userRole.Role.ApplicationID
 		metadata["application_name"] = userRole.Role.Application.Name
@@ -830,38 +723,30 @@ func (s *ExpirationService) processExpiredRole(ctx context.Context, userRole *mo
 		models.ResourceTypeRole,
 		&userRole.RoleID,
 	).WithMetadata(metadata)
-
 	if err := s.auditLogRepo.Create(ctx, auditLog); err != nil {
 		log.Printf("Failed to create audit log for expired role %s: %v", userRole.ID, err)
 	}
 
-	// Determine revocation behavior
 	if userRole.Role.Application != nil {
 		s.enqueueRevocationIfNeeded(ctx, userRole)
 	}
 
 	log.Printf("Expired access: user=%s role=%s app=%s",
-		userRole.UserID,
-		userRole.Role.Name,
-		userRole.Role.ApplicationID,
-	)
-
+		userRole.UserID, userRole.Role.Name, userRole.Role.ApplicationID)
 	return nil
 }
 
 func (s *ExpirationService) enqueueRevocationIfNeeded(ctx context.Context, userRole *models.UserRole) {
-	if s.revocationTaskRepo == nil {
-		// Fallback to old behavior if revocation repo not configured
-		s.triggerRevocation(ctx, userRole)
-		return
-	}
-
 	app := userRole.Role.Application
 	if app == nil {
 		return
 	}
 
-	// Check if user has other active roles in this application
+	if s.revocationPublisher == nil {
+		s.triggerRevocation(ctx, userRole)
+		return
+	}
+
 	otherRoleCount, err := s.userRoleRepo.GetActiveCountByUserAndApp(ctx, userRole.UserID, app.ID, userRole.RoleID)
 	if err != nil {
 		log.Printf("Failed to check other roles for user=%s app=%s: %v", userRole.UserID, app.ID, err)
@@ -869,8 +754,8 @@ func (s *ExpirationService) enqueueRevocationIfNeeded(ctx context.Context, userR
 	}
 
 	if otherRoleCount > 0 {
-		// Role change scenario — user reverts to previous role, no group removal needed
-		log.Printf("Skipping revocation: user=%s has %d other active roles in app=%s", userRole.UserID, otherRoleCount, app.Name)
+		log.Printf("Skipping revocation: user=%s has %d other active roles in app=%s",
+			userRole.UserID, otherRoleCount, app.Name)
 		skipAudit := models.NewAuditLog(
 			&userRole.UserID,
 			models.AuditActionRevocationSkipped,
@@ -888,17 +773,18 @@ func (s *ExpirationService) enqueueRevocationIfNeeded(ctx context.Context, userR
 		return
 	}
 
-	// New app access scenario — enqueue group removal
-	task := &models.RevocationTask{
+	event := models.RevocationEvent{
 		UserID:        userRole.UserID,
 		RoleID:        userRole.RoleID,
 		ApplicationID: app.ID,
-		Action:        models.RevocationTaskActionRemoveGroup,
-		Status:        models.RevocationTaskStatusPending,
+		UserEmail:     userRole.User.Email,
+		Action:        "remove_group",
+		PublishedAt:   time.Now(),
 	}
 
-	if err := s.revocationTaskRepo.Create(ctx, task); err != nil {
-		log.Printf("Failed to enqueue revocation task for user=%s app=%s: %v", userRole.UserID, app.ID, err)
+	if err := s.revocationPublisher.PublishRevocation(ctx, event); err != nil {
+		log.Printf("Failed to publish revocation event for user=%s app=%s: %v",
+			userRole.UserID, app.ID, err)
 		return
 	}
 
@@ -906,7 +792,7 @@ func (s *ExpirationService) enqueueRevocationIfNeeded(ctx context.Context, userR
 		&userRole.UserID,
 		models.AuditActionRevocationQueued,
 		models.ResourceTypeRevocationTask,
-		&task.ID,
+		&userRole.RoleID,
 	).WithMetadata(map[string]any{
 		"application_id":   app.ID,
 		"application_name": app.Name,
@@ -916,7 +802,7 @@ func (s *ExpirationService) enqueueRevocationIfNeeded(ctx context.Context, userR
 		log.Printf("Failed to create queue audit log: %v", err)
 	}
 
-	log.Printf("Enqueued revocation task: user=%s app=%s", userRole.UserID, app.Name)
+	log.Printf("Published revocation event: user=%s app=%s", userRole.UserID, app.Name)
 }
 ```
 
@@ -928,34 +814,128 @@ Expected: PASS
 **Step 7: Verify full compilation**
 
 Run: `cd backend && go build ./cmd/server`
-Expected: Compiles (may need to update main.go later for wiring)
+Expected: Compiles
 
 **Step 8: Commit**
 
 ```bash
 git add backend/internal/repositories/user_role_repository.go backend/internal/services/expiration_service.go backend/internal/services/expiration_service_test.go
-git commit -m "feat: wire expiration service to enqueue revocation tasks"
+git commit -m "feat: wire expiration service to publish revocation events via NATS"
 ```
 
 ---
 
-### Task 6: Revocation Worker
+### Task 7: NATS Revocation Publisher
 
 **Files:**
-- Create: `backend/internal/services/revocation_worker.go`
-- Create: `backend/internal/services/revocation_worker_test.go`
+- Create: `backend/internal/services/revocation_publisher.go`
+- Create: `backend/internal/services/revocation_publisher_test.go`
 
 **Step 1: Write the failing test**
 
 ```go
-// backend/internal/services/revocation_worker_test.go
+// backend/internal/services/revocation_publisher_test.go
 package services
 
 import (
 	"context"
-	"errors"
 	"testing"
 	"time"
+
+	"github.com/stretchr/testify/assert"
+	"github.com/yourorg/gatekeeper/internal/models"
+	"github.com/yourorg/gatekeeper/internal/natsconn"
+)
+
+func TestNatsRevocationPublisher_MarshalEvent(t *testing.T) {
+	event := models.RevocationEvent{
+		UserID:        "user-1",
+		RoleID:        "role-1",
+		ApplicationID: "app-1",
+		UserEmail:     "user@example.com",
+		Action:        "remove_group",
+		PublishedAt:   time.Now(),
+	}
+
+	subject := natsconn.SubjectRemoveGroup
+	assert.Equal(t, "revocation.remove_group", subject)
+	assert.Equal(t, "remove_group", event.Action)
+}
+```
+
+**Step 2: Run test to verify it passes** (this is a structural sanity test)
+
+Run: `cd backend && go test ./internal/services/ -run TestNatsRevocationPublisher -v`
+Expected: PASS
+
+**Step 3: Write the NATS publisher implementation**
+
+```go
+// backend/internal/services/revocation_publisher.go
+package services
+
+import (
+	"context"
+	"encoding/json"
+	"fmt"
+
+	"github.com/nats-io/nats.go/jetstream"
+	"github.com/yourorg/gatekeeper/internal/models"
+	"github.com/yourorg/gatekeeper/internal/natsconn"
+)
+
+type natsRevocationPublisher struct {
+	js jetstream.JetStream
+}
+
+func NewNatsRevocationPublisher(js jetstream.JetStream) RevocationPublisher {
+	return &natsRevocationPublisher{js: js}
+}
+
+func (p *natsRevocationPublisher) PublishRevocation(ctx context.Context, event models.RevocationEvent) error {
+	data, err := json.Marshal(event)
+	if err != nil {
+		return fmt.Errorf("marshal revocation event: %w", err)
+	}
+
+	_, err = p.js.Publish(ctx, natsconn.SubjectRemoveGroup, data)
+	if err != nil {
+		return fmt.Errorf("publish revocation event: %w", err)
+	}
+
+	return nil
+}
+```
+
+**Step 4: Verify compilation**
+
+Run: `cd backend && go build ./cmd/server`
+Expected: Compiles
+
+**Step 5: Commit**
+
+```bash
+git add backend/internal/services/revocation_publisher.go backend/internal/services/revocation_publisher_test.go
+git commit -m "feat: add NATS JetStream revocation publisher"
+```
+
+---
+
+### Task 8: Revocation Consumer (Worker)
+
+**Files:**
+- Create: `backend/internal/services/revocation_consumer.go`
+- Create: `backend/internal/services/revocation_consumer_test.go`
+
+**Step 1: Write the failing test**
+
+```go
+// backend/internal/services/revocation_consumer_test.go
+package services
+
+import (
+	"context"
+	"testing"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/mock"
@@ -971,76 +951,6 @@ func (m *mockGroupService) RemoveUserFromGroup(ctx context.Context, userEmail, g
 	return m.Called(ctx, userEmail, groupEmail).Error(0)
 }
 
-func TestRevocationWorker_ProcessTask_Success(t *testing.T) {
-	revocationRepo := &mockRevocationTaskRepo{}
-	mappingRepo := &mockAppGroupMappingRepo{}
-	userRepo := &mockUserRepoForWorker{}
-	groupSvc := &mockGroupService{}
-	auditRepo := &mockAuditLogRepo{}
-	userRoleRepo := &mockUserRoleRepo{}
-
-	worker := NewRevocationWorker(revocationRepo, mappingRepo, userRepo, groupSvc, auditRepo, userRoleRepo)
-
-	task := &models.RevocationTask{
-		ID:            "task-1",
-		UserID:        "user-1",
-		RoleID:        "role-1",
-		ApplicationID: "app-1",
-		Action:        models.RevocationTaskActionRemoveGroup,
-		Status:        models.RevocationTaskStatusPending,
-	}
-
-	revocationRepo.On("UpdateStatus", mock.Anything, "task-1", models.RevocationTaskStatusProcessing, (*string)(nil)).Return(nil)
-	mappingRepo.On("GetByApplicationRole", mock.Anything, "app-1", "role-1").Return(&models.ApplicationGroupMapping{GoogleGroupEmail: "group@example.com"}, nil)
-	userRepo.On("GetByID", mock.Anything, "user-1").Return(&models.User{Email: "user@example.com"}, nil)
-	groupSvc.On("RemoveUserFromGroup", mock.Anything, "user@example.com", "group@example.com").Return(nil)
-	revocationRepo.On("MarkCompleted", mock.Anything, "task-1").Return(nil)
-	userRoleRepo.On("UpdateProvisioningStatus", mock.Anything, "user-1", "role-1", "revoked").Return(nil)
-	auditRepo.On("Create", mock.Anything, mock.Anything).Return(nil)
-
-	err := worker.processTask(context.Background(), task)
-	assert.NoError(t, err)
-	revocationRepo.AssertCalled(t, "MarkCompleted", mock.Anything, "task-1")
-	groupSvc.AssertCalled(t, "RemoveUserFromGroup", mock.Anything, "user@example.com", "group@example.com")
-}
-
-func TestRevocationWorker_ProcessTask_RetryableError(t *testing.T) {
-	revocationRepo := &mockRevocationTaskRepo{}
-	mappingRepo := &mockAppGroupMappingRepo{}
-	userRepo := &mockUserRepoForWorker{}
-	groupSvc := &mockGroupService{}
-	auditRepo := &mockAuditLogRepo{}
-	userRoleRepo := &mockUserRoleRepo{}
-
-	worker := NewRevocationWorker(revocationRepo, mappingRepo, userRepo, groupSvc, auditRepo, userRoleRepo)
-
-	task := &models.RevocationTask{
-		ID:            "task-1",
-		UserID:        "user-1",
-		RoleID:        "role-1",
-		ApplicationID: "app-1",
-		Action:        models.RevocationTaskActionRemoveGroup,
-		Status:        models.RevocationTaskStatusPending,
-		Attempts:      0,
-		MaxAttempts:   3,
-	}
-
-	retryableErr := &GoogleAPIError{StatusCode: 429, Message: "rate limited"}
-
-	revocationRepo.On("UpdateStatus", mock.Anything, "task-1", models.RevocationTaskStatusProcessing, (*string)(nil)).Return(nil)
-	mappingRepo.On("GetByApplicationRole", mock.Anything, "app-1", "role-1").Return(&models.ApplicationGroupMapping{GoogleGroupEmail: "group@example.com"}, nil)
-	userRepo.On("GetByID", mock.Anything, "user-1").Return(&models.User{Email: "user@example.com"}, nil)
-	groupSvc.On("RemoveUserFromGroup", mock.Anything, "user@example.com", "group@example.com").Return(retryableErr)
-	revocationRepo.On("MarkFailed", mock.Anything, "task-1", mock.Anything, mock.Anything).Return(nil)
-	auditRepo.On("Create", mock.Anything, mock.Anything).Return(nil)
-
-	err := worker.processTask(context.Background(), task)
-	assert.Error(t, err)
-	revocationRepo.AssertCalled(t, "MarkFailed", mock.Anything, "task-1", mock.Anything, mock.Anything)
-	revocationRepo.AssertNotCalled(t, "MarkCompleted", mock.Anything, mock.Anything)
-}
-
-// Minimal mock for ApplicationGroupMappingRepository (only method used by worker)
 type mockAppGroupMappingRepo struct{ mock.Mock }
 
 func (m *mockAppGroupMappingRepo) GetByApplicationRole(ctx context.Context, appID, roleID string) (*models.ApplicationGroupMapping, error) {
@@ -1051,402 +961,388 @@ func (m *mockAppGroupMappingRepo) GetByApplicationRole(ctx context.Context, appI
 	return args.Get(0).(*models.ApplicationGroupMapping), args.Error(1)
 }
 
-// Minimal mock for UserRepository (only method used by worker)
-type mockUserRepoForWorker struct{ mock.Mock }
+func TestRevocationConsumer_HandleEvent_Success(t *testing.T) {
+	groupSvc := &mockGroupService{}
+	mappingRepo := &mockAppGroupMappingRepo{}
+	auditRepo := &mockAuditLogRepo{}
+	userRoleRepo := &mockUserRoleRepo{}
 
-func (m *mockUserRepoForWorker) GetByID(ctx context.Context, id string) (*models.User, error) {
-	args := m.Called(ctx, id)
-	if args.Get(0) == nil {
-		return nil, args.Error(1)
+	consumer := NewRevocationConsumer(groupSvc, mappingRepo, auditRepo, userRoleRepo)
+
+	event := models.RevocationEvent{
+		UserID:        "user-1",
+		RoleID:        "role-1",
+		ApplicationID: "app-1",
+		UserEmail:     "user@example.com",
+		Action:        "remove_group",
 	}
-	return args.Get(0).(*models.User), args.Error(1)
+
+	mappingRepo.On("GetByApplicationRole", mock.Anything, "app-1", "role-1").
+		Return(&models.ApplicationGroupMapping{GoogleGroupEmail: "group@example.com"}, nil)
+	groupSvc.On("RemoveUserFromGroup", mock.Anything, "user@example.com", "group@example.com").Return(nil)
+	userRoleRepo.On("UpdateProvisioningStatus", mock.Anything, "user-1", "role-1", "revoked").Return(nil)
+	auditRepo.On("Create", mock.Anything, mock.Anything).Return(nil)
+
+	err := consumer.handleEvent(context.Background(), event)
+	assert.NoError(t, err)
+	groupSvc.AssertCalled(t, "RemoveUserFromGroup", mock.Anything, "user@example.com", "group@example.com")
+	userRoleRepo.AssertCalled(t, "UpdateProvisioningStatus", mock.Anything, "user-1", "role-1", "revoked")
+}
+
+func TestRevocationConsumer_HandleEvent_RetryableError(t *testing.T) {
+	groupSvc := &mockGroupService{}
+	mappingRepo := &mockAppGroupMappingRepo{}
+	auditRepo := &mockAuditLogRepo{}
+	userRoleRepo := &mockUserRoleRepo{}
+
+	consumer := NewRevocationConsumer(groupSvc, mappingRepo, auditRepo, userRoleRepo)
+
+	event := models.RevocationEvent{
+		UserID:        "user-1",
+		RoleID:        "role-1",
+		ApplicationID: "app-1",
+		UserEmail:     "user@example.com",
+		Action:        "remove_group",
+	}
+
+	mappingRepo.On("GetByApplicationRole", mock.Anything, "app-1", "role-1").
+		Return(&models.ApplicationGroupMapping{GoogleGroupEmail: "group@example.com"}, nil)
+	groupSvc.On("RemoveUserFromGroup", mock.Anything, "user@example.com", "group@example.com").
+		Return(&GoogleAPIError{StatusCode: 429, Message: "rate limited"})
+
+	err := consumer.handleEvent(context.Background(), event)
+	assert.Error(t, err)
+	// Should be a retryable error — NATS will NAK and redeliver
+	var apiErr *GoogleAPIError
+	assert.ErrorAs(t, err, &apiErr)
+	assert.True(t, apiErr.IsRetryable())
 }
 ```
 
 **Step 2: Run test to verify it fails**
 
-Run: `cd backend && go test ./internal/services/ -run TestRevocationWorker -v`
-Expected: FAIL — `NewRevocationWorker` not defined
+Run: `cd backend && go test ./internal/services/ -run TestRevocationConsumer -v`
+Expected: FAIL — `NewRevocationConsumer` not defined
 
-**Step 3: Write the RevocationWorker**
+**Step 3: Write the consumer implementation**
 
 ```go
-// backend/internal/services/revocation_worker.go
+// backend/internal/services/revocation_consumer.go
 package services
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 	"log"
-	"math"
 	"sync"
-	"time"
 
+	"github.com/nats-io/nats.go/jetstream"
 	"github.com/yourorg/gatekeeper/internal/models"
+	"github.com/yourorg/gatekeeper/internal/natsconn"
 	"github.com/yourorg/gatekeeper/internal/repositories"
 )
 
-// RevocationWorkerMappingRepo is the subset of ApplicationGroupMappingRepository needed by the worker.
-type RevocationWorkerMappingRepo interface {
+// RevocationConsumerMappingRepo is the subset of ApplicationGroupMappingRepository needed by the consumer.
+type RevocationConsumerMappingRepo interface {
 	GetByApplicationRole(ctx context.Context, applicationID, roleID string) (*models.ApplicationGroupMapping, error)
 }
 
-// RevocationWorkerUserRepo is the subset of UserRepository needed by the worker.
-type RevocationWorkerUserRepo interface {
-	GetByID(ctx context.Context, id string) (*models.User, error)
+// RevocationConsumer processes revocation events from NATS JetStream.
+type RevocationConsumer struct {
+	groupSvc     TerraformGroupService
+	mappingRepo  RevocationConsumerMappingRepo
+	auditRepo    repositories.AuditLogRepository
+	userRoleRepo repositories.UserRoleRepository
+
+	consumerCtx jetstream.ConsumeContext
+	stopOnce    sync.Once
 }
 
-// RevocationWorker processes revocation tasks from the queue.
-type RevocationWorker struct {
-	revocationRepo repositories.RevocationTaskRepository
-	mappingRepo    RevocationWorkerMappingRepo
-	userRepo       RevocationWorkerUserRepo
-	groupSvc       TerraformGroupService
-	auditRepo      repositories.AuditLogRepository
-	userRoleRepo   repositories.UserRoleRepository
-
-	interval time.Duration
-	stopCh   chan struct{}
-	wg       sync.WaitGroup
-	running  bool
-	mu       sync.Mutex
-}
-
-func NewRevocationWorker(
-	revocationRepo repositories.RevocationTaskRepository,
-	mappingRepo RevocationWorkerMappingRepo,
-	userRepo RevocationWorkerUserRepo,
+func NewRevocationConsumer(
 	groupSvc TerraformGroupService,
+	mappingRepo RevocationConsumerMappingRepo,
 	auditRepo repositories.AuditLogRepository,
 	userRoleRepo repositories.UserRoleRepository,
-) *RevocationWorker {
-	return &RevocationWorker{
-		revocationRepo: revocationRepo,
-		mappingRepo:    mappingRepo,
-		userRepo:       userRepo,
-		groupSvc:       groupSvc,
-		auditRepo:      auditRepo,
-		userRoleRepo:   userRoleRepo,
-		interval:       30 * time.Second,
-		stopCh:         make(chan struct{}),
+) *RevocationConsumer {
+	return &RevocationConsumer{
+		groupSvc:     groupSvc,
+		mappingRepo:  mappingRepo,
+		auditRepo:    auditRepo,
+		userRoleRepo: userRoleRepo,
 	}
 }
 
-func (w *RevocationWorker) Start() {
-	w.mu.Lock()
-	if w.running {
-		w.mu.Unlock()
-		return
-	}
-	w.running = true
-	w.mu.Unlock()
-
-	w.wg.Add(1)
-	go w.run()
-	log.Printf("Revocation worker started (interval: %v)", w.interval)
-}
-
-func (w *RevocationWorker) Stop() {
-	w.mu.Lock()
-	if !w.running {
-		w.mu.Unlock()
-		return
-	}
-	w.running = false
-	w.mu.Unlock()
-
-	close(w.stopCh)
-	w.wg.Wait()
-	log.Println("Revocation worker stopped")
-}
-
-func (w *RevocationWorker) run() {
-	defer w.wg.Done()
-
-	w.processPendingTasks()
-
-	ticker := time.NewTicker(w.interval)
-	defer ticker.Stop()
-
-	for {
-		select {
-		case <-ticker.C:
-			w.processPendingTasks()
-		case <-w.stopCh:
-			return
-		}
-	}
-}
-
-func (w *RevocationWorker) processPendingTasks() {
+func (c *RevocationConsumer) Start(js jetstream.JetStream) error {
 	ctx := context.Background()
 
-	tasks, err := w.revocationRepo.GetActionable(ctx)
+	stream, err := js.CreateOrUpdateStream(ctx, natsconn.RevocationStreamConfig())
 	if err != nil {
-		log.Printf("Error fetching revocation tasks: %v", err)
-		return
+		return fmt.Errorf("create revocation stream: %w", err)
 	}
 
-	if len(tasks) == 0 {
-		return
-	}
-
-	log.Printf("Processing %d revocation tasks", len(tasks))
-
-	for _, task := range tasks {
-		if err := w.processTask(ctx, task); err != nil {
-			log.Printf("Error processing revocation task %s: %v", task.ID, err)
-		}
-	}
-}
-
-func (w *RevocationWorker) processTask(ctx context.Context, task *models.RevocationTask) error {
-	// Mark as processing
-	if err := w.revocationRepo.UpdateStatus(ctx, task.ID, models.RevocationTaskStatusProcessing, nil); err != nil {
-		return fmt.Errorf("failed to mark task as processing: %w", err)
-	}
-
-	// Look up group mapping
-	mapping, err := w.mappingRepo.GetByApplicationRole(ctx, task.ApplicationID, task.RoleID)
+	consumer, err := stream.CreateOrUpdateConsumer(ctx, natsconn.RevocationConsumerConfig())
 	if err != nil {
-		errMsg := fmt.Sprintf("no group mapping found: %v", err)
-		w.revocationRepo.MarkFailed(ctx, task.ID, errMsg, nil)
-		return fmt.Errorf("group mapping lookup failed: %w", err)
+		return fmt.Errorf("create revocation consumer: %w", err)
 	}
 
-	// Look up user
-	user, err := w.userRepo.GetByID(ctx, task.UserID)
+	cctx, err := consumer.Consume(c.messageHandler)
 	if err != nil {
-		errMsg := fmt.Sprintf("user not found: %v", err)
-		w.revocationRepo.MarkFailed(ctx, task.ID, errMsg, nil)
-		return fmt.Errorf("user lookup failed: %w", err)
+		return fmt.Errorf("start consuming: %w", err)
 	}
 
-	// Execute group removal
-	if err := w.groupSvc.RemoveUserFromGroup(ctx, user.Email, mapping.GoogleGroupEmail); err != nil {
-		return w.handleTaskError(ctx, task, err)
-	}
-
-	// Success
-	if err := w.revocationRepo.MarkCompleted(ctx, task.ID); err != nil {
-		log.Printf("Failed to mark revocation task %s as completed: %v", task.ID, err)
-	}
-
-	// Update provisioning status
-	if err := w.userRoleRepo.UpdateProvisioningStatus(ctx, task.UserID, task.RoleID, "revoked"); err != nil {
-		log.Printf("Failed to update provisioning status for user=%s role=%s: %v", task.UserID, task.RoleID, err)
-	}
-
-	// Audit
-	completedAudit := models.NewAuditLog(
-		&task.UserID,
-		models.AuditActionRevocationCompleted,
-		models.ResourceTypeRevocationTask,
-		&task.ID,
-	).WithMetadata(map[string]any{
-		"application_id":     task.ApplicationID,
-		"role_id":            task.RoleID,
-		"user_email":         user.Email,
-		"google_group_email": mapping.GoogleGroupEmail,
-	})
-	if err := w.auditRepo.Create(ctx, completedAudit); err != nil {
-		log.Printf("Failed to create completion audit log: %v", err)
-	}
-
-	log.Printf("Revocation completed: user=%s group=%s", user.Email, mapping.GoogleGroupEmail)
+	c.consumerCtx = cctx
+	log.Println("Revocation consumer started")
 	return nil
 }
 
-func (w *RevocationWorker) handleTaskError(ctx context.Context, task *models.RevocationTask, err error) error {
-	apiErr, ok := err.(*GoogleAPIError)
-
-	nextAttempt := task.Attempts + 1
-	if ok && !apiErr.IsRetryable() {
-		// Permanent failure
-		errMsg := fmt.Sprintf("permanent error: %v", err)
-		w.revocationRepo.MarkFailed(ctx, task.ID, errMsg, nil)
-		w.createFailedAudit(ctx, task, errMsg, nextAttempt)
-		return fmt.Errorf("permanent revocation failure: %w", err)
-	}
-
-	// Retryable failure — exponential backoff: 1min, 5min, 25min
-	backoff := time.Duration(math.Pow(5, float64(task.Attempts))) * time.Minute
-	nextRetry := time.Now().Add(backoff)
-	errMsg := fmt.Sprintf("retryable error (attempt %d/%d): %v", nextAttempt, task.MaxAttempts, err)
-
-	w.revocationRepo.MarkFailed(ctx, task.ID, errMsg, &nextRetry)
-
-	if nextAttempt >= task.MaxAttempts {
-		w.createFailedAudit(ctx, task, errMsg, nextAttempt)
-	}
-
-	return fmt.Errorf("revocation failed, will retry: %w", err)
+func (c *RevocationConsumer) Stop() {
+	c.stopOnce.Do(func() {
+		if c.consumerCtx != nil {
+			c.consumerCtx.Stop()
+		}
+		log.Println("Revocation consumer stopped")
+	})
 }
 
-func (w *RevocationWorker) createFailedAudit(ctx context.Context, task *models.RevocationTask, errMsg string, attempts int) {
+func (c *RevocationConsumer) messageHandler(msg jetstream.Msg) {
+	ctx := context.Background()
+
+	var event models.RevocationEvent
+	if err := json.Unmarshal(msg.Data(), &event); err != nil {
+		log.Printf("Failed to unmarshal revocation event: %v", err)
+		msg.Term() // Don't retry malformed messages
+		return
+	}
+
+	log.Printf("Processing revocation: user=%s app=%s action=%s",
+		event.UserEmail, event.ApplicationID, event.Action)
+
+	if err := c.handleEvent(ctx, event); err != nil {
+		log.Printf("Revocation failed for user=%s: %v", event.UserEmail, err)
+
+		metadata := msg.Metadata()
+		if metadata != nil && int(metadata.NumDelivered) >= natsconn.MaxDeliverAttempts {
+			c.createFailedAudit(ctx, event, err.Error(), int(metadata.NumDelivered))
+			msg.Term()
+			return
+		}
+
+		msg.Nak() // JetStream will redeliver with backoff
+		return
+	}
+
+	msg.Ack()
+}
+
+func (c *RevocationConsumer) handleEvent(ctx context.Context, event models.RevocationEvent) error {
+	mapping, err := c.mappingRepo.GetByApplicationRole(ctx, event.ApplicationID, event.RoleID)
+	if err != nil {
+		return fmt.Errorf("no group mapping for app=%s role=%s: %w", event.ApplicationID, event.RoleID, err)
+	}
+
+	if err := c.groupSvc.RemoveUserFromGroup(ctx, event.UserEmail, mapping.GoogleGroupEmail); err != nil {
+		return err
+	}
+
+	if err := c.userRoleRepo.UpdateProvisioningStatus(ctx, event.UserID, event.RoleID, "revoked"); err != nil {
+		log.Printf("Failed to update provisioning status: %v", err)
+	}
+
+	completedAudit := models.NewAuditLog(
+		&event.UserID,
+		models.AuditActionRevocationCompleted,
+		models.ResourceTypeRevocationTask,
+		&event.RoleID,
+	).WithMetadata(map[string]any{
+		"application_id":     event.ApplicationID,
+		"role_id":            event.RoleID,
+		"user_email":         event.UserEmail,
+		"google_group_email": mapping.GoogleGroupEmail,
+	})
+	if err := c.auditRepo.Create(ctx, completedAudit); err != nil {
+		log.Printf("Failed to create completion audit log: %v", err)
+	}
+
+	log.Printf("Revocation completed: user=%s group=%s", event.UserEmail, mapping.GoogleGroupEmail)
+	return nil
+}
+
+func (c *RevocationConsumer) createFailedAudit(ctx context.Context, event models.RevocationEvent, errMsg string, attempts int) {
 	failedAudit := models.NewAuditLog(
-		&task.UserID,
+		&event.UserID,
 		models.AuditActionRevocationFailed,
 		models.ResourceTypeRevocationTask,
-		&task.ID,
+		&event.RoleID,
 	).WithMetadata(map[string]any{
-		"application_id": task.ApplicationID,
-		"role_id":        task.RoleID,
+		"application_id": event.ApplicationID,
+		"role_id":        event.RoleID,
+		"user_email":     event.UserEmail,
 		"error":          errMsg,
 		"attempts":       attempts,
 	})
-	if err := w.auditRepo.Create(ctx, failedAudit); err != nil {
+	if err := c.auditRepo.Create(ctx, failedAudit); err != nil {
 		log.Printf("Failed to create failure audit log: %v", err)
 	}
-}
-
-func (w *RevocationWorker) SetInterval(d time.Duration) {
-	w.interval = d
 }
 ```
 
 **Step 4: Run tests to verify they pass**
 
-Run: `cd backend && go test ./internal/services/ -run TestRevocationWorker -v`
+Run: `cd backend && go test ./internal/services/ -run TestRevocationConsumer -v`
 Expected: PASS
 
 **Step 5: Commit**
 
 ```bash
-git add backend/internal/services/revocation_worker.go backend/internal/services/revocation_worker_test.go
-git commit -m "feat: add revocation worker with retry and exponential backoff"
+git add backend/internal/services/revocation_consumer.go backend/internal/services/revocation_consumer_test.go
+git commit -m "feat: add NATS JetStream revocation consumer with retry handling"
 ```
 
 ---
 
-### Task 7: Configuration & Main Wiring
+### Task 9: Main Wiring — Connect Everything
 
 **Files:**
-- Modify: `backend/pkg/config/config.go` (add `GOOGLE_GROUP_AUTO_REVOKE`)
-- Modify: `backend/cmd/server/main.go` (wire revocation worker + real group service)
+- Modify: `backend/cmd/server/main.go` (NATS connection, publisher, consumer, Google group service)
+- Modify: `backend/internal/integrations/google/workspace.go` (expose Admin SDK service)
 
-**Step 1: Add config field**
+**Step 1: Expose Admin SDK service from workspace client**
 
-In `backend/pkg/config/config.go`, add to Config struct:
-```go
-	GoogleGroupAutoRevoke bool
-```
+In `backend/internal/integrations/google/workspace.go`, add a getter method:
 
-In the `Load()` function, add:
-```go
-	GoogleGroupAutoRevoke: getEnv("GOOGLE_GROUP_AUTO_REVOKE", "false") == "true",
-```
-
-**Step 2: Wire services in main.go**
-
-Add revocation repository initialization alongside other repos:
-```go
-revocationTaskRepo := repositories.NewRevocationTaskRepository(db)
-```
-
-Set revocation task repo on expiration service:
-```go
-expirationService.SetRevocationTaskRepo(revocationTaskRepo)
-```
-
-Create the revocation worker with the appropriate group service:
-```go
-// Choose group service based on config
-var revocationGroupSvc services.TerraformGroupService
-if cfg.GoogleGroupAutoRevoke && workspaceClient != nil {
-	revocationGroupSvc = services.NewGoogleAdminGroupService(workspaceClient.GetAdminService())
-	log.Println("Revocation worker using real Google Admin SDK for group removal")
-} else {
-	revocationGroupSvc = logOnlyGroupSvc
-	log.Println("Revocation worker using log-only group service")
-}
-
-revocationWorker := services.NewRevocationWorker(
-	revocationTaskRepo,
-	appGroupMappingRepo,
-	userRepo,
-	revocationGroupSvc,
-	auditLogRepo,
-	userRoleRepo,
-)
-```
-
-Start/stop the worker alongside other background services:
-```go
-revocationWorker.Start()
-defer revocationWorker.Stop()
-```
-
-**Step 3: Expose Admin SDK service from workspace client**
-
-Check if `WorkspaceClient` already exposes the admin service. If not, add a getter method to `backend/internal/integrations/google/workspace.go`:
 ```go
 func (c *WorkspaceClient) GetAdminService() *admin.Service {
 	return c.service
 }
 ```
 
-**Step 4: Verify compilation**
+**Step 2: Wire NATS and revocation in main.go**
+
+Add the following after existing service initialization, before the HTTP server starts:
+
+```go
+// NATS connection
+nc, err := natsconn.Connect(cfg.NatsURL)
+if err != nil {
+	log.Printf("NATS connection failed (revocation disabled): %v", err)
+} else {
+	defer nc.Close()
+
+	js, err := jetstream.New(nc)
+	if err != nil {
+		log.Printf("JetStream init failed: %v", err)
+	} else {
+		// Publisher — wire into expiration service
+		revocationPublisher := services.NewNatsRevocationPublisher(js)
+		expirationService.SetRevocationPublisher(revocationPublisher)
+
+		// Consumer — choose group service based on config
+		var revocationGroupSvc services.TerraformGroupService
+		if cfg.GoogleGroupAutoRevoke && workspaceClient != nil {
+			revocationGroupSvc = services.NewGoogleAdminGroupService(workspaceClient.GetAdminService())
+			log.Println("Revocation consumer using real Google Admin SDK")
+		} else {
+			revocationGroupSvc = logOnlyGroupSvc
+			log.Println("Revocation consumer using log-only group service")
+		}
+
+		revocationConsumer := services.NewRevocationConsumer(
+			revocationGroupSvc,
+			appGroupMappingRepo,
+			auditLogRepo,
+			userRoleRepo,
+		)
+		if err := revocationConsumer.Start(js); err != nil {
+			log.Printf("Failed to start revocation consumer: %v", err)
+		} else {
+			defer revocationConsumer.Stop()
+		}
+	}
+}
+```
+
+Add required imports:
+```go
+"github.com/nats-io/nats.go/jetstream"
+"github.com/yourorg/gatekeeper/internal/natsconn"
+```
+
+**Step 3: Verify compilation**
 
 Run: `cd backend && go build ./cmd/server`
 Expected: Compiles successfully
 
-**Step 5: Commit**
+**Step 4: Commit**
 
 ```bash
-git add backend/pkg/config/config.go backend/cmd/server/main.go backend/internal/integrations/google/workspace.go
-git commit -m "feat: wire revocation worker and Google group service into main"
+git add backend/cmd/server/main.go backend/internal/integrations/google/workspace.go
+git commit -m "feat: wire NATS revocation publisher and consumer into main"
 ```
 
 ---
 
-### Task 8: Update Documentation
+### Task 10: Update Documentation
 
 **Files:**
-- Modify: `CLAUDE.md` (update implementation status)
-- Modify: `docs/api-endpoints.md` (if any new endpoints)
+- Modify: `CLAUDE.md` (update implementation status, tech stack, quick start)
+- Modify: `docs/plans/2026-02-25-expiration-revocation-design.md` (note NATS change)
 
-**Step 1: Update CLAUDE.md implementation status**
+**Step 1: Update CLAUDE.md**
 
-In the "Completed & Active" section, update item 11 (Expiration Service):
+In Tech Stack section, add NATS:
 ```
-11. **Expiration & Revocation Service**: Automated access expiration (every 5 min) with event-driven revocation worker (every 30s); new-app access expires with Google Group removal via Admin SDK; role-change access reverts to previous role; retry with exponential backoff (3 attempts)
+**Messaging:** NATS JetStream for event-driven revocation
 ```
 
-Remove "Expiration → Revocation" from the "Next Steps" section since it's now implemented.
+Update Quick Start to include NATS in docker compose step.
+
+In "Completed & Active" section, update item 11:
+```
+11. **Expiration & Revocation**: Automated expiration (every 5 min) with NATS JetStream event-driven revocation; new-app access expires with Google Group removal via Admin SDK; role-change access reverts to previous role; JetStream handles retry with exponential backoff (3 attempts)
+```
+
+Remove "Expiration → Revocation" from "Next Steps".
+
+Add `NATS_URL` and `GOOGLE_GROUP_AUTO_REVOKE` to Configuration Requirements.
 
 **Step 2: Commit**
 
 ```bash
-git add CLAUDE.md
-git commit -m "docs: update implementation status for expiration and revocation"
+git add CLAUDE.md docs/plans/2026-02-25-expiration-revocation-design.md
+git commit -m "docs: update documentation for NATS-based revocation system"
 ```
 
 ---
 
-### Task 9: Integration Verification
+### Task 11: Integration Verification
 
-**Step 1: Start the database**
+**Step 1: Start all services**
 
 Run: `docker compose up -d`
+Expected: PostgreSQL, NATS all start. Verify NATS is running:
+Run: `curl http://localhost:8222/healthz`
+Expected: `{"status":"ok"}`
 
 **Step 2: Run all tests**
 
 Run: `cd backend && go test ./internal/... -v`
 Expected: All tests pass
 
-**Step 3: Start the server and verify migration runs**
+**Step 3: Start the server**
 
 Run: `cd backend && go run ./cmd/server`
-Expected: Server starts, logs show:
+Expected: Server starts with logs:
+- "Connected to NATS at nats://localhost:4222"
 - "Access expiration service started"
-- "Revocation worker started"
-- Migration 000015 runs successfully (revocation_tasks table created)
+- "Revocation consumer started"
+- Migration 000015 runs (expires_at index created)
 
-**Step 4: Verify table exists**
+**Step 4: Verify NATS stream was created**
 
-Run: `docker exec $(docker ps -q --filter "ancestor=postgres:15" --filter "publish=5432") psql -U gatekeeper -d gatekeeper -c "\d revocation_tasks"`
-Expected: Table schema displayed with all columns
+Run: `docker exec $(docker ps -q --filter "ancestor=nats:2.10-alpine") nats stream info REVOCATION --server nats://localhost:4222` (requires nats CLI in container, alternatively check via HTTP monitoring endpoint)
+
+Alternative: `curl http://localhost:8222/jsz` and look for REVOCATION stream.
 
 **Step 5: Commit any final fixes**
 
