@@ -11,8 +11,6 @@ import (
 	"github.com/yourorg/gatekeeper/internal/repositories"
 )
 
-// --- Mocks ---
-
 type mockUserRoleRepo struct{ mock.Mock }
 
 func (m *mockUserRoleRepo) Create(ctx context.Context, ur *models.UserRole) error {
@@ -98,7 +96,20 @@ func (m *mockRevocationPublisher) PublishRevocation(ctx context.Context, event m
 	return m.Called(ctx, event).Error(0)
 }
 
-// --- Tests ---
+func makeTestUserRole() *models.UserRole {
+	now := time.Now()
+	app := &models.Application{ID: "app-1", Name: "TestApp"}
+	role := models.Role{ID: "role-1", Name: "Admin", ApplicationID: "app-1", Application: app}
+	return &models.UserRole{
+		ID:        "ur-1",
+		UserID:    "user-1",
+		RoleID:    "role-1",
+		ExpiresAt: &now,
+		IsActive:  true,
+		Role:      role,
+		User:      models.User{ID: "user-1", Email: "user@example.com"},
+	}
+}
 
 func TestProcessExpiredRole_NewAppAccess_PublishesRevocation(t *testing.T) {
 	userRoleRepo := &mockUserRoleRepo{}
@@ -108,19 +119,7 @@ func TestProcessExpiredRole_NewAppAccess_PublishesRevocation(t *testing.T) {
 
 	svc := NewExpirationService(userRoleRepo, auditRepo, accessEventSvc)
 	svc.SetRevocationPublisher(publisher)
-
-	now := time.Now()
-	app := &models.Application{ID: "app-1", Name: "TestApp"}
-	role := models.Role{ID: "role-1", Name: "Admin", ApplicationID: "app-1", Application: app}
-	userRole := &models.UserRole{
-		ID:        "ur-1",
-		UserID:    "user-1",
-		RoleID:    "role-1",
-		ExpiresAt: &now,
-		IsActive:  true,
-		Role:      role,
-		User:      models.User{ID: "user-1", Email: "user@example.com"},
-	}
+	userRole := makeTestUserRole()
 
 	userRoleRepo.On("DeactivateExpired", mock.Anything, "ur-1").Return(nil)
 	auditRepo.On("Create", mock.Anything, mock.Anything).Return(nil)
@@ -142,19 +141,7 @@ func TestProcessExpiredRole_RoleChange_SkipsRevocation(t *testing.T) {
 
 	svc := NewExpirationService(userRoleRepo, auditRepo, accessEventSvc)
 	svc.SetRevocationPublisher(publisher)
-
-	now := time.Now()
-	app := &models.Application{ID: "app-1", Name: "TestApp"}
-	role := models.Role{ID: "role-1", Name: "Admin", ApplicationID: "app-1", Application: app}
-	userRole := &models.UserRole{
-		ID:        "ur-1",
-		UserID:    "user-1",
-		RoleID:    "role-1",
-		ExpiresAt: &now,
-		IsActive:  true,
-		Role:      role,
-		User:      models.User{ID: "user-1", Email: "user@example.com"},
-	}
+	userRole := makeTestUserRole()
 
 	userRoleRepo.On("DeactivateExpired", mock.Anything, "ur-1").Return(nil)
 	auditRepo.On("Create", mock.Anything, mock.Anything).Return(nil)
@@ -163,4 +150,21 @@ func TestProcessExpiredRole_RoleChange_SkipsRevocation(t *testing.T) {
 	err := svc.processExpiredRole(context.Background(), userRole)
 	assert.NoError(t, err)
 	publisher.AssertNotCalled(t, "PublishRevocation", mock.Anything, mock.Anything)
+}
+
+func TestProcessExpiredRole_NoPublisher_FallsBackToTriggerRevocation(t *testing.T) {
+	userRoleRepo := &mockUserRoleRepo{}
+	auditRepo := &mockAuditRepo{}
+	accessEventSvc := &mockAccessEventSvc{}
+
+	svc := NewExpirationService(userRoleRepo, auditRepo, accessEventSvc)
+	userRole := makeTestUserRole()
+
+	userRoleRepo.On("DeactivateExpired", mock.Anything, "ur-1").Return(nil)
+	auditRepo.On("Create", mock.Anything, mock.Anything).Return(nil)
+	accessEventSvc.On("PublishExpired", mock.Anything, "user-1", "role-1", "app-1").Return(nil)
+
+	err := svc.processExpiredRole(context.Background(), userRole)
+	assert.NoError(t, err)
+	accessEventSvc.AssertCalled(t, "PublishExpired", mock.Anything, "user-1", "role-1", "app-1")
 }
