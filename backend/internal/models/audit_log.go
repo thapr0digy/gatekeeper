@@ -60,6 +60,12 @@ const (
 	AuditActionGroupAccessRevoked       AuditAction = "group.access_revoked"
 	AuditActionGroupAccessExpired       AuditAction = "group.access_expired"
 	AuditActionGroupProvisioningPending AuditAction = "group.provisioning_pending"
+
+	// Revocation actions
+	AuditActionRevocationQueued    AuditAction = "revocation.queued"
+	AuditActionRevocationCompleted AuditAction = "revocation.completed"
+	AuditActionRevocationFailed    AuditAction = "revocation.failed"
+	AuditActionRevocationSkipped   AuditAction = "revocation.skipped"
 )
 
 // ResourceType represents the type of resource being audited.
@@ -74,6 +80,7 @@ const (
 	ResourceTypeWorkspaceRollback ResourceType = "workspace_rollback"
 	ResourceTypeSystem           ResourceType = "system"
 	ResourceTypeGroupMembership  ResourceType = "group_membership"
+	ResourceTypeRevocationTask   ResourceType = "revocation_task"
 )
 
 // AuditLog represents an audit log entry.
