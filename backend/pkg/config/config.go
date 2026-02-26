@@ -58,6 +58,12 @@ type Config struct {
 	WorkspaceGroupDomain           string
 	WorkspaceGroupNamingPattern    string
 
+	// NATS
+	NatsURL string
+
+	// Revocation
+	GoogleGroupAutoRevoke bool
+
 	// CORS
 	CORSAllowedOrigins string
 
@@ -119,6 +125,9 @@ func Load() *Config {
 		WorkspaceAdminGroup:            getEnv("WORKSPACE_ADMIN_GROUP", "gatekeeper-admins"),
 		WorkspaceGroupDomain:           getEnv("WORKSPACE_GROUP_DOMAIN", getEnv("GOOGLE_DOMAIN", "")),
 		WorkspaceGroupNamingPattern:    getEnv("WORKSPACE_GROUP_NAMING_PATTERN", "<app>-<role>"),
+
+		NatsURL:               getEnv("NATS_URL", "nats://localhost:4222"),
+		GoogleGroupAutoRevoke: getEnv("GOOGLE_GROUP_AUTO_REVOKE", "false") == "true",
 
 		CORSAllowedOrigins:      getEnv("CORS_ALLOWED_ORIGINS", "http://localhost:3000"),
 
