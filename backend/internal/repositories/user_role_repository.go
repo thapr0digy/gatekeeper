@@ -2,6 +2,7 @@ package repositories
 
 import (
 	"context"
+	"time"
 
 	"github.com/yourorg/gatekeeper/internal/models"
 	"gorm.io/gorm"
@@ -19,6 +20,7 @@ type UserRoleRepository interface {
 	GetByBaseAssignment(ctx context.Context, baseAssignmentID string) ([]*models.UserRole, error)
 	DeactivateExpired(ctx context.Context, id string) error
 	UpdateProvisioningStatus(ctx context.Context, userID, roleID, status string) error
+	GetActiveCountByUserAndApp(ctx context.Context, userID, appID, excludeRoleID string) (int64, error)
 }
 
 // userRoleRepository implements UserRoleRepository using GORM.
@@ -83,10 +85,15 @@ func (r *userRoleRepository) GetActiveByRole(ctx context.Context, roleID string)
 }
 
 // GetExpired returns all active user roles that have expired.
-// Note: Disabled due to simplified user_roles schema (no expires_at/is_active columns)
 func (r *userRoleRepository) GetExpired(ctx context.Context) ([]*models.UserRole, error) {
-	// Return empty slice since current schema doesn't support expiring roles
-	return []*models.UserRole{}, nil
+	var userRoles []*models.UserRole
+	err := r.db.WithContext(ctx).
+		Where("is_active = ? AND expires_at IS NOT NULL AND expires_at <= ?", true, time.Now()).
+		Preload("User").
+		Preload("Role").
+		Preload("Role.Application").
+		Find(&userRoles).Error
+	return userRoles, err
 }
 
 func (r *userRoleRepository) GetByBaseAssignment(ctx context.Context, baseAssignmentID string) ([]*models.UserRole, error) {
@@ -103,6 +110,18 @@ func (r *userRoleRepository) DeactivateExpired(ctx context.Context, id string) e
 		Model(&models.UserRole{}).
 		Where("id = ?", id).
 		Update("is_active", false).Error
+}
+
+// GetActiveCountByUserAndApp counts active roles a user has in an application, excluding a specific role.
+func (r *userRoleRepository) GetActiveCountByUserAndApp(ctx context.Context, userID, appID, excludeRoleID string) (int64, error) {
+	var count int64
+	err := r.db.WithContext(ctx).
+		Model(&models.UserRole{}).
+		Joins("JOIN roles ON roles.id = user_roles.role_id").
+		Where("user_roles.user_id = ? AND roles.application_id = ? AND user_roles.is_active = ? AND user_roles.role_id != ?",
+			userID, appID, true, excludeRoleID).
+		Count(&count).Error
+	return count, err
 }
 
 // UpdateProvisioningStatus updates the provisioning status for a user-role pair.

@@ -11,11 +11,17 @@ import (
 	"github.com/yourorg/gatekeeper/internal/repositories"
 )
 
+// RevocationPublisher publishes revocation events to the message queue.
+type RevocationPublisher interface {
+	PublishRevocation(ctx context.Context, event models.RevocationEvent) error
+}
+
 // ExpirationService handles automatic expiration of access.
 type ExpirationService struct {
-	userRoleRepo   repositories.UserRoleRepository
-	auditLogRepo   repositories.AuditLogRepository
-	accessEventSvc AccessEventService
+	userRoleRepo        repositories.UserRoleRepository
+	auditLogRepo        repositories.AuditLogRepository
+	accessEventSvc      AccessEventService
+	revocationPublisher RevocationPublisher
 
 	interval time.Duration
 	stopCh   chan struct{}
@@ -37,6 +43,11 @@ func NewExpirationService(
 		interval:       5 * time.Minute,
 		stopCh:         make(chan struct{}),
 	}
+}
+
+// SetRevocationPublisher sets the revocation publisher for NATS-based revocation.
+func (s *ExpirationService) SetRevocationPublisher(pub RevocationPublisher) {
+	s.revocationPublisher = pub
 }
 
 // Start begins the background expiration job.
@@ -116,19 +127,16 @@ func (s *ExpirationService) expireAccess() {
 
 // processExpiredRole handles a single expired user role.
 func (s *ExpirationService) processExpiredRole(ctx context.Context, userRole *models.UserRole) error {
-	// Mark as inactive
 	if err := s.userRoleRepo.DeactivateExpired(ctx, userRole.ID); err != nil {
 		return err
 	}
 
-	// Create audit log
 	metadata := map[string]interface{}{
-		"user_id":        userRole.UserID,
-		"role_id":        userRole.RoleID,
-		"expired_at":     userRole.ExpiresAt,
-		"access_source":  userRole.AccessSource,
+		"user_id":       userRole.UserID,
+		"role_id":       userRole.RoleID,
+		"expired_at":    userRole.ExpiresAt,
+		"access_source": userRole.AccessSource,
 	}
-
 	if userRole.Role.Application != nil {
 		metadata["application_id"] = userRole.Role.ApplicationID
 		metadata["application_name"] = userRole.Role.Application.Name
@@ -140,23 +148,88 @@ func (s *ExpirationService) processExpiredRole(ctx context.Context, userRole *mo
 		models.ResourceTypeRole,
 		&userRole.RoleID,
 	).WithMetadata(metadata)
-
 	if err := s.auditLogRepo.Create(ctx, auditLog); err != nil {
 		log.Printf("Failed to create audit log for expired role %s: %v", userRole.ID, err)
 	}
 
-	// Trigger revocation if applicable
 	if userRole.Role.Application != nil {
-		s.triggerRevocation(ctx, userRole)
+		s.enqueueRevocationIfNeeded(ctx, userRole)
 	}
 
 	log.Printf("Expired access: user=%s role=%s app=%s",
-		userRole.UserID,
-		userRole.Role.Name,
-		userRole.Role.ApplicationID,
-	)
-
+		userRole.UserID, userRole.Role.Name, userRole.Role.ApplicationID)
 	return nil
+}
+
+// enqueueRevocationIfNeeded checks if the user has other active roles in the app
+// and either publishes a revocation event or skips revocation.
+func (s *ExpirationService) enqueueRevocationIfNeeded(ctx context.Context, userRole *models.UserRole) {
+	app := userRole.Role.Application
+	if app == nil {
+		return
+	}
+
+	if s.revocationPublisher == nil {
+		s.triggerRevocation(ctx, userRole)
+		return
+	}
+
+	otherRoleCount, err := s.userRoleRepo.GetActiveCountByUserAndApp(ctx, userRole.UserID, app.ID, userRole.RoleID)
+	if err != nil {
+		log.Printf("Failed to check other roles for user=%s app=%s: %v", userRole.UserID, app.ID, err)
+		return
+	}
+
+	if otherRoleCount > 0 {
+		log.Printf("Skipping revocation: user=%s has %d other active roles in app=%s",
+			userRole.UserID, otherRoleCount, app.Name)
+		skipAudit := models.NewAuditLog(
+			&userRole.UserID,
+			models.AuditActionRevocationSkipped,
+			models.ResourceTypeRevocationTask,
+			&userRole.RoleID,
+		).WithMetadata(map[string]any{
+			"application_id":   app.ID,
+			"application_name": app.Name,
+			"reason":           "user has other active roles in application",
+			"other_role_count": otherRoleCount,
+		})
+		if err := s.auditLogRepo.Create(ctx, skipAudit); err != nil {
+			log.Printf("Failed to create skip audit log: %v", err)
+		}
+		return
+	}
+
+	event := models.RevocationEvent{
+		UserID:        userRole.UserID,
+		RoleID:        userRole.RoleID,
+		ApplicationID: app.ID,
+		UserEmail:     userRole.User.Email,
+		Action:        "remove_group",
+		PublishedAt:   time.Now(),
+	}
+
+	if err := s.revocationPublisher.PublishRevocation(ctx, event); err != nil {
+		log.Printf("Failed to publish revocation event for user=%s app=%s: %v",
+			userRole.UserID, app.ID, err)
+		return
+	}
+
+	queueAudit := models.NewAuditLog(
+		&userRole.UserID,
+		models.AuditActionRevocationQueued,
+		models.ResourceTypeRevocationTask,
+		&userRole.RoleID,
+	).WithMetadata(map[string]any{
+		"application_id":   app.ID,
+		"application_name": app.Name,
+		"role_id":          userRole.RoleID,
+	})
+	if err := s.auditLogRepo.Create(ctx, queueAudit); err != nil {
+		log.Printf("Failed to create queue audit log: %v", err)
+	}
+
+	log.Printf("Published revocation event: user=%s app=%s", userRole.UserID, app.Name)
 }
 
 // triggerRevocation initiates access revocation for the expired role.
