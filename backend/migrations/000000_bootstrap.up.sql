@@ -183,6 +183,7 @@ CREATE INDEX idx_user_roles_active ON user_roles(is_active);
 CREATE INDEX idx_user_roles_access_source ON user_roles(access_source);
 CREATE INDEX idx_user_roles_base_assignment_id ON user_roles(base_assignment_id);
 CREATE INDEX idx_user_roles_provisioning_status ON user_roles(provisioning_status);
+CREATE INDEX idx_user_roles_expires_at ON user_roles(expires_at) WHERE is_active = true AND expires_at IS NOT NULL;
 
 -- Access Requests (with dual approval columns)
 CREATE TABLE access_requests (

@@ -46,6 +46,11 @@ func NewWorkspaceClient(serviceAccountFile, adminEmail, domain string) (*Workspa
 	return &WorkspaceClient{service: svc, domain: domain}, nil
 }
 
+// GetAdminService returns the underlying Admin SDK service for direct API access.
+func (c *WorkspaceClient) GetAdminService() *admin.Service {
+	return c.service
+}
+
 // ListUsers returns all users in the domain.
 func (c *WorkspaceClient) ListUsers(ctx context.Context) ([]*admin.User, error) {
 	var all []*admin.User

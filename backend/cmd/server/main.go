@@ -13,6 +13,8 @@ import (
 	googlews "github.com/yourorg/gatekeeper/internal/integrations/google"
 	"github.com/yourorg/gatekeeper/internal/middleware"
 	"github.com/yourorg/gatekeeper/internal/models"
+	"github.com/nats-io/nats.go/jetstream"
+	"github.com/yourorg/gatekeeper/internal/natsconn"
 	"github.com/yourorg/gatekeeper/internal/repositories"
 	"github.com/yourorg/gatekeeper/internal/services"
 	"github.com/yourorg/gatekeeper/pkg/config"
@@ -172,6 +174,50 @@ func main() {
 
 	// Now wire expiration service with access event service
 	expirationService = services.NewExpirationService(userRoleRepo, auditLogRepo, accessEventService)
+
+	// Wire NATS-based revocation pipeline (optional, controlled by config)
+	var revocationConsumer *services.RevocationConsumer
+	if cfg.NatsURL != "" {
+		nc, err := natsconn.Connect(cfg.NatsURL)
+		if err != nil {
+			log.Printf("Warning: failed to connect to NATS at %s: %v", cfg.NatsURL, err)
+		} else {
+			js, err := jetstream.New(nc)
+			if err != nil {
+				log.Printf("Warning: failed to create JetStream context: %v", err)
+				nc.Close()
+			} else {
+				// Wire revocation publisher into expiration service
+				publisher := services.NewNatsRevocationPublisher(js)
+				expirationService.SetRevocationPublisher(publisher)
+
+				// Choose group service: real Google API or log-only
+				var groupSvc services.TerraformGroupService
+				if cfg.GoogleGroupAutoRevoke && wsClient != nil {
+					groupSvc = services.NewGoogleAdminGroupService(wsClient.GetAdminService())
+					log.Println("Revocation consumer using Google Admin SDK for group removal")
+				} else {
+					groupSvc = logOnlyGroupSvc
+					log.Println("Revocation consumer using log-only group service")
+				}
+
+				revocationConsumer = services.NewRevocationConsumer(
+					groupSvc,
+					appGroupMappingRepo,
+					auditLogRepo,
+					userRoleRepo,
+				)
+
+				if err := revocationConsumer.Start(js); err != nil {
+					log.Printf("Warning: failed to start revocation consumer: %v", err)
+					revocationConsumer = nil
+				}
+
+				// Ensure NATS connection is closed on shutdown
+				defer nc.Close()
+			}
+		}
+	}
 
 	// Workspace services (activated for group-based admin access)
 	workspaceConflictResolutionService := services.NewWorkspaceConflictResolutionService(
@@ -501,6 +547,10 @@ func main() {
 	// Start background services
 	expirationService.Start()
 	defer expirationService.Stop()
+
+	if revocationConsumer != nil {
+		defer revocationConsumer.Stop()
+	}
 
 	// Start terraform sync worker (background job)
 	ctx := context.Background()
