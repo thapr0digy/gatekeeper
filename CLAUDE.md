@@ -15,14 +15,14 @@ Gatekeeper is an access control management platform that integrates with Google 
 - **Google Workspace Group-Based Access Control**: Application roles mapped to Google groups with Terraform-managed membership; admin UI for role-to-group mapping with automatic revocation on group changes
 - **GitHub Integration**: API client for team/org membership management (used by Terraform sync)
 - **Terraform Integration**: Active background sync worker for infrastructure-as-code role management
-- **Expiration Service**: Automated access expiration (runs every 5 minutes)
+- **Expiration & Revocation**: Automated access expiration (every 5 min) with NATS JetStream-based revocation pipeline; smart detection of new-app vs role-change scenarios; Google Admin SDK group removal with retry
 - **Permission Sync**: Workspace group-based admin permissions (hourly background sync + login-time sync)
 - **Audit Logging**: Compliance trail with access history, filtering by action/resource/date/user, and CSV export
 - **Admin Group Scripts UI**: Dynamic gcloud command generation with copy-to-clipboard
 
 ## Tech Stack
 
-**Backend:** Go 1.25 with GORM, PostgreSQL, and RESTful API
+**Backend:** Go 1.25 with GORM, PostgreSQL, NATS JetStream, and RESTful API
 **Frontend:** Next.js 16.1.6 with TypeScript, Tailwind CSS, and **Bun runtime** for optimized performance
 **Database:** PostgreSQL with raw SQL migrations (bootstrap + incremental), array support, and GIN indexes
 **Infrastructure:** Terraform, GitHub Actions
@@ -36,7 +36,7 @@ Both backend and frontend servers are running with the complete three-factor cri
 All commands assume that you are within the project root.
 
 ```bash
-# 1. Start the PostgreSQL Docker container using docker compose
+# 1. Start PostgreSQL and NATS containers using docker compose
 docker compose up
 
 # 2. Start the Backend from project root (Go server on :8080) with PostgreSQL backend
@@ -132,7 +132,7 @@ gatekeeper/
 8. **Audit Logging**: Events logged throughout codebase, paginated viewing (admin sees all, users see own)
 9. **Group-Based Access Control**: Application roles mapped to Google Workspace groups; GCP groups are read-only data sources (IT manages groups directly in Google Workspace); workspace group applications and roles are hidden from user-facing APIs (access requests, dashboard)
 10. **Terraform Integration**: Background sync worker reads terraform outputs; GCP module uses data sources (read-only), GitHub module manages teams via resources; sync auto-creates ApplicationGroupMappings
-11. **Expiration Service**: Background job (every 5 min) auto-expires overdue access and sets pending_remove provisioning status
+11. **Expiration & Revocation Service**: Background job (every 5 min) auto-expires overdue access; publishes revocation events via NATS JetStream when user loses all roles in an app (new-app access); skips revocation when user has other active roles (role change); revocation consumer removes users from Google Workspace groups via Admin SDK with exponential backoff retry (1m/5m/25m); audit trail for queued/completed/failed/skipped revocations
 12. **Permission Sync**: Workspace `gatekeeper-admins` group syncs to System Administrator (hourly + on login)
 13. **GitHub Client**: Team/org membership management API client (used by Terraform sync)
 14. **Google Workspace Core Sync**: Full sync on startup + manual triggers via admin UI; group and member sync to local DB, 10+ active API endpoints
@@ -184,9 +184,9 @@ bun run build    # Production build
 
 ## Next Steps
 
-1. **Expiration → Revocation**: Wire expiration service to actually trigger Terraform/GitHub revocation (currently just logs)
-2. **Rippling HRIS Integration**: Implement HR data sync (currently empty directory)
-3. **Integration Testing**: Test with real Google Workspace data
+1. **Rippling HRIS Integration**: Implement HR data sync (currently empty directory)
+2. **Integration Testing**: Test with real Google Workspace data
+3. **Revocation Monitoring Dashboard**: Admin UI for viewing revocation queue status and failed events
 
 ## Implementation Patterns
 
@@ -207,4 +207,8 @@ bun run build    # Production build
 GOOGLE_SERVICE_ACCOUNT_FILE=/path/to/service-account.json
 GOOGLE_ADMIN_EMAIL=admin@yourdomain.com
 GOOGLE_DOMAIN=yourdomain.com
+
+# NATS (auto-revocation pipeline)
+NATS_URL=nats://localhost:4222          # Empty to disable NATS
+GOOGLE_GROUP_AUTO_REVOKE=false          # Set true to enable real Google group removal
 ```
