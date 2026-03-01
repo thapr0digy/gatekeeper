@@ -223,7 +223,7 @@ terraform apply   # Create teams in GitHub
 ```bash
 curl -X POST \
   -H "Authorization: Bearer $ADMIN_TOKEN" \
-  http://localhost:8080/api/v1/admin/terraform/sync
+  http://localhost:8080/api/v1/admin/integrations/sync
 ```
 
 #### 4. Verify Sync
@@ -231,7 +231,7 @@ curl -X POST \
 Check that roles appear in Gatekeeper:
 ```bash
 curl -H "Authorization: Bearer $ADMIN_TOKEN" \
-  http://localhost:8080/api/v1/admin/terraform/sync/status
+  http://localhost:8080/api/v1/admin/integrations/sync/status
 ```
 
 ### Managing Access Requests
@@ -247,7 +247,7 @@ Once teams are synced to Gatekeeper:
 
 #### View Sync Status
 ```bash
-GET /api/v1/admin/terraform/sync/status
+GET /api/v1/admin/integrations/sync/status
 ```
 
 Response includes:
@@ -258,12 +258,12 @@ Response includes:
 
 #### View Detailed Operation History
 ```bash
-GET /api/v1/admin/terraform/operations?limit=20
+GET /api/v1/admin/integrations/operations?limit=20
 ```
 
 #### View Synced Resources
 ```bash
-GET /api/v1/admin/terraform/resources?provider=github&resource_type=team
+GET /api/v1/admin/integrations/resources?provider=github&resource_type=team
 ```
 
 ## API Reference
@@ -272,7 +272,7 @@ All terraform sync endpoints require admin privileges.
 
 ### Sync Management
 
-#### `POST /api/v1/admin/terraform/sync`
+#### `POST /api/v1/admin/integrations/sync`
 Trigger manual terraform sync operation.
 
 **Response**:
@@ -291,7 +291,7 @@ Trigger manual terraform sync operation.
 }
 ```
 
-#### `GET /api/v1/admin/terraform/sync/status`
+#### `GET /api/v1/admin/integrations/sync/status`
 Get current sync status and worker information.
 
 **Response**:
@@ -319,20 +319,20 @@ Get current sync status and worker information.
 
 ### Resource Inspection
 
-#### `GET /api/v1/admin/terraform/resources`
+#### `GET /api/v1/admin/integrations/resources`
 List terraform resources with optional filtering.
 
 **Query Parameters**:
 - `provider` - Filter by provider (github, google_workspace)
 - `resource_type` - Filter by resource type (team, group, repository)
 
-#### `GET /api/v1/admin/terraform/operations`
+#### `GET /api/v1/admin/integrations/operations`
 List terraform sync operations with pagination.
 
 **Query Parameters**:
 - `limit` - Number of operations to return (max 100)
 
-#### `GET /api/v1/admin/terraform/operations/{id}`
+#### `GET /api/v1/admin/integrations/operations/{id}`
 Get detailed information about a specific sync operation.
 
 ## Sync Behavior Details
@@ -388,10 +388,10 @@ Get detailed information about a specific sync operation.
 ### Common Issues
 
 #### Sync Not Running
-**Symptoms**: No recent operations in `/admin/terraform/operations`
+**Symptoms**: No recent operations in `/admin/integrations/operations`
 
 **Solutions**:
-1. Check worker status: `GET /api/v1/admin/terraform/sync/status`
+1. Check worker status: `GET /api/v1/admin/integrations/sync/status`
 2. Verify environment variables are set
 3. Check application logs for startup errors
 
@@ -407,8 +407,8 @@ Get detailed information about a specific sync operation.
 **Symptoms**: Teams exist in GitHub but not in Gatekeeper roles
 
 **Solutions**:
-1. Trigger manual sync: `POST /api/v1/admin/terraform/sync`
-2. Check sync operation errors: `GET /api/v1/admin/terraform/operations`
+1. Trigger manual sync: `POST /api/v1/admin/integrations/sync`
+2. Check sync operation errors: `GET /api/v1/admin/integrations/operations`
 3. Verify terraform output format matches expected schema
 
 #### Permission Errors
@@ -450,12 +450,12 @@ WHERE terraform_key IS NOT NULL;
 ```bash
 # Test sync service availability
 curl -H "Authorization: Bearer $ADMIN_TOKEN" \
-  http://localhost:8080/api/v1/admin/terraform/sync/status
+  http://localhost:8080/api/v1/admin/integrations/sync/status
 
 # Test manual sync
 curl -X POST \
   -H "Authorization: Bearer $ADMIN_TOKEN" \
-  http://localhost:8080/api/v1/admin/terraform/sync
+  http://localhost:8080/api/v1/admin/integrations/sync
 ```
 
 ## Security Considerations

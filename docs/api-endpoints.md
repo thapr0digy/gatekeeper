@@ -1102,38 +1102,74 @@ Receives webhook calls from CI pipelines (e.g., after `terraform apply`) to trig
 X-Webhook-Secret: <shared-secret>
 ```
 
-**Request Body:**
+**Request Body:** Raw `terraform output -json` content:
 ```json
 {
-  "provider": "terraform",
-  "run_id": "run-abc123",
-  "status": "applied"
+  "github_teams": {
+    "value": {
+      "backend-developers": {
+        "id": "123456",
+        "name": "backend-developers",
+        "description": "Backend Development Team",
+        "external_id": "123456",
+        "terraform_key": "backend-developers"
+      }
+    }
+  }
 }
 ```
 
 **Authentication:** Shared secret via `X-Webhook-Secret` header (configured by `TERRAFORM_WEBHOOK_SECRET` env var)
 
+**Response:**
+```json
+{
+  "status": "completed",
+  "operation_id": "uuid",
+  "duration": "2.5s",
+  "resources_created": 1,
+  "resources_updated": 0,
+  "resources_deleted": 0,
+  "roles_created": 1,
+  "roles_updated": 0,
+  "errors": []
+}
+```
+
 ### Get Integration Health Status
 ```http
 GET /api/v1/admin/integrations/status
 ```
-Returns health and connectivity status for each configured integration provider (Terraform, GitHub, Google Workspace).
+Returns per-provider health status aggregated from terraform resources and sync operations.
 
 **Authentication:** Required (Admin only)
 
 **Response:**
 ```json
 {
-  "data": {
-    "providers": [
-      {
-        "name": "terraform",
-        "status": "healthy",
-        "last_sync_at": "2026-03-01T12:00:00Z",
-        "error": null
-      }
-    ]
-  }
+  "integrations": [
+    {
+      "provider": "github",
+      "label": "GitHub",
+      "status": "in_sync",
+      "resource_count": 3,
+      "last_sync_at": "2026-03-01T12:00:00Z"
+    },
+    {
+      "provider": "google_workspace",
+      "label": "Google Workspace",
+      "status": "in_sync",
+      "resource_count": 5,
+      "last_sync_at": "2026-03-01T11:45:00Z"
+    }
+  ],
+  "last_operation": {
+    "id": "uuid",
+    "status": "completed",
+    "started_at": "2026-03-01T12:00:00Z",
+    "triggered_by": "webhook"
+  },
+  "worker_running": true
 }
 ```
 

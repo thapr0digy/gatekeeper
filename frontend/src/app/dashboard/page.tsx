@@ -243,11 +243,14 @@ export default function DashboardPage() {
                   <p className="text-sm text-slate-500 mt-1">
                     {integrationStatus.integrations.length} integration{integrationStatus.integrations.length !== 1 ? "s" : ""} &middot; {getIntegrationSummary()}
                   </p>
-                  {getLatestSyncTime() && (
-                    <p className="text-xs text-slate-400 mt-1">
-                      Last sync: {getLatestSyncTime()}
-                    </p>
-                  )}
+                  {(() => {
+                    const latestSync = getLatestSyncTime();
+                    return latestSync ? (
+                      <p className="text-xs text-slate-400 mt-1">
+                        Last sync: {latestSync}
+                      </p>
+                    ) : null;
+                  })()}
                 </div>
                 <Button variant="ghost" size="sm" asChild>
                   <Link href="/admin/integrations/sync">View</Link>

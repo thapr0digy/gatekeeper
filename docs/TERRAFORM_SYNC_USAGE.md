@@ -63,12 +63,12 @@ Check sync status via API:
 ```bash
 # Get sync status (requires admin token)
 curl -H "Authorization: Bearer $ADMIN_TOKEN" \
-     http://localhost:8080/api/v1/admin/terraform/sync/status
+     http://localhost:8080/api/v1/admin/integrations/sync/status
 
 # Trigger manual sync
 curl -X POST \
      -H "Authorization: Bearer $ADMIN_TOKEN" \
-     http://localhost:8080/api/v1/admin/terraform/sync
+     http://localhost:8080/api/v1/admin/integrations/sync
 ```
 
 ## Adding New Teams
@@ -111,7 +111,7 @@ The sync happens automatically every 5 minutes, or trigger manually:
 ```bash
 curl -X POST \
      -H "Authorization: Bearer $ADMIN_TOKEN" \
-     http://localhost:8080/api/v1/admin/terraform/sync
+     http://localhost:8080/api/v1/admin/integrations/sync
 ```
 
 ### 4. Verify in Gatekeeper
@@ -145,11 +145,11 @@ curl -X POST \
 
 All terraform sync endpoints require admin privileges:
 
-- `POST /api/v1/admin/terraform/sync` - Trigger manual sync
-- `GET /api/v1/admin/terraform/sync/status` - Get sync status and resources
-- `GET /api/v1/admin/terraform/resources` - List terraform resources
-- `GET /api/v1/admin/terraform/operations` - List sync operations
-- `GET /api/v1/admin/terraform/operations/{id}` - Get operation details
+- `POST /api/v1/admin/integrations/sync` - Trigger manual sync
+- `GET /api/v1/admin/integrations/sync/status` - Get sync status and resources
+- `GET /api/v1/admin/integrations/resources` - List terraform resources
+- `GET /api/v1/admin/integrations/operations` - List sync operations
+- `GET /api/v1/admin/integrations/operations/{id}` - Get operation details
 
 ## Troubleshooting
 
@@ -173,7 +173,7 @@ If sync gets out of sync, trigger a full resync:
 ```bash
 curl -X POST \
      -H "Authorization: Bearer $ADMIN_TOKEN" \
-     http://localhost:8080/api/v1/admin/terraform/sync
+     http://localhost:8080/api/v1/admin/integrations/sync
 ```
 
 ### Database Inspection

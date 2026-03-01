@@ -50,7 +50,7 @@ func NewTerraformSyncHandler(
 }
 
 // TriggerSync manually triggers a terraform sync operation.
-// POST /api/v1/admin/terraform/sync
+// POST /api/v1/admin/integrations/sync
 func (h *TerraformSyncHandler) TriggerSync(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 
@@ -95,7 +95,7 @@ func (h *TerraformSyncHandler) TriggerSync(w http.ResponseWriter, r *http.Reques
 }
 
 // GetSyncStatus returns the current terraform sync status.
-// GET /api/v1/admin/terraform/sync/status
+// GET /api/v1/admin/integrations/sync/status
 func (h *TerraformSyncHandler) GetSyncStatus(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 
@@ -171,7 +171,7 @@ func (h *TerraformSyncHandler) GetSyncStatus(w http.ResponseWriter, r *http.Requ
 }
 
 // ListResources lists terraform resources with optional filtering.
-// GET /api/v1/admin/terraform/resources?provider=github&resource_type=team
+// GET /api/v1/admin/integrations/resources?provider=github&resource_type=team
 func (h *TerraformSyncHandler) ListResources(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 
@@ -225,7 +225,7 @@ func (h *TerraformSyncHandler) ListResources(w http.ResponseWriter, r *http.Requ
 }
 
 // ListOperations lists terraform sync operations with pagination.
-// GET /api/v1/admin/terraform/operations?limit=20
+// GET /api/v1/admin/integrations/operations?limit=20
 func (h *TerraformSyncHandler) ListOperations(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 
@@ -274,7 +274,7 @@ func (h *TerraformSyncHandler) ListOperations(w http.ResponseWriter, r *http.Req
 }
 
 // GetOperation gets details for a specific terraform sync operation.
-// GET /api/v1/admin/terraform/operations/{id}
+// GET /api/v1/admin/integrations/operations/{id}
 func (h *TerraformSyncHandler) GetOperation(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 
@@ -413,12 +413,12 @@ func (h *TerraformSyncHandler) GetIntegrationStatus(w http.ResponseWriter, r *ht
 			Provider:      provider,
 			Label:         label,
 			ResourceCount: count,
-			Status:        "unknown",
+			Status:        "no_data",
 		}
 
 		latestOp, err := h.syncOperationRepo.GetLatestByProvider(ctx, provider)
 		if err == nil && latestOp != nil {
-			entry.Status = latestOp.Status
+			entry.Status = mapOperationStatus(latestOp.Status)
 			if latestOp.CompletedAt != nil {
 				entry.LastSyncAt = latestOp.CompletedAt.Format("2006-01-02T15:04:05Z07:00")
 			} else {
@@ -444,13 +444,28 @@ func (h *TerraformSyncHandler) GetIntegrationStatus(w http.ResponseWriter, r *ht
 	responseData := map[string]any{
 		"integrations":   integrations,
 		"last_operation":  lastOperation,
-		"worker_running": h.syncWorker.IsRunning(),
+		"worker_running": h.syncWorker != nil && h.syncWorker.IsRunning(),
 	}
 
 	response.JSON(w, http.StatusOK, responseData)
 }
 
 // Helper functions
+
+// mapOperationStatus converts raw DB operation statuses to the integration
+// status enum expected by the frontend: in_sync, error, drift, no_data.
+func mapOperationStatus(opStatus string) string {
+	switch opStatus {
+	case "completed":
+		return "in_sync"
+	case "failed":
+		return "error"
+	case "running", "pending":
+		return "in_sync"
+	default:
+		return "no_data"
+	}
+}
 
 func getUserIDFromContext(r *http.Request) string {
 	if userID := r.Context().Value("user_id"); userID != nil {
