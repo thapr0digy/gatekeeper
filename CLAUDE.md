@@ -143,14 +143,16 @@ gatekeeper/
 18. **Delta Sync**: Incremental sync with state tracking and efficiency metrics
 19. **Auto-Provisioning**: Group-to-application mappings, provisioning rules, jobs, and events
 
-20. **Workspace Frontend Pages**: Three admin-only pages (`/admin/workspace/groups`, `/admin/workspace/org-units`, `/admin/workspace/sync`) with API client and sidebar navigation
+20. **Workspace Frontend Pages**: Three admin-only pages (`/admin/workspace/groups`, `/admin/workspace/org-units`, `/admin/integrations/sync`) with API client and sidebar navigation
 21. **Role Group Mapping UI**: Admin UI on applications page to create/edit roles with Google Workspace group assignments; changing a role's group automatically revokes all active user_roles for that role; group badges displayed on role cards
 
 22. **Audit Log Enhancements**: Filtering by action, resource type, date range, and user; server-side CSV export with 10k row limit; filter bar UI with Apply/Clear controls
 
+23. **Integration Sync Redesign**: Terraform CI webhook for sync, unified sync page at `/admin/integrations/sync` with multi-provider health dashboard; Settings integrations section removed; routes migrated from `/admin/terraform/*` to `/admin/integrations/*`
+
 **Planned**
-23. **Rippling HRIS Integration**: HR data sync (not implemented — empty directory)
-24. **Advanced Features**: Role inheritance, temporary access, emergency overrides
+24. **Rippling HRIS Integration**: HR data sync (not implemented — empty directory)
+25. **Advanced Features**: Role inheritance, temporary access, emergency overrides
 
 ## Current Features & Usage
 
@@ -211,4 +213,7 @@ GOOGLE_DOMAIN=yourdomain.com
 # NATS (auto-revocation pipeline)
 NATS_URL=nats://localhost:4222          # Empty to disable NATS
 GOOGLE_GROUP_AUTO_REVOKE=false          # Set true to enable real Google group removal
+
+# Integration sync webhook
+TERRAFORM_WEBHOOK_SECRET=your-shared-secret  # Authenticates CI webhook calls
 ```

@@ -1071,6 +1071,103 @@ Returns dynamically generated gcloud commands for managing Google Workspace acce
 - `verify` - gcloud commands to check that all required groups exist
 - `rollback` - Emergency script to remove all members from access groups
 
+## Integration Sync API
+
+Integration sync endpoints manage Terraform and infrastructure provider synchronization. These routes replace the previous `/admin/terraform/*` endpoints.
+
+### Trigger Sync
+```http
+POST /api/v1/admin/integrations/sync
+```
+Triggers a manual synchronization of all configured integration providers.
+
+**Authentication:** Required (Admin only)
+
+### Get Sync Status
+```http
+GET /api/v1/admin/integrations/sync/status
+```
+Retrieves the current status of integration synchronization operations.
+
+**Authentication:** Required (Admin only)
+
+### CI Webhook
+```http
+POST /api/v1/admin/integrations/sync/webhook
+```
+Receives webhook calls from CI pipelines (e.g., after `terraform apply`) to trigger an automatic sync. Authenticated via shared secret rather than JWT.
+
+**Headers:**
+```
+X-Webhook-Secret: <shared-secret>
+```
+
+**Request Body:**
+```json
+{
+  "provider": "terraform",
+  "run_id": "run-abc123",
+  "status": "applied"
+}
+```
+
+**Authentication:** Shared secret via `X-Webhook-Secret` header (configured by `TERRAFORM_WEBHOOK_SECRET` env var)
+
+### Get Integration Health Status
+```http
+GET /api/v1/admin/integrations/status
+```
+Returns health and connectivity status for each configured integration provider (Terraform, GitHub, Google Workspace).
+
+**Authentication:** Required (Admin only)
+
+**Response:**
+```json
+{
+  "data": {
+    "providers": [
+      {
+        "name": "terraform",
+        "status": "healthy",
+        "last_sync_at": "2026-03-01T12:00:00Z",
+        "error": null
+      }
+    ]
+  }
+}
+```
+
+### List Resources
+```http
+GET /api/v1/admin/integrations/resources
+```
+Lists all tracked integration resources across providers.
+
+**Authentication:** Required (Admin only)
+
+**Query Parameters:**
+- `provider` (optional) — Filter by provider (e.g., `github`, `gcp`)
+- `resource_type` (optional) — Filter by resource type (e.g., `team`)
+
+### List Operations
+```http
+GET /api/v1/admin/integrations/operations
+```
+Lists sync operations with pagination.
+
+**Authentication:** Required (Admin only)
+
+**Query Parameters:**
+- `limit` (optional) — Number of results (default: 20)
+
+### Get Operation
+```http
+GET /api/v1/admin/integrations/operations/{id}
+```
+Retrieves details for a specific sync operation.
+
+**Authentication:** Required (Admin only)
+
 ## Audit Logs API
 
 ### List Audit Logs
