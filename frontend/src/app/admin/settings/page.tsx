@@ -14,12 +14,8 @@ import {
 import { Badge } from "@/components/ui/badge";
 import { Separator } from "@/components/ui/separator";
 import {
-  Globe,
   KeyRound,
   RefreshCw,
-  Shield,
-  Users,
-  GitBranch,
 } from "lucide-react";
 
 interface SettingSectionProps {
@@ -96,7 +92,7 @@ export default function AdminSettingsPage() {
             System Settings
           </h1>
           <p className="text-sm text-slate-500">
-            Configure integrations, authentication, and platform behavior
+            Configure authentication and platform behavior
           </p>
         </div>
 
@@ -121,45 +117,6 @@ export default function AdminSettingsPage() {
               </div>
             </dl>
           </SettingSection>
-        </div>
-
-        <Separator />
-
-        <div className="space-y-4">
-          <h2 className="text-sm font-medium uppercase tracking-wider text-slate-400">
-            Integrations
-          </h2>
-
-          <SettingSection
-            icon={<Globe className="h-5 w-5" />}
-            title="Google Workspace Sync"
-            description="Synchronize organizational data, groups, and user directory from Google Workspace."
-            status="not_configured"
-          >
-            <p className="text-sm text-slate-500">
-              Requires a Google service account with domain-wide delegation.
-              Configure <code className="text-xs bg-slate-100 px-1.5 py-0.5 rounded font-mono">GOOGLE_SERVICE_ACCOUNT_FILE</code> and <code className="text-xs bg-slate-100 px-1.5 py-0.5 rounded font-mono">GOOGLE_ADMIN_EMAIL</code> environment variables to enable.
-            </p>
-          </SettingSection>
-
-          <SettingSection
-            icon={<GitBranch className="h-5 w-5" />}
-            title="GitHub Integration"
-            description="Manage GitHub organization access and automate team membership based on application roles."
-            status="not_configured"
-          >
-            <p className="text-sm text-slate-500">
-              Connect a GitHub organization to enable automated access provisioning and revocation.
-            </p>
-          </SettingSection>
-
-          <SettingSection
-            icon={<Users className="h-5 w-5" />}
-            title="Rippling HRIS"
-            description="Sync employee data, org hierarchy, and employment status from Rippling."
-            status="coming_soon"
-          />
-
         </div>
 
         <Separator />
