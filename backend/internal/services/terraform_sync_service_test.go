@@ -84,6 +84,9 @@ func (m *mockSyncOperationRepo) Update(_ context.Context, op *models.TerraformSy
 func (m *mockSyncOperationRepo) GetLatest(_ context.Context, provider *string) (*models.TerraformSyncOperation, error) {
 	return nil, nil
 }
+func (m *mockSyncOperationRepo) GetLatestByProvider(_ context.Context, provider string) (*models.TerraformSyncOperation, error) {
+	return nil, nil
+}
 func (m *mockSyncOperationRepo) List(_ context.Context, limit int) ([]*models.TerraformSyncOperation, error) {
 	return nil, nil
 }

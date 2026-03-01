@@ -35,6 +35,7 @@ type TerraformSyncOperationRepository interface {
 	GetByID(ctx context.Context, id string) (*models.TerraformSyncOperation, error)
 	Update(ctx context.Context, operation *models.TerraformSyncOperation) error
 	GetLatest(ctx context.Context, provider *string) (*models.TerraformSyncOperation, error)
+	GetLatestByProvider(ctx context.Context, provider string) (*models.TerraformSyncOperation, error)
 	List(ctx context.Context, limit int) ([]*models.TerraformSyncOperation, error)
 }
 
@@ -206,6 +207,18 @@ func (r *terraformSyncOperationRepository) GetLatest(ctx context.Context, provid
 	err := query.Order("started_at DESC").First(&operation).Error
 	if err != nil {
 		return nil, err
+	}
+	return &operation, nil
+}
+
+func (r *terraformSyncOperationRepository) GetLatestByProvider(ctx context.Context, provider string) (*models.TerraformSyncOperation, error) {
+	var operation models.TerraformSyncOperation
+	result := r.db.WithContext(ctx).
+		Where("provider = ?", provider).
+		Order("started_at DESC").
+		First(&operation)
+	if result.Error != nil {
+		return nil, result.Error
 	}
 	return &operation, nil
 }
