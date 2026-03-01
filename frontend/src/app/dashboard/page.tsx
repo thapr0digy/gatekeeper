@@ -3,10 +3,11 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { FileText, Clock, Zap } from "lucide-react";
+import { formatDistanceToNow } from "date-fns";
 import { ProtectedLayout } from "@/components/protected-layout";
 import { useAuth } from "@/lib/auth-context";
-import { getMyAccessRequests, getPendingApprovals, getMyRoles } from "@/lib/api";
-import { AccessRequest, Role } from "@/lib/types";
+import { getMyAccessRequests, getPendingApprovals, getMyRoles, getIntegrationStatus } from "@/lib/api";
+import { AccessRequest, Role, IntegrationStatusResponse } from "@/lib/types";
 import { Card, CardHeader, CardContent, CardTitle, CardDescription } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import {
@@ -74,26 +75,65 @@ export default function DashboardPage() {
   const [myRequests, setMyRequests] = useState<AccessRequest[]>([]);
   const [pendingApprovals, setPendingApprovals] = useState<AccessRequest[]>([]);
   const [myRoles, setMyRoles] = useState<Role[]>([]);
+  const [integrationStatus, setIntegrationStatus] = useState<IntegrationStatusResponse | null>(null);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
     async function fetchData() {
-      const [requestsRes, approvalsRes, rolesRes] = await Promise.all([
+      const promises: Promise<unknown>[] = [
         getMyAccessRequests(),
         getPendingApprovals(),
         getMyRoles(),
-      ]);
+      ];
+
+      if (user?.is_admin) {
+        promises.push(getIntegrationStatus());
+      }
+
+      const results = await Promise.all(promises);
+
+      const [requestsRes, approvalsRes, rolesRes] = results as [
+        Awaited<ReturnType<typeof getMyAccessRequests>>,
+        Awaited<ReturnType<typeof getPendingApprovals>>,
+        Awaited<ReturnType<typeof getMyRoles>>,
+      ];
 
       if (requestsRes.data) setMyRequests(requestsRes.data);
       if (approvalsRes.data) setPendingApprovals(approvalsRes.data);
       if (rolesRes.data) setMyRoles(rolesRes.data);
+
+      if (user?.is_admin && results[3]) {
+        const integrationRes = results[3] as Awaited<ReturnType<typeof getIntegrationStatus>>;
+        if (integrationRes.data) setIntegrationStatus(integrationRes.data);
+      }
+
       setLoading(false);
     }
     fetchData();
-  }, []);
+  }, [user?.is_admin]);
 
   const pendingCount = myRequests.filter((r) => r.status === "pending").length;
   const approvedCount = myRequests.filter((r) => r.status === "approved").length;
+
+  function getIntegrationSummary(): string {
+    if (!integrationStatus?.integrations?.length) return "No integrations configured";
+    const integrations = integrationStatus.integrations;
+    const errorCount = integrations.filter((i) => i.status === "error").length;
+    if (errorCount > 0) return `${errorCount} with errors`;
+    const driftCount = integrations.filter((i) => i.status === "drift").length;
+    if (driftCount > 0) return `${driftCount} with drift`;
+    return "All in sync";
+  }
+
+  function getLatestSyncTime(): string | null {
+    if (!integrationStatus?.integrations?.length) return null;
+    const syncTimes = integrationStatus.integrations
+      .map((i) => i.last_sync_at)
+      .filter(Boolean) as string[];
+    if (syncTimes.length === 0) return null;
+    const latest = syncTimes.sort().reverse()[0];
+    return formatDistanceToNow(new Date(latest), { addSuffix: true });
+  }
 
   return (
     <ProtectedLayout>
@@ -190,6 +230,32 @@ export default function DashboardPage() {
             </>
           )}
         </div>
+
+        {/* Integration Sync (Admin Only) */}
+        {user?.is_admin && integrationStatus && (
+          <Card>
+            <CardContent className="pt-6">
+              <div className="flex items-start justify-between">
+                <div>
+                  <p className="text-sm font-medium text-slate-900">
+                    Integration Sync
+                  </p>
+                  <p className="text-sm text-slate-500 mt-1">
+                    {integrationStatus.integrations.length} integration{integrationStatus.integrations.length !== 1 ? "s" : ""} &middot; {getIntegrationSummary()}
+                  </p>
+                  {getLatestSyncTime() && (
+                    <p className="text-xs text-slate-400 mt-1">
+                      Last sync: {getLatestSyncTime()}
+                    </p>
+                  )}
+                </div>
+                <Button variant="ghost" size="sm" asChild>
+                  <Link href="/admin/integrations/sync">View</Link>
+                </Button>
+              </div>
+            </CardContent>
+          </Card>
+        )}
 
         {/* My Current Access */}
         <Card>
