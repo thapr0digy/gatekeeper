@@ -57,7 +57,7 @@ const mainNavItems: NavItem[] = [
 const adminNavItems: NavItem[] = [
   { label: "Workspace Groups", href: "/admin/workspace/groups", icon: Users },
   { label: "Org Structure", href: "/admin/workspace/org-units", icon: Network },
-  { label: "Sync Status", href: "/admin/workspace/sync", icon: RefreshCw },
+  { label: "Integration Sync", href: "/admin/integrations/sync", icon: RefreshCw },
   { label: "Group Scripts", href: "/admin/group-scripts", icon: Terminal },
   { label: "Settings", href: "/admin/settings", icon: Settings },
 ];
