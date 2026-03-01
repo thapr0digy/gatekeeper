@@ -1,6 +1,8 @@
 package handlers
 
 import (
+	"crypto/subtle"
+	"encoding/json"
 	"fmt"
 	"log/slog"
 	"net/http"
@@ -16,11 +18,12 @@ import (
 
 // TerraformSyncHandler handles terraform sync API endpoints.
 type TerraformSyncHandler struct {
-	syncService        *services.TerraformSyncService
-	syncWorker         *services.TerraformSyncWorker
-	syncOperationRepo  repositories.TerraformSyncOperationRepository
+	syncService           *services.TerraformSyncService
+	syncWorker            *services.TerraformSyncWorker
+	syncOperationRepo     repositories.TerraformSyncOperationRepository
 	terraformResourceRepo repositories.TerraformResourceRepository
-	logger             *slog.Logger
+	webhookSecret         string
+	logger                *slog.Logger
 }
 
 // NewTerraformSyncHandler creates a new TerraformSyncHandler.
@@ -29,6 +32,7 @@ func NewTerraformSyncHandler(
 	syncWorker *services.TerraformSyncWorker,
 	syncOperationRepo repositories.TerraformSyncOperationRepository,
 	terraformResourceRepo repositories.TerraformResourceRepository,
+	webhookSecret string,
 	logger *slog.Logger,
 ) *TerraformSyncHandler {
 	if logger == nil {
@@ -40,6 +44,7 @@ func NewTerraformSyncHandler(
 		syncWorker:            syncWorker,
 		syncOperationRepo:     syncOperationRepo,
 		terraformResourceRepo: terraformResourceRepo,
+		webhookSecret:         webhookSecret,
 		logger:                logger,
 	}
 }
@@ -311,6 +316,138 @@ func (h *TerraformSyncHandler) GetOperation(w http.ResponseWriter, r *http.Reque
 	}
 
 	response.JSON(w, http.StatusOK, formattedOperation)
+}
+
+// WebhookSync receives terraform outputs from CI pipelines and triggers a sync.
+// POST /api/v1/admin/integrations/sync/webhook
+func (h *TerraformSyncHandler) WebhookSync(w http.ResponseWriter, r *http.Request) {
+	if h.webhookSecret == "" {
+		response.Forbidden(w, "Webhook not configured")
+		return
+	}
+
+	providedSecret := r.Header.Get("X-Webhook-Secret")
+	if subtle.ConstantTimeCompare([]byte(providedSecret), []byte(h.webhookSecret)) != 1 {
+		response.Unauthorized(w, "Invalid webhook secret")
+		return
+	}
+
+	var outputs map[string]any
+	if err := json.NewDecoder(r.Body).Decode(&outputs); err != nil {
+		response.BadRequest(w, fmt.Sprintf("Invalid JSON body: %v", err))
+		return
+	}
+
+	h.logger.Info("Webhook terraform sync triggered",
+		"remote_addr", r.RemoteAddr,
+		"user_agent", r.UserAgent())
+
+	result, err := h.syncService.SyncFromOutputs(r.Context(), outputs, "webhook")
+	if err != nil {
+		h.logger.Error("Webhook terraform sync failed", "error", err)
+		response.InternalServerError(w, fmt.Sprintf("Sync failed: %v", err))
+		return
+	}
+
+	responseData := map[string]any{
+		"status":            "completed",
+		"operation_id":      result.Operation.ID,
+		"duration":          result.Duration.String(),
+		"resources_created": result.ResourcesCreated,
+		"resources_updated": result.ResourcesUpdated,
+		"resources_deleted": result.ResourcesDeleted,
+		"roles_created":     result.RolesCreated,
+		"roles_updated":     result.RolesUpdated,
+		"errors":            result.Errors,
+		"sync_time":         result.EndTime.Format("2006-01-02T15:04:05Z07:00"),
+	}
+
+	h.logger.Info("Webhook terraform sync completed",
+		"operation_id", result.Operation.ID,
+		"duration", result.Duration,
+		"resources_created", result.ResourcesCreated,
+		"resources_updated", result.ResourcesUpdated)
+
+	response.JSON(w, http.StatusOK, responseData)
+}
+
+// providerLabels maps provider identifiers to human-readable display names.
+var providerLabels = map[string]string{
+	"github":           "GitHub",
+	"google_workspace": "Google Workspace",
+}
+
+// GetIntegrationStatus returns per-provider integration health and sync status.
+// GET /api/v1/admin/integrations/status
+func (h *TerraformSyncHandler) GetIntegrationStatus(w http.ResponseWriter, r *http.Request) {
+	ctx := r.Context()
+
+	resources, err := h.terraformResourceRepo.GetAll(ctx)
+	if err != nil {
+		h.logger.Error("Failed to get terraform resources for integration status", "error", err)
+		response.InternalServerError(w, "Failed to get integration status")
+		return
+	}
+
+	providerCounts := make(map[string]int)
+	for _, resource := range resources {
+		providerCounts[resource.Provider]++
+	}
+
+	type integrationEntry struct {
+		Provider      string `json:"provider"`
+		Label         string `json:"label"`
+		Status        string `json:"status"`
+		ResourceCount int    `json:"resource_count"`
+		LastSyncAt    string `json:"last_sync_at,omitempty"`
+	}
+
+	integrations := make([]integrationEntry, 0, len(providerCounts))
+	for provider, count := range providerCounts {
+		label, ok := providerLabels[provider]
+		if !ok {
+			label = provider
+		}
+
+		entry := integrationEntry{
+			Provider:      provider,
+			Label:         label,
+			ResourceCount: count,
+			Status:        "unknown",
+		}
+
+		latestOp, err := h.syncOperationRepo.GetLatestByProvider(ctx, provider)
+		if err == nil && latestOp != nil {
+			entry.Status = latestOp.Status
+			if latestOp.CompletedAt != nil {
+				entry.LastSyncAt = latestOp.CompletedAt.Format("2006-01-02T15:04:05Z07:00")
+			} else {
+				entry.LastSyncAt = latestOp.StartedAt.Format("2006-01-02T15:04:05Z07:00")
+			}
+		}
+
+		integrations = append(integrations, entry)
+	}
+
+	// Get the most recent operation across all providers
+	var lastOperation map[string]any
+	latestOp, err := h.syncOperationRepo.GetLatest(ctx, nil)
+	if err == nil && latestOp != nil {
+		lastOperation = map[string]any{
+			"id":           latestOp.ID,
+			"status":       latestOp.Status,
+			"started_at":   latestOp.StartedAt.Format("2006-01-02T15:04:05Z07:00"),
+			"triggered_by": latestOp.TriggeredBy,
+		}
+	}
+
+	responseData := map[string]any{
+		"integrations":   integrations,
+		"last_operation":  lastOperation,
+		"worker_running": h.syncWorker.IsRunning(),
+	}
+
+	response.JSON(w, http.StatusOK, responseData)
 }
 
 // Helper functions
