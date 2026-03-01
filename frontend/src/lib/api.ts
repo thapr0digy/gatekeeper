@@ -14,6 +14,8 @@ import {
   WorkspaceSyncResponse,
   WorkspaceSyncStatusItem,
   WorkspaceSyncType,
+  IntegrationStatusResponse,
+  TerraformSyncOperation,
 } from "./types";
 
 const API_BASE = "/api";
@@ -437,4 +439,21 @@ export async function getUserGroups(userId: string): Promise<ApiResponse<Workspa
   const resp = await fetchApi<{ groups: WorkspaceGroup[] }>(`/v1/users/${userId}/groups`);
   if (resp.error) return { error: resp.error };
   return { data: resp.data?.groups ?? [] };
+}
+
+// Integrations
+export async function getIntegrationStatus(): Promise<ApiResponse<IntegrationStatusResponse>> {
+  return fetchApi<IntegrationStatusResponse>("/v1/admin/integrations/status");
+}
+
+export async function triggerIntegrationSync(): Promise<ApiResponse<Record<string, unknown>>> {
+  return fetchApi<Record<string, unknown>>("/v1/admin/integrations/sync", {
+    method: "POST",
+  });
+}
+
+export async function getIntegrationOperations(limit = 20): Promise<ApiResponse<{ operations: TerraformSyncOperation[]; count: number }>> {
+  return fetchApi<{ operations: TerraformSyncOperation[]; count: number }>(
+    `/v1/admin/integrations/operations?limit=${limit}`
+  );
 }

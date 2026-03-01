@@ -360,3 +360,40 @@ export interface WorkspaceOrgUnitFilter {
   path_prefix?: string;
   is_active?: boolean;
 }
+
+// Integration sync types
+export interface IntegrationProvider {
+  provider: string;
+  label: string;
+  status: "in_sync" | "drift" | "error" | "no_data";
+  resource_count: number;
+  last_sync_at?: string;
+}
+
+export interface IntegrationStatusResponse {
+  integrations: IntegrationProvider[];
+  last_operation?: {
+    id: string;
+    status: string;
+    started_at: string;
+    triggered_by: string;
+  };
+  worker_running: boolean;
+}
+
+export interface TerraformSyncOperation {
+  id: string;
+  operation_type: string;
+  provider: string;
+  status: string;
+  started_at: string;
+  completed_at?: string;
+  duration?: string;
+  resources_created: number;
+  resources_updated: number;
+  resources_deleted: number;
+  roles_created: number;
+  roles_updated: number;
+  error_message?: string;
+  triggered_by: string;
+}
