@@ -73,6 +73,7 @@ type Config struct {
 	TerraformAutoCreateApps   bool   `env:"TERRAFORM_AUTO_CREATE_APPS" default:"true"`
 	TerraformSyncDryRun       bool   `env:"TERRAFORM_SYNC_DRY_RUN" default:"false"`
 	TerraformBinary           string `env:"TERRAFORM_BINARY" default:"terraform"`
+	TerraformWebhookSecret    string
 }
 
 func Load() *Config {
@@ -137,6 +138,7 @@ func Load() *Config {
 		TerraformAutoCreateApps:   getEnv("TERRAFORM_AUTO_CREATE_APPS", "true") == "true",
 		TerraformSyncDryRun:       getEnv("TERRAFORM_SYNC_DRY_RUN", "false") == "true",
 		TerraformBinary:           getEnv("TERRAFORM_BINARY", "terraform"),
+		TerraformWebhookSecret:    getEnv("TERRAFORM_WEBHOOK_SECRET", ""),
 	}
 
 	// Resolve TerraformDir to absolute path
