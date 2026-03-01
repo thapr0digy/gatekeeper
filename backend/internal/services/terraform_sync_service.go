@@ -76,9 +76,35 @@ func NewTerraformSyncService(
 	}
 }
 
-// SyncFromTerraform reads terraform outputs and syncs to database.
+// SyncFromTerraform reads terraform outputs by shelling out to the terraform
+// binary and then delegates to SyncFromOutputs for the actual reconciliation.
 func (s *TerraformSyncService) SyncFromTerraform(ctx context.Context) (*SyncResult, error) {
 	s.logger.Info("Starting terraform sync", "terraform_dir", s.config.TerraformDir)
+
+	outputs, err := s.getTerraformOutputs(ctx)
+	if err != nil {
+		// Record a failed operation so there is an audit trail
+		operation := &models.TerraformSyncOperation{
+			OperationType: "sync_all",
+			StartedAt:     time.Now(),
+			TriggeredBy:   "manual",
+		}
+		if createErr := s.syncOperationRepo.Create(ctx, operation); createErr != nil {
+			return nil, fmt.Errorf("failed to create sync operation: %w (original: %v)", createErr, err)
+		}
+		operation.Fail(fmt.Errorf("failed to get terraform outputs: %w", err))
+		s.syncOperationRepo.Update(ctx, operation)
+		return nil, err
+	}
+
+	return s.SyncFromOutputs(ctx, outputs, "manual")
+}
+
+// SyncFromOutputs reconciles pre-parsed terraform outputs against the database.
+// It creates an operation record, syncs each provider, and completes the operation.
+// The triggeredBy parameter should be one of: "manual", "scheduled", "webhook".
+func (s *TerraformSyncService) SyncFromOutputs(ctx context.Context, outputs map[string]any, triggeredBy string) (*SyncResult, error) {
+	s.logger.Info("Starting terraform output sync", "triggered_by", triggeredBy)
 
 	result := &SyncResult{
 		StartTime: time.Now(),
@@ -89,21 +115,13 @@ func (s *TerraformSyncService) SyncFromTerraform(ctx context.Context) (*SyncResu
 	operation := &models.TerraformSyncOperation{
 		OperationType: "sync_all",
 		StartedAt:     result.StartTime,
-		TriggeredBy:   "manual", // TODO: detect if scheduled vs manual
+		TriggeredBy:   triggeredBy,
 	}
 
 	if err := s.syncOperationRepo.Create(ctx, operation); err != nil {
 		return nil, fmt.Errorf("failed to create sync operation: %w", err)
 	}
 	result.Operation = operation
-
-	// Get terraform outputs
-	outputs, err := s.getTerraformOutputs(ctx)
-	if err != nil {
-		operation.Fail(fmt.Errorf("failed to get terraform outputs: %w", err))
-		s.syncOperationRepo.Update(ctx, operation)
-		return nil, err
-	}
 
 	// Sync each provider
 	if err := s.syncGitHub(ctx, outputs, result); err != nil {
@@ -136,7 +154,8 @@ func (s *TerraformSyncService) SyncFromTerraform(ctx context.Context) (*SyncResu
 		s.logger.Error("Failed to update sync operation", "error", err)
 	}
 
-	s.logger.Info("Terraform sync completed",
+	s.logger.Info("Terraform output sync completed",
+		"triggered_by", triggeredBy,
 		"duration", result.Duration,
 		"resources_created", result.ResourcesCreated,
 		"resources_updated", result.ResourcesUpdated,

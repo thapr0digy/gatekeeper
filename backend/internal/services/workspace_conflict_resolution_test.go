@@ -200,20 +200,181 @@ func (m *MockConflictNotificationRepository) GetUnreadNotifications(ctx context.
 }
 
 // Additional mock repositories needed for the service
+
 type MockSyncStatusRepository struct {
 	mock.Mock
+}
+
+func (m *MockSyncStatusRepository) Create(ctx context.Context, syncStatus *models.WorkspaceSyncStatus) error {
+	args := m.Called(ctx, syncStatus)
+	return args.Error(0)
+}
+func (m *MockSyncStatusRepository) GetByID(ctx context.Context, id string) (*models.WorkspaceSyncStatus, error) {
+	args := m.Called(ctx, id)
+	return args.Get(0).(*models.WorkspaceSyncStatus), args.Error(1)
+}
+func (m *MockSyncStatusRepository) Update(ctx context.Context, syncStatus *models.WorkspaceSyncStatus) error {
+	args := m.Called(ctx, syncStatus)
+	return args.Error(0)
+}
+func (m *MockSyncStatusRepository) GetLatestByType(ctx context.Context, syncType models.WorkspaceSyncType) (*models.WorkspaceSyncStatus, error) {
+	args := m.Called(ctx, syncType)
+	return args.Get(0).(*models.WorkspaceSyncStatus), args.Error(1)
+}
+func (m *MockSyncStatusRepository) GetActive(ctx context.Context) ([]*models.WorkspaceSyncStatus, error) {
+	args := m.Called(ctx)
+	return args.Get(0).([]*models.WorkspaceSyncStatus), args.Error(1)
+}
+func (m *MockSyncStatusRepository) List(ctx context.Context, page, perPage int) ([]*models.WorkspaceSyncStatus, int64, error) {
+	args := m.Called(ctx, page, perPage)
+	return args.Get(0).([]*models.WorkspaceSyncStatus), args.Get(1).(int64), args.Error(2)
+}
+func (m *MockSyncStatusRepository) MarkStaleAsFailed(ctx context.Context, reason string) (int64, error) {
+	args := m.Called(ctx, reason)
+	return args.Get(0).(int64), args.Error(1)
 }
 
 type MockUserRepository struct {
 	mock.Mock
 }
 
+func (m *MockUserRepository) Create(ctx context.Context, user *models.User) error {
+	args := m.Called(ctx, user)
+	return args.Error(0)
+}
+func (m *MockUserRepository) GetByID(ctx context.Context, id string) (*models.User, error) {
+	args := m.Called(ctx, id)
+	return args.Get(0).(*models.User), args.Error(1)
+}
+func (m *MockUserRepository) GetByEmail(ctx context.Context, email string) (*models.User, error) {
+	args := m.Called(ctx, email)
+	return args.Get(0).(*models.User), args.Error(1)
+}
+func (m *MockUserRepository) GetByGoogleID(ctx context.Context, googleID string) (*models.User, error) {
+	args := m.Called(ctx, googleID)
+	return args.Get(0).(*models.User), args.Error(1)
+}
+func (m *MockUserRepository) GetByRipplingID(ctx context.Context, ripplingID string) (*models.User, error) {
+	args := m.Called(ctx, ripplingID)
+	return args.Get(0).(*models.User), args.Error(1)
+}
+func (m *MockUserRepository) Update(ctx context.Context, user *models.User) error {
+	args := m.Called(ctx, user)
+	return args.Error(0)
+}
+func (m *MockUserRepository) List(ctx context.Context, filter *repositories.UserFilter, page, perPage int) ([]*models.User, int64, error) {
+	args := m.Called(ctx, filter, page, perPage)
+	return args.Get(0).([]*models.User), args.Get(1).(int64), args.Error(2)
+}
+func (m *MockUserRepository) GetDirectReports(ctx context.Context, managerID string) ([]*models.User, error) {
+	args := m.Called(ctx, managerID)
+	return args.Get(0).([]*models.User), args.Error(1)
+}
+func (m *MockUserRepository) Deactivate(ctx context.Context, id string) error {
+	args := m.Called(ctx, id)
+	return args.Error(0)
+}
+func (m *MockUserRepository) Activate(ctx context.Context, id string) error {
+	args := m.Called(ctx, id)
+	return args.Error(0)
+}
+
 type MockGroupRepository struct {
 	mock.Mock
 }
 
+func (m *MockGroupRepository) Create(ctx context.Context, group *models.WorkspaceGroup) error {
+	args := m.Called(ctx, group)
+	return args.Error(0)
+}
+func (m *MockGroupRepository) GetByID(ctx context.Context, id string) (*models.WorkspaceGroup, error) {
+	args := m.Called(ctx, id)
+	return args.Get(0).(*models.WorkspaceGroup), args.Error(1)
+}
+func (m *MockGroupRepository) GetByEmail(ctx context.Context, email string) (*models.WorkspaceGroup, error) {
+	args := m.Called(ctx, email)
+	return args.Get(0).(*models.WorkspaceGroup), args.Error(1)
+}
+func (m *MockGroupRepository) GetByGoogleGroupID(ctx context.Context, googleGroupID string) (*models.WorkspaceGroup, error) {
+	args := m.Called(ctx, googleGroupID)
+	return args.Get(0).(*models.WorkspaceGroup), args.Error(1)
+}
+func (m *MockGroupRepository) Update(ctx context.Context, group *models.WorkspaceGroup) error {
+	args := m.Called(ctx, group)
+	return args.Error(0)
+}
+func (m *MockGroupRepository) List(ctx context.Context, filter *repositories.WorkspaceGroupFilter, page, perPage int) ([]*models.WorkspaceGroup, int64, error) {
+	args := m.Called(ctx, filter, page, perPage)
+	return args.Get(0).([]*models.WorkspaceGroup), args.Get(1).(int64), args.Error(2)
+}
+func (m *MockGroupRepository) Delete(ctx context.Context, id string) error {
+	args := m.Called(ctx, id)
+	return args.Error(0)
+}
+func (m *MockGroupRepository) BulkCreate(ctx context.Context, groups []*models.WorkspaceGroup) error {
+	args := m.Called(ctx, groups)
+	return args.Error(0)
+}
+func (m *MockGroupRepository) BulkUpdate(ctx context.Context, groups []*models.WorkspaceGroup) error {
+	args := m.Called(ctx, groups)
+	return args.Error(0)
+}
+func (m *MockGroupRepository) GetGroupsForUser(ctx context.Context, userID string) ([]*models.WorkspaceGroup, error) {
+	args := m.Called(ctx, userID)
+	return args.Get(0).([]*models.WorkspaceGroup), args.Error(1)
+}
+func (m *MockGroupRepository) SyncLastUpdated(ctx context.Context, groupIDs []string) error {
+	args := m.Called(ctx, groupIDs)
+	return args.Error(0)
+}
+
 type MockOrgUnitRepository struct {
 	mock.Mock
+}
+
+func (m *MockOrgUnitRepository) Create(ctx context.Context, orgUnit *models.WorkspaceOrgUnit) error {
+	args := m.Called(ctx, orgUnit)
+	return args.Error(0)
+}
+func (m *MockOrgUnitRepository) GetByID(ctx context.Context, id string) (*models.WorkspaceOrgUnit, error) {
+	args := m.Called(ctx, id)
+	return args.Get(0).(*models.WorkspaceOrgUnit), args.Error(1)
+}
+func (m *MockOrgUnitRepository) GetByGoogleOrgUnitID(ctx context.Context, googleOrgUnitID string) (*models.WorkspaceOrgUnit, error) {
+	args := m.Called(ctx, googleOrgUnitID)
+	return args.Get(0).(*models.WorkspaceOrgUnit), args.Error(1)
+}
+func (m *MockOrgUnitRepository) GetByPath(ctx context.Context, orgUnitPath string) (*models.WorkspaceOrgUnit, error) {
+	args := m.Called(ctx, orgUnitPath)
+	return args.Get(0).(*models.WorkspaceOrgUnit), args.Error(1)
+}
+func (m *MockOrgUnitRepository) Update(ctx context.Context, orgUnit *models.WorkspaceOrgUnit) error {
+	args := m.Called(ctx, orgUnit)
+	return args.Error(0)
+}
+func (m *MockOrgUnitRepository) List(ctx context.Context, filter *repositories.WorkspaceOrgUnitFilter, page, perPage int) ([]*models.WorkspaceOrgUnit, int64, error) {
+	args := m.Called(ctx, filter, page, perPage)
+	return args.Get(0).([]*models.WorkspaceOrgUnit), args.Get(1).(int64), args.Error(2)
+}
+func (m *MockOrgUnitRepository) Delete(ctx context.Context, id string) error {
+	args := m.Called(ctx, id)
+	return args.Error(0)
+}
+func (m *MockOrgUnitRepository) BulkCreate(ctx context.Context, orgUnits []*models.WorkspaceOrgUnit) error {
+	args := m.Called(ctx, orgUnits)
+	return args.Error(0)
+}
+func (m *MockOrgUnitRepository) BulkUpdate(ctx context.Context, orgUnits []*models.WorkspaceOrgUnit) error {
+	args := m.Called(ctx, orgUnits)
+	return args.Error(0)
+}
+func (m *MockOrgUnitRepository) GetChildren(ctx context.Context, parentID string) ([]*models.WorkspaceOrgUnit, error) {
+	args := m.Called(ctx, parentID)
+	return args.Get(0).([]*models.WorkspaceOrgUnit), args.Error(1)
+}
+func (m *MockOrgUnitRepository) GetRootOrgUnits(ctx context.Context) ([]*models.WorkspaceOrgUnit, error) {
+	args := m.Called(ctx)
+	return args.Get(0).([]*models.WorkspaceOrgUnit), args.Error(1)
 }
 
 func TestWorkspaceConflictResolutionService_DetectConflicts(t *testing.T) {
