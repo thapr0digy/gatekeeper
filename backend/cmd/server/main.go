@@ -320,7 +320,7 @@ func main() {
 	roleHandler := handlers.NewRoleHandler(roleRepo, appRepo, appGroupMappingRepo, userRoleRepo, auditLogRepo, accessEventService)
 	baseAssignmentHandler := handlers.NewBaseAssignmentHandler(baseAssignmentRepo, appRepo, userRepo)
 	auditLogHandler := handlers.NewAuditLogHandler(auditLogRepo)
-	terraformSyncHandler := handlers.NewTerraformSyncHandler(terraformSyncService, terraformSyncWorker, terraformSyncOperationRepo, terraformResourceRepo, nil)
+	terraformSyncHandler := handlers.NewTerraformSyncHandler(terraformSyncService, terraformSyncWorker, terraformSyncOperationRepo, terraformResourceRepo, cfg.TerraformWebhookSecret, nil)
 	groupScriptsHandler := handlers.NewGroupScriptsHandler(appGroupMappingRepo, cfg.GoogleDomain)
 
 	// Admin migration handler (optional - only if workspace auth service is available)
@@ -447,12 +447,16 @@ func main() {
 	// Group scripts routes (admin only)
 	mux.Handle("GET /api/v1/admin/group-scripts", authMiddleware.ThenFunc(requireAdmin(groupScriptsHandler.GetScripts)))
 
-	// Terraform sync routes (admin only)
-	mux.Handle("POST /api/v1/admin/terraform/sync", authMiddleware.ThenFunc(requireAdmin(terraformSyncHandler.TriggerSync)))
-	mux.Handle("GET /api/v1/admin/terraform/sync/status", authMiddleware.ThenFunc(requireAdmin(terraformSyncHandler.GetSyncStatus)))
-	mux.Handle("GET /api/v1/admin/terraform/resources", authMiddleware.ThenFunc(requireAdmin(terraformSyncHandler.ListResources)))
-	mux.Handle("GET /api/v1/admin/terraform/operations", authMiddleware.ThenFunc(requireAdmin(terraformSyncHandler.ListOperations)))
-	mux.Handle("GET /api/v1/admin/terraform/operations/{id}", authMiddleware.ThenFunc(requireAdmin(terraformSyncHandler.GetOperation)))
+	// Integration sync routes (admin only)
+	mux.Handle("POST /api/v1/admin/integrations/sync", authMiddleware.ThenFunc(requireAdmin(terraformSyncHandler.TriggerSync)))
+	mux.Handle("GET /api/v1/admin/integrations/sync/status", authMiddleware.ThenFunc(requireAdmin(terraformSyncHandler.GetSyncStatus)))
+	mux.Handle("GET /api/v1/admin/integrations/resources", authMiddleware.ThenFunc(requireAdmin(terraformSyncHandler.ListResources)))
+	mux.Handle("GET /api/v1/admin/integrations/operations", authMiddleware.ThenFunc(requireAdmin(terraformSyncHandler.ListOperations)))
+	mux.Handle("GET /api/v1/admin/integrations/operations/{id}", authMiddleware.ThenFunc(requireAdmin(terraformSyncHandler.GetOperation)))
+	mux.Handle("GET /api/v1/admin/integrations/status", authMiddleware.ThenFunc(requireAdmin(terraformSyncHandler.GetIntegrationStatus)))
+
+	// Webhook endpoint — authenticated via shared secret, not JWT
+	mux.Handle("POST /api/v1/admin/integrations/sync/webhook", baseMiddleware.ThenFunc(terraformSyncHandler.WebhookSync))
 
 	// Workspace sync routes (activated for group-based admin access)
 
