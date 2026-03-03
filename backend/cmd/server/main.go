@@ -176,6 +176,7 @@ func main() {
 	expirationService = services.NewExpirationService(userRoleRepo, auditLogRepo, accessEventService)
 
 	// Wire NATS-based revocation pipeline (optional, controlled by config)
+	var jsConn jetstream.JetStream
 	var revocationConsumer *services.RevocationConsumer
 	if cfg.NatsURL != "" {
 		nc, err := natsconn.Connect(cfg.NatsURL)
@@ -187,6 +188,8 @@ func main() {
 				log.Printf("Warning: failed to create JetStream context: %v", err)
 				nc.Close()
 			} else {
+				jsConn = js
+
 				// Wire revocation publisher into expiration service
 				publisher := services.NewNatsRevocationPublisher(js)
 				expirationService.SetRevocationPublisher(publisher)
@@ -322,6 +325,8 @@ func main() {
 	auditLogHandler := handlers.NewAuditLogHandler(auditLogRepo)
 	terraformSyncHandler := handlers.NewTerraformSyncHandler(terraformSyncService, terraformSyncWorker, terraformSyncOperationRepo, terraformResourceRepo, cfg.TerraformWebhookSecret, nil)
 	groupScriptsHandler := handlers.NewGroupScriptsHandler(appGroupMappingRepo, cfg.GoogleDomain)
+	revocationMonitorSvc := services.NewRevocationMonitorService(auditLogRepo, jsConn)
+	revocationHandler := handlers.NewRevocationHandler(revocationMonitorSvc)
 
 	// Admin migration handler (optional - only if workspace auth service is available)
 	var adminMigrationHandler *handlers.AdminMigrationHandler
@@ -457,6 +462,11 @@ func main() {
 
 	// Webhook endpoint — authenticated via shared secret, not JWT
 	mux.Handle("POST /api/v1/admin/integrations/sync/webhook", baseMiddleware.ThenFunc(terraformSyncHandler.WebhookSync))
+
+	// Revocation monitoring routes (admin only)
+	mux.Handle("GET /api/v1/admin/revocations/summary", authMiddleware.ThenFunc(requireAdmin(revocationHandler.GetSummary)))
+	mux.Handle("GET /api/v1/admin/revocations/events", authMiddleware.ThenFunc(requireAdmin(revocationHandler.GetEvents)))
+	mux.Handle("GET /api/v1/admin/revocations/events/{id}", authMiddleware.ThenFunc(requireAdmin(revocationHandler.GetEvent)))
 
 	// Workspace sync routes (activated for group-based admin access)
 
