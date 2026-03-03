@@ -16,6 +16,8 @@ import {
   WorkspaceSyncType,
   IntegrationStatusResponse,
   TerraformSyncOperation,
+  RevocationSummary,
+  RevocationEventEntry,
 } from "./types";
 
 const API_BASE = "/api";
@@ -456,4 +458,28 @@ export async function getIntegrationOperations(limit = 20): Promise<ApiResponse<
   return fetchApi<{ operations: TerraformSyncOperation[]; count: number }>(
     `/v1/admin/integrations/operations?limit=${limit}`
   );
+}
+
+// Revocation monitoring
+export async function getRevocationSummary(): Promise<ApiResponse<RevocationSummary>> {
+  return fetchApi<RevocationSummary>("/v1/admin/revocations/summary");
+}
+
+export async function getRevocationEvents(params?: {
+  status?: string;
+  user_email?: string;
+  start_date?: string;
+  end_date?: string;
+  page?: number;
+  per_page?: number;
+}): Promise<ApiResponse<RevocationEventEntry[]>> {
+  const searchParams = new URLSearchParams();
+  if (params?.status) searchParams.set("status", params.status);
+  if (params?.user_email) searchParams.set("user_email", params.user_email);
+  if (params?.start_date) searchParams.set("start_date", params.start_date);
+  if (params?.end_date) searchParams.set("end_date", params.end_date);
+  if (params?.page) searchParams.set("page", String(params.page));
+  if (params?.per_page) searchParams.set("per_page", String(params.per_page));
+  const qs = searchParams.toString();
+  return fetchApi<RevocationEventEntry[]>(`/v1/admin/revocations/events${qs ? `?${qs}` : ""}`);
 }

@@ -397,3 +397,28 @@ export interface TerraformSyncOperation {
   error_message?: string;
   triggered_by: string;
 }
+
+// Revocation monitoring types
+export interface RevocationSummary {
+  total_queued: number;
+  total_completed: number;
+  total_failed: number;
+  total_skipped: number;
+  failed_last_24h: number;
+  completed_last_24h: number;
+  nats_connected: boolean;
+}
+
+export interface RevocationEventEntry {
+  id: string;
+  action: string;
+  user_email?: string;
+  application_id?: string;
+  application_name?: string;
+  role_id?: string;
+  google_group_email?: string;
+  error?: string;
+  reason?: string;
+  attempts?: number;
+  created_at: string;
+}
