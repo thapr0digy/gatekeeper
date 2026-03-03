@@ -77,6 +77,9 @@ func (m *mockAuditRepo) GetByUser(ctx context.Context, userID string, limit int)
 func (m *mockAuditRepo) GetByResource(ctx context.Context, resourceType models.ResourceType, resourceID string) ([]*models.AuditLog, error) {
 	return nil, nil
 }
+func (m *mockAuditRepo) CountByActions(_ context.Context, _ []models.AuditAction, _ *time.Time) (map[models.AuditAction]int64, error) {
+	return nil, nil
+}
 
 type mockAccessEventSvc struct{ mock.Mock }
 

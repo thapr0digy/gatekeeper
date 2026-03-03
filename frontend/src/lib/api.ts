@@ -6,6 +6,7 @@ import {
   AuditLog,
   AuditLogFilters,
   ApiResponse,
+  ApiResponseMeta,
   PaginatedResponse,
   ApplicationGroupMapping,
   WorkspaceGroup,
@@ -53,7 +54,11 @@ async function fetchApi<T>(
         });
         if (retryResponse.ok) {
           const retryData = await retryResponse.json();
-          return { data: retryData.data ?? retryData };
+          const retryResult: ApiResponse<T> = { data: retryData.data ?? retryData };
+          if (retryData.meta) {
+            retryResult.meta = retryData.meta as ApiResponseMeta;
+          }
+          return retryResult;
         }
       }
       if (typeof window !== "undefined" && window.location.pathname !== "/login") {
@@ -69,8 +74,12 @@ async function fetchApi<T>(
       return { error: msg };
     }
 
-    // Unwrap the standard API envelope { success, data }
-    return { data: body.data ?? body };
+    // Unwrap the standard API envelope { success, data, meta }
+    const result: ApiResponse<T> = { data: body.data ?? body };
+    if (body.meta) {
+      result.meta = body.meta as ApiResponseMeta;
+    }
+    return result;
   } catch (error) {
     return { error: error instanceof Error ? error.message : "Network error" };
   }

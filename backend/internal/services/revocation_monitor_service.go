@@ -56,43 +56,32 @@ func statusToAction(status string) models.AuditAction {
 
 // GetSummary returns aggregate revocation counts and NATS health status.
 func (s *RevocationMonitorService) GetSummary(ctx context.Context) (*RevocationSummary, error) {
-	summary := &RevocationSummary{}
-	now := time.Now()
-	last24h := now.Add(-24 * time.Hour)
+	actions := revocationActions()
+	last24h := time.Now().Add(-24 * time.Hour)
 
-	actionCounters := []struct {
-		action     models.AuditAction
-		totalField *int
-		last24h    *int
-	}{
-		{models.AuditActionRevocationQueued, &summary.TotalQueued, nil},
-		{models.AuditActionRevocationCompleted, &summary.TotalCompleted, &summary.CompletedLast24h},
-		{models.AuditActionRevocationFailed, &summary.TotalFailed, &summary.FailedLast24h},
-		{models.AuditActionRevocationSkipped, &summary.TotalSkipped, nil},
+	allCounts, err := s.auditLogRepo.CountByActions(ctx, actions, nil)
+	if err != nil {
+		return nil, err
 	}
 
-	for _, ac := range actionCounters {
-		_, total, err := s.auditLogRepo.List(ctx, &repositories.AuditLogFilter{
-			Action: ac.action,
-		}, 0, 0)
-		if err != nil {
-			return nil, err
-		}
-		*ac.totalField = int(total)
-
-		if ac.last24h != nil {
-			_, recent, err := s.auditLogRepo.List(ctx, &repositories.AuditLogFilter{
-				Action:    ac.action,
-				StartDate: &last24h,
-			}, 0, 0)
-			if err != nil {
-				return nil, err
-			}
-			*ac.last24h = int(recent)
-		}
+	last24hActions := []models.AuditAction{
+		models.AuditActionRevocationCompleted,
+		models.AuditActionRevocationFailed,
+	}
+	recentCounts, err := s.auditLogRepo.CountByActions(ctx, last24hActions, &last24h)
+	if err != nil {
+		return nil, err
 	}
 
-	summary.NatsConnected = s.checkNatsHealth(ctx)
+	summary := &RevocationSummary{
+		TotalQueued:      int(allCounts[models.AuditActionRevocationQueued]),
+		TotalCompleted:   int(allCounts[models.AuditActionRevocationCompleted]),
+		TotalFailed:      int(allCounts[models.AuditActionRevocationFailed]),
+		TotalSkipped:     int(allCounts[models.AuditActionRevocationSkipped]),
+		CompletedLast24h: int(recentCounts[models.AuditActionRevocationCompleted]),
+		FailedLast24h:    int(recentCounts[models.AuditActionRevocationFailed]),
+		NatsConnected:    s.checkNatsHealth(ctx),
+	}
 
 	return summary, nil
 }

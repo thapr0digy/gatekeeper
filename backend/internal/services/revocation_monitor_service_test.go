@@ -69,6 +69,22 @@ func (m *mockMonitorAuditLogRepo) GetByResource(_ context.Context, _ models.Reso
 	return nil, nil
 }
 
+func (m *mockMonitorAuditLogRepo) CountByActions(_ context.Context, actions []models.AuditAction, since *time.Time) (map[models.AuditAction]int64, error) {
+	counts := make(map[models.AuditAction]int64)
+	for _, l := range m.logs {
+		for _, a := range actions {
+			if l.Action != a {
+				continue
+			}
+			if since != nil && l.CreatedAt.Before(*since) {
+				continue
+			}
+			counts[a]++
+		}
+	}
+	return counts, nil
+}
+
 func newTestLog(id string, action models.AuditAction, metadata map[string]any, createdAt time.Time) *models.AuditLog {
 	data, _ := json.Marshal(metadata)
 	return &models.AuditLog{

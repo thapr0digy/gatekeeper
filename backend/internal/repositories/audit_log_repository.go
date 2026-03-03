@@ -23,6 +23,7 @@ type AuditLogRepository interface {
 	Create(ctx context.Context, log *models.AuditLog) error
 	GetByID(ctx context.Context, id string) (*models.AuditLog, error)
 	List(ctx context.Context, filter *AuditLogFilter, limit, offset int) ([]*models.AuditLog, int64, error)
+	CountByActions(ctx context.Context, actions []models.AuditAction, since *time.Time) (map[models.AuditAction]int64, error)
 	GetByUser(ctx context.Context, userID string, limit int) ([]*models.AuditLog, error)
 	GetByResource(ctx context.Context, resourceType models.ResourceType, resourceID string) ([]*models.AuditLog, error)
 }
@@ -93,6 +94,34 @@ func (r *auditLogRepository) List(ctx context.Context, filter *AuditLogFilter, l
 		Find(&logs).Error
 
 	return logs, total, err
+}
+
+func (r *auditLogRepository) CountByActions(ctx context.Context, actions []models.AuditAction, since *time.Time) (map[models.AuditAction]int64, error) {
+	type actionCount struct {
+		Action models.AuditAction
+		Count  int64
+	}
+
+	query := r.db.WithContext(ctx).
+		Model(&models.AuditLog{}).
+		Select("action, COUNT(*) as count").
+		Where("action IN ?", actions).
+		Group("action")
+
+	if since != nil {
+		query = query.Where("created_at >= ?", *since)
+	}
+
+	var results []actionCount
+	if err := query.Find(&results).Error; err != nil {
+		return nil, err
+	}
+
+	counts := make(map[models.AuditAction]int64, len(results))
+	for _, r := range results {
+		counts[r.Action] = r.Count
+	}
+	return counts, nil
 }
 
 func (r *auditLogRepository) GetByUser(ctx context.Context, userID string, limit int) ([]*models.AuditLog, error) {

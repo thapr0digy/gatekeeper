@@ -38,7 +38,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 
 const PER_PAGE = 20;
 
-function statusBadgeClass(action: string): string {
+export function statusBadgeClass(action: string): string {
   if (action.includes("completed"))
     return "bg-green-100 text-green-800 border-transparent hover:bg-green-100";
   if (action.includes("failed"))
@@ -50,7 +50,7 @@ function statusBadgeClass(action: string): string {
   return "";
 }
 
-function statusLabel(action: string): string {
+export function statusLabel(action: string): string {
   if (action.includes("completed")) return "Completed";
   if (action.includes("failed")) return "Failed";
   if (action.includes("queued")) return "Queued";
@@ -58,7 +58,7 @@ function statusLabel(action: string): string {
   return action;
 }
 
-function formatTime(dateStr?: string): string {
+export function formatTime(dateStr?: string): string {
   if (!dateStr) return "—";
   try {
     return formatDistanceToNow(new Date(dateStr), { addSuffix: true });
@@ -118,7 +118,7 @@ export default function RevocationMonitoringPage() {
 
   // Pagination
   const [page, setPage] = useState(1);
-  const [hasMore, setHasMore] = useState(false);
+  const [totalPages, setTotalPages] = useState(1);
 
   // Filter state: current input vs applied
   const [filterInput, setFilterInput] = useState<Filters>(emptyFilters);
@@ -155,7 +155,7 @@ export default function RevocationMonitoringPage() {
 
     const eventsList = eventsRes.data ?? [];
     setEvents(eventsList);
-    setHasMore(eventsList.length >= PER_PAGE);
+    setTotalPages(eventsRes.meta?.total_pages ?? 1);
     setLoading(false);
     setRefreshing(false);
   }, [appliedFilters, page]);
@@ -469,7 +469,7 @@ export default function RevocationMonitoringPage() {
 
                 {/* Pagination */}
                 <div className="flex items-center justify-between mt-4 pt-4 border-t">
-                  <p className="text-sm text-slate-500">Page {page}</p>
+                  <p className="text-sm text-slate-500">Page {page} of {totalPages}</p>
                   <div className="flex gap-2">
                     <Button
                       variant="outline"
@@ -482,7 +482,7 @@ export default function RevocationMonitoringPage() {
                     <Button
                       variant="outline"
                       size="sm"
-                      disabled={!hasMore}
+                      disabled={page >= totalPages}
                       onClick={() => setPage((p) => p + 1)}
                     >
                       Next

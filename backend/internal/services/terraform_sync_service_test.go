@@ -4,6 +4,7 @@ import (
 	"context"
 	"log/slog"
 	"testing"
+	"time"
 
 	"github.com/yourorg/gatekeeper/internal/models"
 	"github.com/yourorg/gatekeeper/internal/repositories"
@@ -190,6 +191,9 @@ func (m *mockAuditLogRepo) GetByUser(_ context.Context, userID string, limit int
 	return nil, nil
 }
 func (m *mockAuditLogRepo) GetByResource(_ context.Context, resourceType models.ResourceType, resourceID string) ([]*models.AuditLog, error) {
+	return nil, nil
+}
+func (m *mockAuditLogRepo) CountByActions(_ context.Context, _ []models.AuditAction, _ *time.Time) (map[models.AuditAction]int64, error) {
 	return nil, nil
 }
 

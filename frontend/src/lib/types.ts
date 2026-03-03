@@ -245,10 +245,18 @@ export interface AuditLogFilters {
   user_id?: string;
 }
 
+export interface ApiResponseMeta {
+  page: number;
+  per_page: number;
+  total: number;
+  total_pages: number;
+}
+
 export interface ApiResponse<T> {
   data?: T;
   error?: string;
   message?: string;
+  meta?: ApiResponseMeta;
 }
 
 export interface PaginatedResponse<T> {
