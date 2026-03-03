@@ -1204,6 +1204,86 @@ Retrieves details for a specific sync operation.
 
 **Authentication:** Required (Admin only)
 
+## Revocation Monitoring API
+
+Admin-only endpoints for monitoring the NATS JetStream revocation pipeline.
+
+### Get Revocation Summary
+```http
+GET /api/v1/admin/revocations/summary
+```
+Returns aggregate revocation event counts and NATS pipeline health status.
+
+**Authentication:** Required (Admin only)
+
+**Response:**
+```json
+{
+  "success": true,
+  "data": {
+    "total_queued": 142,
+    "total_completed": 135,
+    "total_failed": 4,
+    "total_skipped": 38,
+    "failed_last_24h": 2,
+    "completed_last_24h": 8,
+    "nats_connected": true
+  }
+}
+```
+
+### List Revocation Events
+```http
+GET /api/v1/admin/revocations/events
+```
+Returns paginated revocation events parsed from audit logs.
+
+**Authentication:** Required (Admin only)
+
+**Query Parameters:**
+| Parameter | Type | Description |
+|-----------|------|-------------|
+| `status` | string | Filter by status: `queued`, `completed`, `failed`, `skipped` |
+| `user_email` | string | Filter by user email address |
+| `start_date` | RFC3339 | Filter events from this date |
+| `end_date` | RFC3339 | Filter events until this date |
+| `page` | integer | Page number (default: 1) |
+| `per_page` | integer | Items per page (default: 20, max: 100) |
+
+**Response:**
+```json
+{
+  "success": true,
+  "data": [
+    {
+      "id": "uuid",
+      "action": "revocation.failed",
+      "user_email": "john@example.com",
+      "application_id": "app-uuid",
+      "application_name": "Slack",
+      "role_id": "role-uuid",
+      "error": "Google API 503",
+      "attempts": 3,
+      "created_at": "2026-03-01T10:30:00Z"
+    }
+  ],
+  "meta": {
+    "page": 1,
+    "per_page": 20,
+    "total": 4,
+    "total_pages": 1
+  }
+}
+```
+
+### Get Revocation Event
+```http
+GET /api/v1/admin/revocations/events/{id}
+```
+Returns a single revocation event with full metadata.
+
+**Authentication:** Required (Admin only)
+
 ## Audit Logs API
 
 ### List Audit Logs
