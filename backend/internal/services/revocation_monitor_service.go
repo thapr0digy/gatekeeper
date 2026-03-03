@@ -3,12 +3,15 @@ package services
 import (
 	"context"
 	"encoding/json"
+	"errors"
+	"sort"
 	"strings"
 	"time"
 
 	"github.com/nats-io/nats.go/jetstream"
 	"github.com/yourorg/gatekeeper/internal/models"
 	"github.com/yourorg/gatekeeper/internal/repositories"
+	"gorm.io/gorm"
 )
 
 // RevocationMonitorService queries audit logs to provide revocation monitoring data.
@@ -128,10 +131,16 @@ func (s *RevocationMonitorService) getEventsForAction(ctx context.Context, actio
 	}, nil
 }
 
+// maxUnfilteredResults caps the number of records loaded when querying all action types
+// to prevent unbounded memory usage on large audit_logs tables.
+const maxUnfilteredResults = 1000
+
 // getEventsAllActions queries all revocation action types and merges results.
 func (s *RevocationMonitorService) getEventsAllActions(ctx context.Context, filter RevocationEventFilter, limit, offset int) (*RevocationEventResult, error) {
 	var allEntries []RevocationEventEntry
 	totalCount := 0
+
+	perActionLimit := maxUnfilteredResults / len(revocationActions())
 
 	for _, action := range revocationActions() {
 		dbFilter := &repositories.AuditLogFilter{
@@ -140,7 +149,7 @@ func (s *RevocationMonitorService) getEventsAllActions(ctx context.Context, filt
 			EndDate:   filter.EndDate,
 		}
 
-		logs, _, err := s.auditLogRepo.List(ctx, dbFilter, 0, 0)
+		logs, total, err := s.auditLogRepo.List(ctx, dbFilter, perActionLimit, 0)
 		if err != nil {
 			return nil, err
 		}
@@ -149,11 +158,18 @@ func (s *RevocationMonitorService) getEventsAllActions(ctx context.Context, filt
 
 		if filter.UserEmail != "" {
 			entries = filterByEmail(entries, filter.UserEmail)
+			totalCount += len(entries)
+		} else {
+			totalCount += int(total)
 		}
 
-		totalCount += len(entries)
 		allEntries = append(allEntries, entries...)
 	}
+
+	// Sort merged results chronologically (newest first)
+	sort.Slice(allEntries, func(i, j int) bool {
+		return allEntries[i].CreatedAt.After(allEntries[j].CreatedAt)
+	})
 
 	// Apply pagination in-memory across merged results
 	if offset >= len(allEntries) {
@@ -195,12 +211,19 @@ func (s *RevocationMonitorService) getEventsWithEmailFilter(ctx context.Context,
 }
 
 // GetEventByID returns a single revocation event by its audit log ID.
+// Returns (nil, nil) if the event doesn't exist or isn't a revocation event.
 func (s *RevocationMonitorService) GetEventByID(ctx context.Context, id string) (*RevocationEventEntry, error) {
 	log, err := s.auditLogRepo.GetByID(ctx, id)
 	if err != nil {
+		if errors.Is(err, gorm.ErrRecordNotFound) {
+			return nil, nil
+		}
 		return nil, err
 	}
 	if log == nil {
+		return nil, nil
+	}
+	if !strings.HasPrefix(string(log.Action), "revocation.") {
 		return nil, nil
 	}
 

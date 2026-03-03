@@ -136,14 +136,14 @@ export default function RevocationMonitoringPage() {
       getRevocationEvents({
         status: appliedFilters.status && appliedFilters.status !== "all" ? appliedFilters.status : undefined,
         user_email: appliedFilters.userEmail || undefined,
-        start_date: appliedFilters.startDate || undefined,
-        end_date: appliedFilters.endDate || undefined,
+        start_date: appliedFilters.startDate ? new Date(appliedFilters.startDate).toISOString() : undefined,
+        end_date: appliedFilters.endDate ? new Date(appliedFilters.endDate + "T23:59:59").toISOString() : undefined,
         page,
         per_page: PER_PAGE,
       }),
     ]);
 
-    if (summaryRes.error && eventsRes.error) {
+    if (summaryRes.error || eventsRes.error) {
       setError(summaryRes.error || eventsRes.error || "Failed to load data");
     } else {
       setError(null);
