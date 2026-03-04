@@ -469,7 +469,7 @@ func (s *WorkspaceSyncService) syncGroupMemberships(ctx context.Context, syncSta
 				if existing.MemberType != adminMember.Role {
 					oldRole := existing.MemberType
 					existing.MemberType = adminMember.Role
-					existing.UpdatedAt = time.Now()
+					existing.SyncedAt = time.Now()
 					if err := s.groupMemberRepo.Update(ctx, existing); err != nil {
 						errMsg := fmt.Sprintf("updating member %s in group %s: %v", adminMember.Email, group.Name, err)
 						result.ErrorsEncountered = append(result.ErrorsEncountered, errMsg)
@@ -1162,7 +1162,7 @@ func (s *WorkspaceSyncService) processMembershipDeltaChange(ctx context.Context,
 
 		// Update existing membership
 		existing.MemberType = member.Role
-		existing.UpdatedAt = time.Now()
+		existing.SyncedAt = time.Now()
 		return s.groupMemberRepo.Update(ctx, existing)
 
 	case "deleted":
