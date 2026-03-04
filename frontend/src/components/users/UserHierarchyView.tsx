@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useMemo, useCallback } from "react";
+import { useMemo } from "react";
 import { User } from "@/lib/types";
 import { OrganizationalDepartmentSection } from "./OrganizationalDepartmentSection";
 
@@ -15,8 +15,6 @@ interface UserHierarchyViewProps {
 }
 
 export function UserHierarchyView({ users, searchQuery }: UserHierarchyViewProps) {
-  const [directReportsCache, setDirectReportsCache] = useState<Record<string, User[]>>({});
-
   const filteredUsers = useMemo(() => {
     if (!searchQuery) return users;
     const query = searchQuery.toLowerCase();
@@ -28,16 +26,6 @@ export function UserHierarchyView({ users, searchQuery }: UserHierarchyViewProps
         u.job_title?.toLowerCase().includes(query)
     );
   }, [users, searchQuery]);
-
-  const managerIds = useMemo(() => {
-    const ids = new Set<string>();
-    users.forEach((u) => {
-      if (u.manager_id) {
-        ids.add(u.manager_id);
-      }
-    });
-    return ids;
-  }, [users]);
 
   const organizationalHierarchy = useMemo(() => {
     const userMap = new Map<string, User>();
@@ -114,13 +102,6 @@ export function UserHierarchyView({ users, searchQuery }: UserHierarchyViewProps
       topLevelUsers: departmentGroups[parentDept],
     }));
   }, [filteredUsers]);
-
-  const handleDirectReportsLoaded = useCallback((managerId: string, reports: User[]) => {
-    setDirectReportsCache((prev) => ({
-      ...prev,
-      [managerId]: reports,
-    }));
-  }, []);
 
   if (filteredUsers.length === 0) {
     return (

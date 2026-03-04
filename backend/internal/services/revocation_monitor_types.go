@@ -8,6 +8,7 @@ type RevocationSummary struct {
 	TotalCompleted   int  `json:"total_completed"`
 	TotalFailed      int  `json:"total_failed"`
 	TotalSkipped     int  `json:"total_skipped"`
+	TotalResolved    int  `json:"total_resolved"`
 	FailedLast24h    int  `json:"failed_last_24h"`
 	CompletedLast24h int  `json:"completed_last_24h"`
 	NatsConnected    bool `json:"nats_connected"`

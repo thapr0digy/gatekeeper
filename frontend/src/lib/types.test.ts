@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'bun:test';
-import { Application, User } from './types';
+import { Application } from './types';
 
 describe('Application Type', () => {
   it('should support multiple owners', () => {

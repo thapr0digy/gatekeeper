@@ -177,6 +177,7 @@ func main() {
 
 	// Wire NATS-based revocation pipeline (optional, controlled by config)
 	var jsConn jetstream.JetStream
+	var revocationPublisher services.RevocationPublisher
 	var revocationConsumer *services.RevocationConsumer
 	if cfg.NatsURL != "" {
 		nc, err := natsconn.Connect(cfg.NatsURL)
@@ -192,6 +193,7 @@ func main() {
 
 				// Wire revocation publisher into expiration service
 				publisher := services.NewNatsRevocationPublisher(js)
+				revocationPublisher = publisher
 				expirationService.SetRevocationPublisher(publisher)
 
 				// Choose group service: real Google API or log-only
@@ -325,7 +327,7 @@ func main() {
 	auditLogHandler := handlers.NewAuditLogHandler(auditLogRepo)
 	terraformSyncHandler := handlers.NewTerraformSyncHandler(terraformSyncService, terraformSyncWorker, terraformSyncOperationRepo, terraformResourceRepo, cfg.TerraformWebhookSecret, nil)
 	groupScriptsHandler := handlers.NewGroupScriptsHandler(appGroupMappingRepo, cfg.GoogleDomain)
-	revocationMonitorSvc := services.NewRevocationMonitorService(auditLogRepo, jsConn)
+	revocationMonitorSvc := services.NewRevocationMonitorService(auditLogRepo, jsConn, revocationPublisher)
 	revocationHandler := handlers.NewRevocationHandler(revocationMonitorSvc)
 
 	// Admin migration handler (optional - only if workspace auth service is available)
@@ -467,6 +469,8 @@ func main() {
 	mux.Handle("GET /api/v1/admin/revocations/summary", authMiddleware.ThenFunc(requireAdmin(revocationHandler.GetSummary)))
 	mux.Handle("GET /api/v1/admin/revocations/events", authMiddleware.ThenFunc(requireAdmin(revocationHandler.GetEvents)))
 	mux.Handle("GET /api/v1/admin/revocations/events/{id}", authMiddleware.ThenFunc(requireAdmin(revocationHandler.GetEvent)))
+	mux.Handle("POST /api/v1/admin/revocations/events/{id}/retry", authMiddleware.ThenFunc(requireAdmin(revocationHandler.RetryEvent)))
+	mux.Handle("POST /api/v1/admin/revocations/events/{id}/resolve", authMiddleware.ThenFunc(requireAdmin(revocationHandler.ResolveEvent)))
 
 	// Workspace sync routes (activated for group-based admin access)
 

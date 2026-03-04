@@ -12,14 +12,19 @@ import (
 	"github.com/yourorg/gatekeeper/pkg/response"
 )
 
+// ensure stubRevocationMonitor implements RevocationMonitor at compile time
+var _ RevocationMonitor = (*stubRevocationMonitor)(nil)
+
 // stubRevocationMonitor is a test double that returns canned responses.
 type stubRevocationMonitor struct {
-	summary  *services.RevocationSummary
-	result   *services.RevocationEventResult
-	entry    *services.RevocationEventEntry
-	err      error
-	lastID   string
-	lastFilt services.RevocationEventFilter
+	summary    *services.RevocationSummary
+	result     *services.RevocationEventResult
+	entry      *services.RevocationEventEntry
+	err        error
+	retryErr   error
+	resolveErr error
+	lastID     string
+	lastFilt   services.RevocationEventFilter
 }
 
 func (s *stubRevocationMonitor) GetSummary(_ context.Context) (*services.RevocationSummary, error) {
@@ -34,6 +39,16 @@ func (s *stubRevocationMonitor) GetEvents(_ context.Context, filter services.Rev
 func (s *stubRevocationMonitor) GetEventByID(_ context.Context, id string) (*services.RevocationEventEntry, error) {
 	s.lastID = id
 	return s.entry, s.err
+}
+
+func (s *stubRevocationMonitor) RetryEvent(_ context.Context, id string) error {
+	s.lastID = id
+	return s.retryErr
+}
+
+func (s *stubRevocationMonitor) ResolveEvent(_ context.Context, id string) error {
+	s.lastID = id
+	return s.resolveErr
 }
 
 func TestRevocationHandler_GetSummary(t *testing.T) {
@@ -214,5 +229,123 @@ func TestRevocationHandler_GetEvent_NotFound(t *testing.T) {
 	}
 	if resp.Success {
 		t.Error("expected success=false for not found")
+	}
+}
+
+func TestRevocationHandler_RetryEvent_Success(t *testing.T) {
+	stub := &stubRevocationMonitor{retryErr: nil}
+	handler := NewRevocationHandler(stub)
+
+	mux := http.NewServeMux()
+	mux.HandleFunc("POST /events/{id}/retry", handler.RetryEvent)
+
+	req := httptest.NewRequest(http.MethodPost, "/events/evt-1/retry", nil)
+	rr := httptest.NewRecorder()
+	mux.ServeHTTP(rr, req)
+
+	if rr.Code != http.StatusOK {
+		t.Fatalf("expected status 200, got %d", rr.Code)
+	}
+	if stub.lastID != "evt-1" {
+		t.Errorf("expected id=evt-1, got %s", stub.lastID)
+	}
+}
+
+func TestRevocationHandler_RetryEvent_NotFound(t *testing.T) {
+	stub := &stubRevocationMonitor{retryErr: services.ErrEventNotFound}
+	handler := NewRevocationHandler(stub)
+
+	mux := http.NewServeMux()
+	mux.HandleFunc("POST /events/{id}/retry", handler.RetryEvent)
+
+	req := httptest.NewRequest(http.MethodPost, "/events/evt-x/retry", nil)
+	rr := httptest.NewRecorder()
+	mux.ServeHTTP(rr, req)
+
+	if rr.Code != http.StatusNotFound {
+		t.Fatalf("expected status 404, got %d", rr.Code)
+	}
+}
+
+func TestRevocationHandler_RetryEvent_Conflict(t *testing.T) {
+	stub := &stubRevocationMonitor{retryErr: services.ErrEventNotFailed}
+	handler := NewRevocationHandler(stub)
+
+	mux := http.NewServeMux()
+	mux.HandleFunc("POST /events/{id}/retry", handler.RetryEvent)
+
+	req := httptest.NewRequest(http.MethodPost, "/events/evt-ok/retry", nil)
+	rr := httptest.NewRecorder()
+	mux.ServeHTTP(rr, req)
+
+	if rr.Code != http.StatusConflict {
+		t.Fatalf("expected status 409, got %d", rr.Code)
+	}
+}
+
+func TestRevocationHandler_RetryEvent_ServiceUnavailable(t *testing.T) {
+	stub := &stubRevocationMonitor{retryErr: services.ErrPublisherNotAvailable}
+	handler := NewRevocationHandler(stub)
+
+	mux := http.NewServeMux()
+	mux.HandleFunc("POST /events/{id}/retry", handler.RetryEvent)
+
+	req := httptest.NewRequest(http.MethodPost, "/events/evt-1/retry", nil)
+	rr := httptest.NewRecorder()
+	mux.ServeHTTP(rr, req)
+
+	if rr.Code != http.StatusServiceUnavailable {
+		t.Fatalf("expected status 503, got %d", rr.Code)
+	}
+}
+
+func TestRevocationHandler_ResolveEvent_Success(t *testing.T) {
+	stub := &stubRevocationMonitor{resolveErr: nil}
+	handler := NewRevocationHandler(stub)
+
+	mux := http.NewServeMux()
+	mux.HandleFunc("POST /events/{id}/resolve", handler.ResolveEvent)
+
+	req := httptest.NewRequest(http.MethodPost, "/events/evt-1/resolve", nil)
+	rr := httptest.NewRecorder()
+	mux.ServeHTTP(rr, req)
+
+	if rr.Code != http.StatusOK {
+		t.Fatalf("expected status 200, got %d", rr.Code)
+	}
+	if stub.lastID != "evt-1" {
+		t.Errorf("expected id=evt-1, got %s", stub.lastID)
+	}
+}
+
+func TestRevocationHandler_ResolveEvent_NotFound(t *testing.T) {
+	stub := &stubRevocationMonitor{resolveErr: services.ErrEventNotFound}
+	handler := NewRevocationHandler(stub)
+
+	mux := http.NewServeMux()
+	mux.HandleFunc("POST /events/{id}/resolve", handler.ResolveEvent)
+
+	req := httptest.NewRequest(http.MethodPost, "/events/evt-x/resolve", nil)
+	rr := httptest.NewRecorder()
+	mux.ServeHTTP(rr, req)
+
+	if rr.Code != http.StatusNotFound {
+		t.Fatalf("expected status 404, got %d", rr.Code)
+	}
+}
+
+func TestRevocationHandler_ResolveEvent_Conflict(t *testing.T) {
+	stub := &stubRevocationMonitor{resolveErr: services.ErrEventNotFailed}
+	handler := NewRevocationHandler(stub)
+
+	mux := http.NewServeMux()
+	mux.HandleFunc("POST /events/{id}/resolve", handler.ResolveEvent)
+
+	req := httptest.NewRequest(http.MethodPost, "/events/evt-ok/resolve", nil)
+	rr := httptest.NewRecorder()
+	mux.ServeHTTP(rr, req)
+
+	if rr.Code != http.StatusConflict {
+		t.Fatalf("expected status 409, got %d", rr.Code)
 	}
 }

@@ -14,17 +14,25 @@ import (
 	"gorm.io/gorm"
 )
 
+var (
+	ErrEventNotFound        = errors.New("revocation event not found")
+	ErrEventNotFailed       = errors.New("event is not in failed state")
+	ErrPublisherNotAvailable = errors.New("NATS publisher not available")
+)
+
 // RevocationMonitorService queries audit logs to provide revocation monitoring data.
 type RevocationMonitorService struct {
 	auditLogRepo repositories.AuditLogRepository
 	js           jetstream.JetStream
+	publisher    RevocationPublisher
 }
 
 // NewRevocationMonitorService creates a RevocationMonitorService with the given dependencies.
-func NewRevocationMonitorService(auditLogRepo repositories.AuditLogRepository, js jetstream.JetStream) *RevocationMonitorService {
+func NewRevocationMonitorService(auditLogRepo repositories.AuditLogRepository, js jetstream.JetStream, publisher RevocationPublisher) *RevocationMonitorService {
 	return &RevocationMonitorService{
 		auditLogRepo: auditLogRepo,
 		js:           js,
+		publisher:    publisher,
 	}
 }
 
@@ -35,6 +43,7 @@ func revocationActions() []models.AuditAction {
 		models.AuditActionRevocationCompleted,
 		models.AuditActionRevocationFailed,
 		models.AuditActionRevocationSkipped,
+		models.AuditActionRevocationResolved,
 	}
 }
 
@@ -49,6 +58,8 @@ func statusToAction(status string) models.AuditAction {
 		return models.AuditActionRevocationFailed
 	case "skipped":
 		return models.AuditActionRevocationSkipped
+	case "resolved":
+		return models.AuditActionRevocationResolved
 	default:
 		return ""
 	}
@@ -78,6 +89,7 @@ func (s *RevocationMonitorService) GetSummary(ctx context.Context) (*RevocationS
 		TotalCompleted:   int(allCounts[models.AuditActionRevocationCompleted]),
 		TotalFailed:      int(allCounts[models.AuditActionRevocationFailed]),
 		TotalSkipped:     int(allCounts[models.AuditActionRevocationSkipped]),
+		TotalResolved:    int(allCounts[models.AuditActionRevocationResolved]),
 		CompletedLast24h: int(recentCounts[models.AuditActionRevocationCompleted]),
 		FailedLast24h:    int(recentCounts[models.AuditActionRevocationFailed]),
 		NatsConnected:    s.checkNatsHealth(ctx),
@@ -218,6 +230,86 @@ func (s *RevocationMonitorService) GetEventByID(ctx context.Context, id string) 
 
 	entry := auditLogToEntry(log)
 	return &entry, nil
+}
+
+// RetryEvent re-publishes a failed revocation event to NATS for reprocessing.
+func (s *RevocationMonitorService) RetryEvent(ctx context.Context, id string) error {
+	entry, err := s.GetEventByID(ctx, id)
+	if err != nil {
+		return err
+	}
+	if entry == nil {
+		return ErrEventNotFound
+	}
+	if entry.Action != string(models.AuditActionRevocationFailed) {
+		return ErrEventNotFailed
+	}
+	if s.publisher == nil {
+		return ErrPublisherNotAvailable
+	}
+
+	// Get the original audit log to retrieve UserID
+	log, err := s.auditLogRepo.GetByID(ctx, id)
+	if err != nil {
+		return err
+	}
+
+	userID := ""
+	if log.UserID != nil {
+		userID = *log.UserID
+	}
+
+	event := models.RevocationEvent{
+		UserID:        userID,
+		RoleID:        entry.RoleID,
+		ApplicationID: entry.ApplicationID,
+		UserEmail:     entry.UserEmail,
+		Action:        "revoke",
+	}
+
+	if err := s.publisher.PublishRevocation(ctx, event); err != nil {
+		return err
+	}
+
+	auditLog := models.NewAuditLog(log.UserID, models.AuditActionRevocationQueued, models.ResourceTypeRevocationTask, nil)
+	auditLog.WithMetadata(map[string]any{
+		"retry_of":         id,
+		"user_email":       entry.UserEmail,
+		"application_id":   entry.ApplicationID,
+		"application_name": entry.ApplicationName,
+		"role_id":          entry.RoleID,
+	})
+	return s.auditLogRepo.Create(ctx, auditLog)
+}
+
+// ResolveEvent marks a failed revocation event as manually resolved.
+func (s *RevocationMonitorService) ResolveEvent(ctx context.Context, id string) error {
+	entry, err := s.GetEventByID(ctx, id)
+	if err != nil {
+		return err
+	}
+	if entry == nil {
+		return ErrEventNotFound
+	}
+	if entry.Action != string(models.AuditActionRevocationFailed) {
+		return ErrEventNotFailed
+	}
+
+	// Get the original audit log to retrieve UserID
+	log, err := s.auditLogRepo.GetByID(ctx, id)
+	if err != nil {
+		return err
+	}
+
+	auditLog := models.NewAuditLog(log.UserID, models.AuditActionRevocationResolved, models.ResourceTypeRevocationTask, nil)
+	auditLog.WithMetadata(map[string]any{
+		"resolved_event":   id,
+		"user_email":       entry.UserEmail,
+		"application_id":   entry.ApplicationID,
+		"application_name": entry.ApplicationName,
+		"role_id":          entry.RoleID,
+	})
+	return s.auditLogRepo.Create(ctx, auditLog)
 }
 
 // checkNatsHealth reports whether the NATS JetStream connection is healthy.

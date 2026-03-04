@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useMemo } from "react";
-import { WorkspaceOrgUnit, User } from "@/lib/types";
+import { WorkspaceOrgUnit } from "@/lib/types";
 
 interface OrgUnitTreeProps {
   orgUnits: WorkspaceOrgUnit[];

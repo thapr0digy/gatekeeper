@@ -9,11 +9,13 @@ import {
   SkipForward,
   Loader2,
   RefreshCw,
+  ShieldCheck,
+  RotateCcw,
 } from "lucide-react";
 import { formatDistanceToNow } from "date-fns";
 import { ProtectedLayout } from "@/components/protected-layout";
 import { useAuth } from "@/lib/auth-context";
-import { getRevocationSummary, getRevocationEvents } from "@/lib/api";
+import { getRevocationSummary, getRevocationEvents, retryRevocationEvent, resolveRevocationEvent } from "@/lib/api";
 import type { RevocationSummary, RevocationEventEntry } from "@/lib/types";
 import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
@@ -47,6 +49,8 @@ export function statusBadgeClass(action: string): string {
     return "bg-blue-100 text-blue-800 border-transparent hover:bg-blue-100";
   if (action.includes("skipped"))
     return "bg-slate-100 text-slate-800 border-transparent hover:bg-slate-100";
+  if (action.includes("resolved"))
+    return "bg-purple-100 text-purple-800 border-transparent hover:bg-purple-100";
   return "";
 }
 
@@ -55,6 +59,7 @@ export function statusLabel(action: string): string {
   if (action.includes("failed")) return "Failed";
   if (action.includes("queued")) return "Queued";
   if (action.includes("skipped")) return "Skipped";
+  if (action.includes("resolved")) return "Resolved";
   return action;
 }
 
@@ -115,6 +120,7 @@ export default function RevocationMonitoringPage() {
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [processing, setProcessing] = useState<string | null>(null);
 
   // Pagination
   const [page, setPage] = useState(1);
@@ -190,6 +196,29 @@ export default function RevocationMonitoringPage() {
     fetchData();
   }
 
+  async function handleRetry(id: string) {
+    setProcessing(id);
+    const res = await retryRevocationEvent(id);
+    setProcessing(null);
+    if (res.error) {
+      setError(res.error);
+    } else {
+      fetchData();
+    }
+  }
+
+  async function handleResolve(id: string) {
+    if (!confirm("Mark this event as manually resolved? This will not re-attempt the revocation.")) return;
+    setProcessing(id);
+    const res = await resolveRevocationEvent(id);
+    setProcessing(null);
+    if (res.error) {
+      setError(res.error);
+    } else {
+      fetchData();
+    }
+  }
+
   if (!user?.is_admin) return null;
 
   return (
@@ -243,7 +272,7 @@ export default function RevocationMonitoringPage() {
         {loading ? (
           <SummarySkeleton />
         ) : (
-          <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+          <div className="grid grid-cols-2 lg:grid-cols-5 gap-4">
             <Card>
               <CardContent className="pt-6">
                 <div className="flex items-start justify-between">
@@ -305,6 +334,20 @@ export default function RevocationMonitoringPage() {
                 </div>
               </CardContent>
             </Card>
+
+            <Card>
+              <CardContent className="pt-6">
+                <div className="flex items-start justify-between">
+                  <div>
+                    <p className="text-3xl font-semibold text-purple-700">
+                      {summary?.total_resolved ?? 0}
+                    </p>
+                    <p className="text-sm text-slate-500 mt-1">Resolved</p>
+                  </div>
+                  <ShieldCheck className="h-8 w-8 text-purple-300" />
+                </div>
+              </CardContent>
+            </Card>
           </div>
         )}
 
@@ -331,6 +374,7 @@ export default function RevocationMonitoringPage() {
                     <SelectItem value="completed">Completed</SelectItem>
                     <SelectItem value="failed">Failed</SelectItem>
                     <SelectItem value="skipped">Skipped</SelectItem>
+                    <SelectItem value="resolved">Resolved</SelectItem>
                   </SelectContent>
                 </Select>
               </div>
@@ -419,6 +463,7 @@ export default function RevocationMonitoringPage() {
                         <TableHead>Application</TableHead>
                         <TableHead>Details</TableHead>
                         <TableHead>Time</TableHead>
+                        <TableHead>Actions</TableHead>
                       </TableRow>
                     </TableHeader>
                     <TableBody>
@@ -460,6 +505,34 @@ export default function RevocationMonitoringPage() {
                           </TableCell>
                           <TableCell className="text-slate-500 text-sm whitespace-nowrap">
                             {formatTime(event.created_at)}
+                          </TableCell>
+                          <TableCell>
+                            {event.action.includes("failed") && (
+                              <div className="flex gap-1">
+                                <Button
+                                  variant="outline"
+                                  size="sm"
+                                  disabled={processing === event.id}
+                                  onClick={() => handleRetry(event.id)}
+                                >
+                                  {processing === event.id ? (
+                                    <Loader2 className="h-3 w-3 animate-spin" />
+                                  ) : (
+                                    <RotateCcw className="h-3 w-3 mr-1" />
+                                  )}
+                                  Retry
+                                </Button>
+                                <Button
+                                  variant="outline"
+                                  size="sm"
+                                  disabled={processing === event.id}
+                                  onClick={() => handleResolve(event.id)}
+                                >
+                                  <ShieldCheck className="h-3 w-3 mr-1" />
+                                  Resolve
+                                </Button>
+                              </div>
+                            )}
                           </TableCell>
                         </TableRow>
                       ))}

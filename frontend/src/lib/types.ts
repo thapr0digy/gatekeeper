@@ -412,6 +412,7 @@ export interface RevocationSummary {
   total_completed: number;
   total_failed: number;
   total_skipped: number;
+  total_resolved: number;
   failed_last_24h: number;
   completed_last_24h: number;
   nats_connected: boolean;

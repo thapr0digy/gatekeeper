@@ -66,6 +66,7 @@ const (
 	AuditActionRevocationCompleted AuditAction = "revocation.completed"
 	AuditActionRevocationFailed    AuditAction = "revocation.failed"
 	AuditActionRevocationSkipped   AuditAction = "revocation.skipped"
+	AuditActionRevocationResolved  AuditAction = "revocation.resolved"
 )
 
 // ResourceType represents the type of resource being audited.

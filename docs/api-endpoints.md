@@ -1284,6 +1284,37 @@ Returns a single revocation event with full metadata.
 
 **Authentication:** Required (Admin only)
 
+### Retry Revocation Event
+```http
+POST /api/v1/admin/revocations/events/{id}/retry
+```
+Re-publishes a failed revocation event to NATS for reprocessing. Only events with `revocation.failed` action can be retried.
+
+**Authentication:** Required (Admin only)
+
+**Responses:**
+| Status | Description |
+|--------|-------------|
+| 200 | Event re-queued successfully (`{"status": "queued"}`) |
+| 404 | Event not found |
+| 409 | Event is not in failed state |
+| 503 | NATS publisher not available |
+
+### Resolve Revocation Event
+```http
+POST /api/v1/admin/revocations/events/{id}/resolve
+```
+Marks a failed revocation event as manually resolved. Creates a `revocation.resolved` audit log entry without re-publishing to NATS.
+
+**Authentication:** Required (Admin only)
+
+**Responses:**
+| Status | Description |
+|--------|-------------|
+| 200 | Event resolved successfully (`{"status": "resolved"}`) |
+| 404 | Event not found |
+| 409 | Event is not in failed state |
+
 ## Audit Logs API
 
 ### List Audit Logs

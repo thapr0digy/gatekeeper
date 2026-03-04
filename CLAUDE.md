@@ -150,11 +150,12 @@ gatekeeper/
 
 23. **Integration Sync Redesign**: Terraform CI webhook for sync, unified sync page at `/admin/integrations/sync` with multi-provider health dashboard; Settings integrations section removed; routes migrated from `/admin/terraform/*` to `/admin/integrations/*`
 
-24. **Revocation Monitoring Dashboard**: Admin-only view at `/admin/revocations` with pipeline health summary (completed/failed/queued/skipped counts, NATS connectivity), filterable event history table, and 30-second auto-refresh
+24. **Revocation Monitoring Dashboard**: Admin-only view at `/admin/revocations` with pipeline health summary (completed/failed/queued/skipped/resolved counts, NATS connectivity), filterable event history table, and 30-second auto-refresh
+25. **Revocation Retry & Resolve Actions**: Admins can retry failed revocation events (re-publishes to NATS) or mark them as manually resolved; actions column on dashboard with confirmation guards
 
 **Planned**
-25. **Rippling HRIS Integration**: HR data sync (not implemented — empty directory)
-26. **Advanced Features**: Role inheritance, temporary access, emergency overrides
+26. **Rippling HRIS Integration**: HR data sync (not implemented — empty directory)
+27. **Advanced Features**: Role inheritance, temporary access, emergency overrides
 
 ## Current Features & Usage
 
@@ -190,7 +191,6 @@ bun run build    # Production build
 
 1. **Rippling HRIS Integration**: Implement HR data sync (currently empty directory)
 2. **Integration Testing**: Test with real Google Workspace data
-3. **Revocation Retry Actions**: Add retry/resolve actions to the revocation monitoring dashboard
 
 ## Implementation Patterns
 

@@ -474,6 +474,18 @@ export async function getRevocationSummary(): Promise<ApiResponse<RevocationSumm
   return fetchApi<RevocationSummary>("/v1/admin/revocations/summary");
 }
 
+export async function retryRevocationEvent(id: string): Promise<ApiResponse<Record<string, unknown>>> {
+  return fetchApi<Record<string, unknown>>(`/v1/admin/revocations/events/${id}/retry`, {
+    method: "POST",
+  });
+}
+
+export async function resolveRevocationEvent(id: string): Promise<ApiResponse<Record<string, unknown>>> {
+  return fetchApi<Record<string, unknown>>(`/v1/admin/revocations/events/${id}/resolve`, {
+    method: "POST",
+  });
+}
+
 export async function getRevocationEvents(params?: {
   status?: string;
   user_email?: string;

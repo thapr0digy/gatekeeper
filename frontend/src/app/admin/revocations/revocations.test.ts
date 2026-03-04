@@ -26,6 +26,12 @@ describe("statusBadgeClass", () => {
     expect(cls).toContain("text-slate-800");
   });
 
+  test("returns purple for resolved actions", () => {
+    const cls = statusBadgeClass("revocation.resolved");
+    expect(cls).toContain("bg-purple-100");
+    expect(cls).toContain("text-purple-800");
+  });
+
   test("returns empty string for unknown actions", () => {
     expect(statusBadgeClass("something.else")).toBe("");
   });
@@ -46,6 +52,10 @@ describe("statusLabel", () => {
 
   test("returns Skipped for skipped actions", () => {
     expect(statusLabel("revocation.skipped")).toBe("Skipped");
+  });
+
+  test("returns Resolved for resolved actions", () => {
+    expect(statusLabel("revocation.resolved")).toBe("Resolved");
   });
 
   test("passes through unknown action strings as-is", () => {

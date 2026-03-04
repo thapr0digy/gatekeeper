@@ -38,10 +38,6 @@ export function GroupCard({ group, viewMode, onClick }: GroupCardProps) {
     }
   };
 
-  const getStatusColor = (isActive: boolean) => {
-    return isActive ? "text-green-600" : "text-gray-400";
-  };
-
   if (viewMode === "list") {
     return (
       <div

@@ -2,6 +2,7 @@ package handlers
 
 import (
 	"context"
+	"errors"
 	"net/http"
 	"strconv"
 	"time"
@@ -16,6 +17,8 @@ type RevocationMonitor interface {
 	GetSummary(ctx context.Context) (*services.RevocationSummary, error)
 	GetEvents(ctx context.Context, filter services.RevocationEventFilter, limit, offset int) (*services.RevocationEventResult, error)
 	GetEventByID(ctx context.Context, id string) (*services.RevocationEventEntry, error)
+	RetryEvent(ctx context.Context, id string) error
+	ResolveEvent(ctx context.Context, id string) error
 }
 
 // RevocationHandler exposes HTTP endpoints for the revocation monitoring dashboard.
@@ -105,4 +108,54 @@ func (h *RevocationHandler) GetEvent(w http.ResponseWriter, r *http.Request) {
 	}
 
 	response.Success(w, entry)
+}
+
+// RetryEvent handles POST /api/v1/admin/revocations/events/{id}/retry.
+func (h *RevocationHandler) RetryEvent(w http.ResponseWriter, r *http.Request) {
+	id := r.PathValue("id")
+	if id == "" {
+		response.BadRequest(w, "missing event id")
+		return
+	}
+
+	err := h.monitor.RetryEvent(r.Context(), id)
+	if err != nil {
+		switch {
+		case errors.Is(err, services.ErrEventNotFound):
+			response.NotFound(w, "revocation event not found")
+		case errors.Is(err, services.ErrEventNotFailed):
+			response.Error(w, http.StatusConflict, "conflict", "event is not in failed state")
+		case errors.Is(err, services.ErrPublisherNotAvailable):
+			response.Error(w, http.StatusServiceUnavailable, "unavailable", "NATS publisher not available")
+		default:
+			response.InternalServerError(w, "failed to retry revocation event")
+		}
+		return
+	}
+
+	response.Success(w, map[string]string{"status": "queued"})
+}
+
+// ResolveEvent handles POST /api/v1/admin/revocations/events/{id}/resolve.
+func (h *RevocationHandler) ResolveEvent(w http.ResponseWriter, r *http.Request) {
+	id := r.PathValue("id")
+	if id == "" {
+		response.BadRequest(w, "missing event id")
+		return
+	}
+
+	err := h.monitor.ResolveEvent(r.Context(), id)
+	if err != nil {
+		switch {
+		case errors.Is(err, services.ErrEventNotFound):
+			response.NotFound(w, "revocation event not found")
+		case errors.Is(err, services.ErrEventNotFailed):
+			response.Error(w, http.StatusConflict, "conflict", "event is not in failed state")
+		default:
+			response.InternalServerError(w, "failed to resolve revocation event")
+		}
+		return
+	}
+
+	response.Success(w, map[string]string{"status": "resolved"})
 }

@@ -9,9 +9,6 @@ import { join } from 'path';
 console.log('🔍 Gatekeeper Frontend Bundle Analysis\n');
 
 // Analyze Next.js build output
-const buildDir = '.next';
-const staticDir = join(buildDir, 'static');
-
 function formatBytes(bytes) {
   if (bytes === 0) return '0 Bytes';
   const k = 1024;
@@ -39,7 +36,7 @@ function analyzeDirectory(dir, label) {
           if (file.endsWith('.js')) jsSize += stats.size;
           if (file.endsWith('.css')) cssSize += stats.size;
         }
-      } catch (e) {
+      } catch {
         // Skip files that can't be accessed
       }
     }
@@ -64,7 +61,7 @@ const nextBuild = analyzeDirectory('.next/static', 'Next.js Static Assets');
 let bunBundle = { totalSize: 0, jsSize: 0, cssSize: 0, fileCount: 0 };
 try {
   bunBundle = analyzeDirectory('dist', 'Bun Native Bundle');
-} catch (e) {
+} catch {
   console.log('ℹ️  Bun native bundle not found (run `bun run dev:bun` first)\n');
 }
 

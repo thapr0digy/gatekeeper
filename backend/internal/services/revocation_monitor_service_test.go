@@ -110,7 +110,7 @@ func TestGetSummary(t *testing.T) {
 		},
 	}
 
-	svc := NewRevocationMonitorService(repo, nil)
+	svc := NewRevocationMonitorService(repo, nil, nil)
 	summary, err := svc.GetSummary(context.Background())
 	require.NoError(t, err)
 
@@ -125,7 +125,7 @@ func TestGetSummary(t *testing.T) {
 
 func TestGetSummary_EmptyLogs(t *testing.T) {
 	repo := &mockMonitorAuditLogRepo{}
-	svc := NewRevocationMonitorService(repo, nil)
+	svc := NewRevocationMonitorService(repo, nil, nil)
 	summary, err := svc.GetSummary(context.Background())
 	require.NoError(t, err)
 
@@ -155,7 +155,7 @@ func TestGetEvents_FilterByStatus(t *testing.T) {
 		},
 	}
 
-	svc := NewRevocationMonitorService(repo, nil)
+	svc := NewRevocationMonitorService(repo, nil, nil)
 
 	t.Run("filter queued", func(t *testing.T) {
 		result, err := svc.GetEvents(context.Background(), RevocationEventFilter{Status: "queued"}, 10, 0)
@@ -189,7 +189,7 @@ func TestGetEvents_FilterByUserEmail(t *testing.T) {
 		},
 	}
 
-	svc := NewRevocationMonitorService(repo, nil)
+	svc := NewRevocationMonitorService(repo, nil, nil)
 
 	result, err := svc.GetEvents(context.Background(), RevocationEventFilter{
 		Status:    "completed",
@@ -212,7 +212,7 @@ func TestGetEvents_FilterByDateRange(t *testing.T) {
 		},
 	}
 
-	svc := NewRevocationMonitorService(repo, nil)
+	svc := NewRevocationMonitorService(repo, nil, nil)
 
 	result, err := svc.GetEvents(context.Background(), RevocationEventFilter{
 		Status:    "failed",
@@ -236,7 +236,7 @@ func TestGetEvents_Pagination(t *testing.T) {
 	}
 
 	repo := &mockMonitorAuditLogRepo{logs: logs}
-	svc := NewRevocationMonitorService(repo, nil)
+	svc := NewRevocationMonitorService(repo, nil, nil)
 
 	result, err := svc.GetEvents(context.Background(), RevocationEventFilter{Status: "queued"}, 2, 0)
 	require.NoError(t, err)
@@ -256,7 +256,7 @@ func TestGetEvents_NoFilter(t *testing.T) {
 		},
 	}
 
-	svc := NewRevocationMonitorService(repo, nil)
+	svc := NewRevocationMonitorService(repo, nil, nil)
 	result, err := svc.GetEvents(context.Background(), RevocationEventFilter{}, 10, 0)
 	require.NoError(t, err)
 	// Without status filter, service queries all 4 revocation actions
@@ -277,7 +277,7 @@ func TestGetEventByID(t *testing.T) {
 		},
 	}
 
-	svc := NewRevocationMonitorService(repo, nil)
+	svc := NewRevocationMonitorService(repo, nil, nil)
 
 	t.Run("found", func(t *testing.T) {
 		entry, err := svc.GetEventByID(context.Background(), "evt-1")
@@ -388,4 +388,154 @@ func TestParseRevocationMetadata(t *testing.T) {
 			assert.Equal(t, tc.expected.Attempts, entry.Attempts)
 		})
 	}
+}
+
+// mockPublisher implements RevocationPublisher for testing.
+type mockPublisher struct {
+	published []models.RevocationEvent
+	err       error
+}
+
+func (m *mockPublisher) PublishRevocation(_ context.Context, event models.RevocationEvent) error {
+	if m.err != nil {
+		return m.err
+	}
+	m.published = append(m.published, event)
+	return nil
+}
+
+func TestRetryEvent_Success(t *testing.T) {
+	now := time.Now()
+	userID := "user-1"
+	repo := &mockMonitorAuditLogRepo{
+		logs: []*models.AuditLog{
+			{
+				ID:     "evt-fail",
+				UserID: &userID,
+				Action: models.AuditActionRevocationFailed,
+				Metadata: mustMarshal(map[string]any{
+					"user_email":       "alice@example.com",
+					"application_id":   "app-1",
+					"application_name": "Slack",
+					"role_id":          "role-1",
+					"error":            "timeout",
+					"attempts":         float64(3),
+				}),
+				CreatedAt: now,
+			},
+		},
+	}
+
+	pub := &mockPublisher{}
+	svc := NewRevocationMonitorService(repo, nil, pub)
+
+	err := svc.RetryEvent(context.Background(), "evt-fail")
+	require.NoError(t, err)
+
+	require.Len(t, pub.published, 1)
+	assert.Equal(t, "user-1", pub.published[0].UserID)
+	assert.Equal(t, "app-1", pub.published[0].ApplicationID)
+	assert.Equal(t, "role-1", pub.published[0].RoleID)
+
+	// Should have created a queued audit log (last entry in repo)
+	lastLog := repo.logs[len(repo.logs)-1]
+	assert.Equal(t, models.AuditActionRevocationQueued, lastLog.Action)
+}
+
+func TestRetryEvent_NotFound(t *testing.T) {
+	repo := &mockMonitorAuditLogRepo{}
+	pub := &mockPublisher{}
+	svc := NewRevocationMonitorService(repo, nil, pub)
+
+	err := svc.RetryEvent(context.Background(), "nonexistent")
+	assert.ErrorIs(t, err, ErrEventNotFound)
+}
+
+func TestRetryEvent_WrongAction(t *testing.T) {
+	now := time.Now()
+	repo := &mockMonitorAuditLogRepo{
+		logs: []*models.AuditLog{
+			newTestLog("evt-ok", models.AuditActionRevocationCompleted, map[string]any{"user_email": "a@b.com"}, now),
+		},
+	}
+	pub := &mockPublisher{}
+	svc := NewRevocationMonitorService(repo, nil, pub)
+
+	err := svc.RetryEvent(context.Background(), "evt-ok")
+	assert.ErrorIs(t, err, ErrEventNotFailed)
+}
+
+func TestRetryEvent_NoPublisher(t *testing.T) {
+	now := time.Now()
+	repo := &mockMonitorAuditLogRepo{
+		logs: []*models.AuditLog{
+			newTestLog("evt-fail", models.AuditActionRevocationFailed, map[string]any{"error": "timeout"}, now),
+		},
+	}
+	svc := NewRevocationMonitorService(repo, nil, nil)
+
+	err := svc.RetryEvent(context.Background(), "evt-fail")
+	assert.ErrorIs(t, err, ErrPublisherNotAvailable)
+}
+
+func TestResolveEvent_Success(t *testing.T) {
+	now := time.Now()
+	userID := "user-1"
+	repo := &mockMonitorAuditLogRepo{
+		logs: []*models.AuditLog{
+			{
+				ID:     "evt-fail",
+				UserID: &userID,
+				Action: models.AuditActionRevocationFailed,
+				Metadata: mustMarshal(map[string]any{
+					"user_email":       "alice@example.com",
+					"application_id":   "app-1",
+					"application_name": "Slack",
+					"role_id":          "role-1",
+					"error":            "timeout",
+				}),
+				CreatedAt: now,
+			},
+		},
+	}
+
+	svc := NewRevocationMonitorService(repo, nil, nil)
+
+	err := svc.ResolveEvent(context.Background(), "evt-fail")
+	require.NoError(t, err)
+
+	// Should have created a resolved audit log
+	var resolvedLog *models.AuditLog
+	for _, l := range repo.logs {
+		if l.Action == models.AuditActionRevocationResolved {
+			resolvedLog = l
+		}
+	}
+	require.NotNil(t, resolvedLog)
+}
+
+func TestResolveEvent_NotFound(t *testing.T) {
+	repo := &mockMonitorAuditLogRepo{}
+	svc := NewRevocationMonitorService(repo, nil, nil)
+
+	err := svc.ResolveEvent(context.Background(), "nonexistent")
+	assert.ErrorIs(t, err, ErrEventNotFound)
+}
+
+func TestResolveEvent_WrongAction(t *testing.T) {
+	now := time.Now()
+	repo := &mockMonitorAuditLogRepo{
+		logs: []*models.AuditLog{
+			newTestLog("evt-ok", models.AuditActionRevocationCompleted, map[string]any{"user_email": "a@b.com"}, now),
+		},
+	}
+	svc := NewRevocationMonitorService(repo, nil, nil)
+
+	err := svc.ResolveEvent(context.Background(), "evt-ok")
+	assert.ErrorIs(t, err, ErrEventNotFailed)
+}
+
+func mustMarshal(v any) json.RawMessage {
+	data, _ := json.Marshal(v)
+	return data
 }
