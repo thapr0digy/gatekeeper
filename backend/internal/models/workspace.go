@@ -207,7 +207,7 @@ func (wss *WorkspaceSyncStatus) GetSuccessRate() float64 {
 // MarkCompleted marks the sync as completed and sets the completion time.
 func (wss *WorkspaceSyncStatus) MarkCompleted() {
 	wss.Status = SyncStatusCompleted
-	now := time.Now()
+	now := time.Now().UTC()
 	wss.CompletedAt = &now
 }
 
@@ -215,7 +215,7 @@ func (wss *WorkspaceSyncStatus) MarkCompleted() {
 func (wss *WorkspaceSyncStatus) MarkFailed(errorMessage string) {
 	wss.Status = SyncStatusFailed
 	wss.ErrorMessage = errorMessage
-	now := time.Now()
+	now := time.Now().UTC()
 	wss.CompletedAt = &now
 }
 

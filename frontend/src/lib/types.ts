@@ -348,6 +348,25 @@ export interface WorkspaceSyncResponse {
   latest_group_sync?: WorkspaceSyncStatusItem;
 }
 
+// Sync detail types
+
+export interface SyncChange {
+  action: string;
+  resource: string;
+  group?: string;
+  name?: string;
+  detail?: string;
+}
+
+export interface WorkspaceSyncDetail extends WorkspaceSyncStatusItem {
+  parsed_changes?: SyncChange[];
+  parsed_errors?: string[];
+}
+
+export interface TerraformSyncOperationDetail extends TerraformSyncOperation {
+  metadata?: Record<string, unknown>;
+}
+
 export interface ApplicationGroupMapping {
   id: string;
   application_id: string;

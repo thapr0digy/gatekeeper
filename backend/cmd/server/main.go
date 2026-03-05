@@ -490,6 +490,7 @@ func main() {
 	mux.Handle("POST /api/v1/workspace/snapshot", authMiddleware.ThenFunc(requireAdmin(workspaceHandler.CreateManualSnapshot)))
 	mux.Handle("POST /api/v1/workspace/sync", authMiddleware.ThenFunc(requireAdmin(workspaceHandler.TriggerSync)))
 	mux.Handle("GET /api/v1/workspace/sync/status", authMiddleware.ThenFunc(requireAdmin(workspaceHandler.GetSyncStatus)))
+	mux.Handle("GET /api/v1/workspace/sync/{id}", authMiddleware.ThenFunc(requireAdmin(workspaceHandler.GetSyncDetail)))
 
 	// Workspace Conflict Management (admin only)
 	mux.Handle("GET /api/v1/workspace/conflicts", authMiddleware.ThenFunc(requireAdmin(workspaceConflictHandler.ListConflicts)))

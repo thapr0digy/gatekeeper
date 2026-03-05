@@ -317,7 +317,9 @@ func (s *RevocationMonitorService) checkNatsHealth(ctx context.Context) bool {
 	if s.js == nil {
 		return false
 	}
-	_, err := s.js.AccountInfo(ctx)
+	healthCtx, cancel := context.WithTimeout(ctx, 2*time.Second)
+	defer cancel()
+	_, err := s.js.AccountInfo(healthCtx)
 	return err == nil
 }
 

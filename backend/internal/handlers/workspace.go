@@ -320,6 +320,23 @@ func (h *WorkspaceHandler) TriggerSync(w http.ResponseWriter, r *http.Request) {
 	})
 }
 
+// GetSyncDetail handles GET /api/v1/workspace/sync/{id}
+func (h *WorkspaceHandler) GetSyncDetail(w http.ResponseWriter, r *http.Request) {
+	syncID := r.PathValue("id")
+	if syncID == "" {
+		response.BadRequest(w, "sync ID required")
+		return
+	}
+
+	syncStatus, err := h.syncStatusRepo.GetByID(r.Context(), syncID)
+	if err != nil {
+		response.NotFound(w, "sync record not found")
+		return
+	}
+
+	response.Success(w, syncStatus)
+}
+
 // GetSyncStatus handles GET /api/v1/workspace/sync/status
 // Note: Permission checking is now handled by middleware - see main.go for RequireWorkspaceAdmin middleware
 func (h *WorkspaceHandler) GetSyncStatus(w http.ResponseWriter, r *http.Request) {

@@ -17,6 +17,8 @@ import {
   WorkspaceSyncType,
   IntegrationStatusResponse,
   TerraformSyncOperation,
+  TerraformSyncOperationDetail,
+  WorkspaceSyncDetail,
   RevocationSummary,
   RevocationEventEntry,
 } from "./types";
@@ -484,6 +486,15 @@ export async function resolveRevocationEvent(id: string): Promise<ApiResponse<Re
   return fetchApi<Record<string, unknown>>(`/v1/admin/revocations/events/${id}/resolve`, {
     method: "POST",
   });
+}
+
+// Sync detail endpoints
+export async function getWorkspaceSyncDetail(id: string): Promise<ApiResponse<WorkspaceSyncDetail>> {
+  return fetchApi<WorkspaceSyncDetail>(`/v1/workspace/sync/${id}`);
+}
+
+export async function getTerraformSyncOperation(id: string): Promise<ApiResponse<TerraformSyncOperationDetail>> {
+  return fetchApi<TerraformSyncOperationDetail>(`/v1/admin/integrations/operations/${id}`);
 }
 
 export async function getRevocationEvents(params?: {

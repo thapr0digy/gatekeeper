@@ -1,8 +1,8 @@
 "use client";
 
-import { useState, useEffect, useCallback } from "react";
+import { useState, useEffect, useCallback, Fragment } from "react";
 import { useRouter } from "next/navigation";
-import { GitBranch, Globe, RefreshCw, Loader2 } from "lucide-react";
+import { GitBranch, Globe, RefreshCw, Loader2, ChevronDown, ChevronRight, AlertCircle } from "lucide-react";
 import { formatDistanceToNow } from "date-fns";
 import { ProtectedLayout } from "@/components/protected-layout";
 import { useAuth } from "@/lib/auth-context";
@@ -12,6 +12,8 @@ import {
   getIntegrationOperations,
   getWorkspaceSyncStatus,
   triggerWorkspaceSync,
+  getWorkspaceSyncDetail,
+  getTerraformSyncOperation,
 } from "@/lib/api";
 import type {
   IntegrationProvider,
@@ -19,6 +21,7 @@ import type {
   TerraformSyncOperation,
   WorkspaceSyncStatusItem,
   WorkspaceSyncType,
+  SyncChange,
 } from "@/lib/types";
 import {
   Card,
@@ -43,6 +46,7 @@ import {
 interface SyncHistoryEntry {
   id: string;
   type: "workspace" | "terraform";
+  sync_type?: string;
   provider: string;
   status: string;
   started_at: string;
@@ -50,6 +54,14 @@ interface SyncHistoryEntry {
   resources_created: number;
   resources_updated: number;
   resources_deleted: number;
+}
+
+// Loaded detail data for an expanded row
+interface SyncDetailData {
+  changes: SyncChange[];
+  errors: string[];
+  metadata?: Record<string, unknown>;
+  error_message?: string;
 }
 
 function providerIcon(provider: string) {
@@ -111,9 +123,11 @@ function mergeHistory(
   const entries: SyncHistoryEntry[] = [];
 
   for (const ws of workspaceItems) {
+    const changeCounts = countChangesFromSyncDetails(ws.sync_details);
     entries.push({
       id: ws.id,
       type: "workspace",
+      sync_type: ws.sync_type,
       provider: "Google Workspace",
       status: ws.status,
       started_at: ws.started_at,
@@ -121,9 +135,9 @@ function mergeHistory(
         ws.completed_at && ws.started_at
           ? formatDuration(ws.started_at, ws.completed_at)
           : undefined,
-      resources_created: ws.total_records,
-      resources_updated: ws.processed_records,
-      resources_deleted: ws.failed_records,
+      resources_created: changeCounts?.created ?? 0,
+      resources_updated: changeCounts?.updated ?? 0,
+      resources_deleted: changeCounts?.deleted ?? 0,
     });
   }
 
@@ -150,12 +164,32 @@ function mergeHistory(
 
 function formatDuration(start: string, end: string): string {
   const ms = new Date(end).getTime() - new Date(start).getTime();
+  if (ms <= 0) return "<1s";
   if (ms < 1000) return `${ms}ms`;
   const secs = Math.floor(ms / 1000);
   if (secs < 60) return `${secs}s`;
   const mins = Math.floor(secs / 60);
   const remainSecs = secs % 60;
   return `${mins}m ${remainSecs}s`;
+}
+
+function countChangesFromSyncDetails(raw?: string): { created: number; updated: number; deleted: number } | null {
+  if (!raw) return null;
+  try {
+    const parsed = JSON.parse(raw);
+    const changes: SyncChange[] = Array.isArray(parsed.changes) ? parsed.changes : [];
+    if (changes.length === 0) return null;
+    let created = 0, updated = 0, deleted = 0;
+    for (const c of changes) {
+      const action = c.action.toLowerCase();
+      if (action === "added" || action === "created" || action === "create") created++;
+      else if (action === "updated" || action === "update") updated++;
+      else if (action === "removed" || action === "deleted" || action === "delete") deleted++;
+    }
+    return { created, updated, deleted };
+  } catch {
+    return null;
+  }
 }
 
 function HealthCardSkeleton() {
@@ -170,6 +204,134 @@ function HealthCardSkeleton() {
         <Skeleton className="h-3 w-36" />
       </CardContent>
     </Card>
+  );
+}
+
+function actionLabel(action: string): { text: string; className: string } {
+  switch (action.toLowerCase()) {
+    case "added":
+    case "created":
+    case "create":
+      return { text: "added", className: "text-green-700 bg-green-50" };
+    case "removed":
+    case "deleted":
+    case "delete":
+      return { text: "removed", className: "text-red-700 bg-red-50" };
+    case "updated":
+    case "update":
+      return { text: "updated", className: "text-blue-700 bg-blue-50" };
+    default:
+      return { text: action, className: "text-slate-700 bg-slate-50" };
+  }
+}
+
+function parseSyncDetails(raw: string | undefined): { changes: SyncChange[]; errors: string[] } {
+  if (!raw) return { changes: [], errors: [] };
+  try {
+    const parsed = JSON.parse(raw);
+    return {
+      changes: Array.isArray(parsed.changes) ? parsed.changes : [],
+      errors: Array.isArray(parsed.errors) ? parsed.errors : [],
+    };
+  } catch {
+    return { changes: [], errors: [] };
+  }
+}
+
+function SyncDetailPanel({ data, loading: isLoading }: { data: SyncDetailData | null; loading: boolean }) {
+  if (isLoading) {
+    return (
+      <div className="px-4 py-3 flex items-center gap-2 text-sm text-slate-500">
+        <Loader2 className="h-4 w-4 animate-spin" />
+        Loading details...
+      </div>
+    );
+  }
+
+  if (!data) {
+    return (
+      <div className="px-4 py-3 text-sm text-slate-400">
+        No detail data available.
+      </div>
+    );
+  }
+
+  const hasContent = data.changes.length > 0 || data.errors.length > 0 || data.metadata;
+
+  if (!hasContent) {
+    return (
+      <div className="px-4 py-3 text-sm text-slate-400">
+        No changes recorded for this sync operation.
+      </div>
+    );
+  }
+
+  return (
+    <div className="px-4 py-3 space-y-3">
+      {data.changes.length > 0 && (
+        <div className="space-y-1">
+          <p className="text-xs font-medium text-slate-500 uppercase tracking-wide mb-1">
+            Changes ({data.changes.length})
+          </p>
+          <div className="max-h-60 overflow-y-auto space-y-0.5">
+            {data.changes.map((change, i) => {
+              const label = actionLabel(change.action);
+              return (
+                <div key={i} className="flex items-start gap-2 text-sm font-mono py-0.5">
+                  <span className={`inline-block px-1.5 py-0.5 rounded text-xs font-medium ${label.className}`}>
+                    {label.text}
+                  </span>
+                  <span className="text-slate-600">
+                    {change.resource}
+                    {change.name && <span className="font-semibold"> {change.name}</span>}
+                    {change.group && <span className="text-slate-400"> in {change.group}</span>}
+                    {change.detail && <span className="text-slate-400"> ({change.detail})</span>}
+                  </span>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      )}
+
+      {data.metadata && Object.keys(data.metadata).length > 0 && (
+        <div className="space-y-1">
+          <p className="text-xs font-medium text-slate-500 uppercase tracking-wide mb-1">
+            Metadata
+          </p>
+          <div className="bg-slate-50 rounded p-2 text-xs font-mono text-slate-600 max-h-40 overflow-y-auto">
+            {Object.entries(data.metadata).map(([key, value]) => (
+              <div key={key}>
+                <span className="text-slate-500">{key}:</span>{" "}
+                {typeof value === "object" ? JSON.stringify(value) : String(value)}
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+
+      {data.errors.length > 0 && (
+        <div className="space-y-1">
+          <p className="text-xs font-medium text-red-600 uppercase tracking-wide mb-1 flex items-center gap-1">
+            <AlertCircle className="h-3 w-3" />
+            Errors ({data.errors.length})
+          </p>
+          <div className="max-h-40 overflow-y-auto space-y-0.5">
+            {data.errors.map((err, i) => (
+              <div key={i} className="text-sm text-red-600 font-mono py-0.5">
+                {err}
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+
+      {data.error_message && (
+        <div className="text-sm text-red-600 font-mono bg-red-50 rounded p-2">
+          {data.error_message}
+        </div>
+      )}
+    </div>
   );
 }
 
@@ -195,6 +357,11 @@ export default function IntegrationSyncPage() {
   // Sync button loading states
   const [syncingWorkspace, setSyncingWorkspace] = useState<WorkspaceSyncType | null>(null);
   const [syncingTerraform, setSyncingTerraform] = useState(false);
+
+  // Expandable detail rows
+  const [expandedRows, setExpandedRows] = useState<Set<string>>(new Set());
+  const [detailData, setDetailData] = useState<Record<string, SyncDetailData>>({});
+  const [detailLoading, setDetailLoading] = useState<Set<string>>(new Set());
 
   useEffect(() => {
     if (user && !user.is_admin) {
@@ -260,6 +427,66 @@ export default function IntegrationSyncPage() {
       await fetchData();
     }
     setSyncingTerraform(false);
+  }
+
+  async function toggleDetail(entry: SyncHistoryEntry) {
+    const key = `${entry.type}-${entry.id}`;
+    if (expandedRows.has(key)) {
+      setExpandedRows((prev) => {
+        const next = new Set(prev);
+        next.delete(key);
+        return next;
+      });
+      return;
+    }
+
+    setExpandedRows((prev) => new Set(prev).add(key));
+
+    if (detailData[key]) return;
+
+    setDetailLoading((prev) => new Set(prev).add(key));
+
+    try {
+      if (entry.type === "workspace") {
+        const res = await getWorkspaceSyncDetail(entry.id);
+        if (res.data) {
+          const { changes, errors } = parseSyncDetails(res.data.sync_details);
+          setDetailData((prev) => ({
+            ...prev,
+            [key]: {
+              changes,
+              errors,
+              error_message: res.data!.error_message || undefined,
+            },
+          }));
+        } else {
+          setDetailData((prev) => ({ ...prev, [key]: { changes: [], errors: [] } }));
+        }
+      } else {
+        const res = await getTerraformSyncOperation(entry.id);
+        if (res.data) {
+          setDetailData((prev) => ({
+            ...prev,
+            [key]: {
+              changes: [],
+              errors: res.data!.error_message ? [res.data!.error_message] : [],
+              metadata: res.data!.metadata || undefined,
+              error_message: res.data!.error_message || undefined,
+            },
+          }));
+        } else {
+          setDetailData((prev) => ({ ...prev, [key]: { changes: [], errors: [] } }));
+        }
+      }
+    } catch {
+      setDetailData((prev) => ({ ...prev, [key]: { changes: [], errors: ["Failed to load details"] } }));
+    } finally {
+      setDetailLoading((prev) => {
+        const next = new Set(prev);
+        next.delete(key);
+        return next;
+      });
+    }
   }
 
   if (!user?.is_admin) return null;
@@ -435,6 +662,7 @@ export default function IntegrationSyncPage() {
                 <Table>
                   <TableHeader>
                     <TableRow>
+                      <TableHead className="w-8"></TableHead>
                       <TableHead>Type</TableHead>
                       <TableHead>Provider</TableHead>
                       <TableHead>Status</TableHead>
@@ -444,56 +672,82 @@ export default function IntegrationSyncPage() {
                     </TableRow>
                   </TableHeader>
                   <TableBody>
-                    {history.map((entry) => (
-                      <TableRow key={`${entry.type}-${entry.id}`}>
-                        <TableCell>
-                          <Badge
-                            variant="outline"
-                            className={
-                              entry.type === "workspace"
-                                ? "border-indigo-200 text-indigo-700"
-                                : "border-emerald-200 text-emerald-700"
-                            }
+                    {history.map((entry) => {
+                      const rowKey = `${entry.type}-${entry.id}`;
+                      const isExpanded = expandedRows.has(rowKey);
+                      return (
+                        <Fragment key={rowKey}>
+                          <TableRow
+                            className="cursor-pointer hover:bg-slate-50"
+                            onClick={() => toggleDetail(entry)}
                           >
-                            {entry.type === "workspace" ? "Workspace" : "Terraform"}
-                          </Badge>
-                        </TableCell>
-                        <TableCell className="text-slate-700">
-                          {entry.provider}
-                        </TableCell>
-                        <TableCell>
-                          <Badge
-                            variant={statusBadgeVariant(entry.status)}
-                            className={statusBadgeClass(entry.status)}
-                          >
-                            {entry.status}
-                          </Badge>
-                        </TableCell>
-                        <TableCell className="text-slate-500 text-sm">
-                          {formatTime(entry.started_at)}
-                        </TableCell>
-                        <TableCell className="text-slate-500 text-sm">
-                          {entry.duration ?? "--"}
-                        </TableCell>
-                        <TableCell className="text-sm">
-                          {entry.resources_created + entry.resources_updated + entry.resources_deleted > 0 ? (
-                            <span className="text-slate-600">
-                              {entry.resources_created > 0 && (
-                                <span className="text-green-700">+{entry.resources_created}</span>
+                            <TableCell className="w-8 px-2">
+                              {isExpanded ? (
+                                <ChevronDown className="h-4 w-4 text-slate-400" />
+                              ) : (
+                                <ChevronRight className="h-4 w-4 text-slate-400" />
                               )}
-                              {entry.resources_updated > 0 && (
-                                <span className="text-blue-700 ml-1">~{entry.resources_updated}</span>
+                            </TableCell>
+                            <TableCell>
+                              <Badge
+                                variant="outline"
+                                className={
+                                  entry.type === "workspace"
+                                    ? "border-indigo-200 text-indigo-700"
+                                    : "border-emerald-200 text-emerald-700"
+                                }
+                              >
+                                {entry.type === "workspace" ? "Workspace" : "Terraform"}
+                              </Badge>
+                            </TableCell>
+                            <TableCell className="text-slate-700">
+                              {entry.provider}
+                            </TableCell>
+                            <TableCell>
+                              <Badge
+                                variant={statusBadgeVariant(entry.status)}
+                                className={statusBadgeClass(entry.status)}
+                              >
+                                {entry.status}
+                              </Badge>
+                            </TableCell>
+                            <TableCell className="text-slate-500 text-sm">
+                              {formatTime(entry.started_at)}
+                            </TableCell>
+                            <TableCell className="text-slate-500 text-sm">
+                              {entry.duration ?? "--"}
+                            </TableCell>
+                            <TableCell className="text-sm">
+                              {entry.resources_created + entry.resources_updated + entry.resources_deleted > 0 ? (
+                                <span className="text-slate-600">
+                                  {entry.resources_created > 0 && (
+                                    <span className="text-green-700">+{entry.resources_created}</span>
+                                  )}
+                                  {entry.resources_updated > 0 && (
+                                    <span className="text-blue-700 ml-1">~{entry.resources_updated}</span>
+                                  )}
+                                  {entry.resources_deleted > 0 && (
+                                    <span className="text-red-700 ml-1">-{entry.resources_deleted}</span>
+                                  )}
+                                </span>
+                              ) : (
+                                <span className="text-slate-400">--</span>
                               )}
-                              {entry.resources_deleted > 0 && (
-                                <span className="text-red-700 ml-1">-{entry.resources_deleted}</span>
-                              )}
-                            </span>
-                          ) : (
-                            <span className="text-slate-400">--</span>
+                            </TableCell>
+                          </TableRow>
+                          {isExpanded && (
+                            <TableRow key={`${rowKey}-detail`}>
+                              <TableCell colSpan={7} className="p-0 bg-slate-50/50 border-b">
+                                <SyncDetailPanel
+                                  data={detailData[rowKey] ?? null}
+                                  loading={detailLoading.has(rowKey)}
+                                />
+                              </TableCell>
+                            </TableRow>
                           )}
-                        </TableCell>
-                      </TableRow>
-                    ))}
+                        </Fragment>
+                      );
+                    })}
                   </TableBody>
                 </Table>
               </div>
