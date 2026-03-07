@@ -1,4 +1,6 @@
-# Design: `lindosecurity/terraform` Repository
+# Design: `lindosecurity/terraform` Repository — COMPLETED
+
+> **Status:** Implemented. GCS backend used instead of Terraform Cloud.
 
 ## Overview
 
