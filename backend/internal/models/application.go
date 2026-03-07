@@ -239,21 +239,57 @@ type ExpirationOption struct {
 }
 
 // GetExpirationOptions returns the recommended expiration options for this application.
+// Options are filtered to not exceed the application's MaxAccessDurationHours.
 func (a *Application) GetExpirationOptions() []ExpirationOption {
 	config := GetCriticalityConfig(a.CriticalityLevel)
-	options := make([]ExpirationOption, len(config.Options))
+	maxHours := a.MaxAccessDurationHours
 
-	for i, hours := range config.Options {
+	var options []ExpirationOption
+	for _, hours := range config.Options {
+		if hours > maxHours {
+			continue
+		}
 		label := formatDuration(hours)
-		if hours == config.MaxHours {
+		if hours == maxHours {
 			label += " (maximum)"
 		}
-		options[i] = ExpirationOption{
+		options = append(options, ExpirationOption{
 			Hours:     hours,
 			Label:     label,
 			IsDefault: hours == a.DefaultAccessDurationHours,
+		})
+	}
+
+	// If no preset options fit, add the max as the only option
+	if len(options) == 0 {
+		options = append(options, ExpirationOption{
+			Hours:     maxHours,
+			Label:     formatDuration(maxHours) + " (maximum)",
+			IsDefault: true,
+		})
+	}
+
+	// Ensure at least one option is marked as default
+	// If no exact match, pick the smallest option >= default duration
+	hasDefault := false
+	for _, o := range options {
+		if o.IsDefault {
+			hasDefault = true
+			break
 		}
 	}
+	if !hasDefault && len(options) > 0 {
+		bestIdx := 0
+		for i, o := range options {
+			if o.Hours >= a.DefaultAccessDurationHours {
+				bestIdx = i
+				break
+			}
+			bestIdx = i
+		}
+		options[bestIdx].IsDefault = true
+	}
+
 	return options
 }
 

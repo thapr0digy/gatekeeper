@@ -140,8 +140,9 @@ func (h *ApplicationHandler) Create(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	// Calculate derived criticality and duration from three factors
-	criticalityLevel, maxDuration := models.DetermineCriticality(dataSensitivity, toolType, businessCriticality)
+	// Calculate derived criticality and default duration from three factors
+	criticalityLevel, defaultDuration := models.DetermineCriticality(dataSensitivity, toolType, businessCriticality)
+	criticalityConfig := models.GetCriticalityConfig(criticalityLevel)
 
 	app := &models.Application{
 		Name:                req.Name,
@@ -155,10 +156,10 @@ func (h *ApplicationHandler) Create(w http.ResponseWriter, r *http.Request) {
 		DataSensitivity:     dataSensitivity,
 		ToolType:            toolType,
 		BusinessCriticality: businessCriticality,
-		// Derived criticality and duration
+		// Derived criticality: max comes from criticality level, default from three-factor calc
 		CriticalityLevel:           criticalityLevel,
-		MaxAccessDurationHours:     int(maxDuration.Hours()),
-		DefaultAccessDurationHours: int(maxDuration.Hours()),
+		MaxAccessDurationHours:     criticalityConfig.MaxHours,
+		DefaultAccessDurationHours: int(defaultDuration.Hours()),
 	}
 
 	if req.RequiresApproval != nil {
@@ -260,14 +261,15 @@ func (h *ApplicationHandler) Update(w http.ResponseWriter, r *http.Request) {
 
 	// Recalculate derived criticality if any classification field changed
 	if needsRecalculation {
-		criticalityLevel, maxDuration := models.DetermineCriticality(
+		criticalityLevel, defaultDuration := models.DetermineCriticality(
 			app.DataSensitivity,
 			app.ToolType,
 			app.BusinessCriticality,
 		)
+		criticalityConfig := models.GetCriticalityConfig(criticalityLevel)
 		app.CriticalityLevel = criticalityLevel
-		app.MaxAccessDurationHours = int(maxDuration.Hours())
-		app.DefaultAccessDurationHours = int(maxDuration.Hours())
+		app.MaxAccessDurationHours = criticalityConfig.MaxHours
+		app.DefaultAccessDurationHours = int(defaultDuration.Hours())
 	}
 
 	if err := h.appRepo.Update(r.Context(), app); err != nil {

@@ -67,7 +67,12 @@ func (r *applicationRepository) Update(ctx context.Context, app *models.Applicat
 }
 
 func (r *applicationRepository) Delete(ctx context.Context, id string) error {
-	return r.db.WithContext(ctx).Delete(&models.Application{}, "id = ?", id).Error
+	return r.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
+		if err := tx.Where("application_id = ?", id).Delete(&models.Role{}).Error; err != nil {
+			return err
+		}
+		return tx.Delete(&models.Application{}, "id = ?", id).Error
+	})
 }
 
 func (r *applicationRepository) List(ctx context.Context, filter *ApplicationFilter) ([]*models.Application, error) {
