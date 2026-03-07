@@ -1,4 +1,6 @@
-# Plan: Sync Terraform-Defined Roles with Database
+# Plan: Sync Terraform-Defined Roles with Database — COMPLETED
+
+> **Status:** Fully implemented. `SeedService.SeedDefaults()` runs on startup, seeding GitHub (8 teams), Gatekeeper, and Google Workspace apps/roles. All handlers, repositories, and access request validation are in place.
 
 ## Problem
 
