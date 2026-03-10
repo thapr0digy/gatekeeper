@@ -67,6 +67,11 @@ const (
 	AuditActionRevocationFailed    AuditAction = "revocation.failed"
 	AuditActionRevocationSkipped   AuditAction = "revocation.skipped"
 	AuditActionRevocationResolved  AuditAction = "revocation.resolved"
+
+	// Drift detection actions
+	AuditActionDriftDetected   AuditAction = "drift.detected"
+	AuditActionDriftRemediated AuditAction = "drift.remediated"
+	AuditActionDriftScanRun    AuditAction = "drift.scan_run"
 )
 
 // ResourceType represents the type of resource being audited.
