@@ -87,6 +87,7 @@ const (
 	ResourceTypeSystem           ResourceType = "system"
 	ResourceTypeGroupMembership  ResourceType = "group_membership"
 	ResourceTypeRevocationTask   ResourceType = "revocation_task"
+	ResourceTypeDriftEvent       ResourceType = "drift_event"
 )
 
 // AuditLog represents an audit log entry.
