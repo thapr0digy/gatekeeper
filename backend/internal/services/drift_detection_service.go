@@ -3,6 +3,7 @@ package services
 import (
 	"context"
 	"log"
+	"strings"
 	"sync"
 	"time"
 
@@ -264,7 +265,7 @@ func (s *DriftDetectionService) getExpectedGitHubUsernames(ctx context.Context, 
 	usernames := make(map[string]bool, len(members))
 	for _, m := range members {
 		if m.User.GitHubUsername != nil && *m.User.GitHubUsername != "" {
-			usernames[*m.User.GitHubUsername] = true
+			usernames[strings.ToLower(*m.User.GitHubUsername)] = true
 		}
 	}
 	return usernames, nil
@@ -275,7 +276,7 @@ func githubUsernameSet(users []*github.User) map[string]bool {
 	set := make(map[string]bool, len(users))
 	for _, u := range users {
 		if u.Login != nil {
-			set[u.GetLogin()] = true
+			set[strings.ToLower(u.GetLogin())] = true
 		}
 	}
 	return set

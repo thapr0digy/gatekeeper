@@ -502,7 +502,7 @@ func main() {
 		mux.Handle("GET /api/v1/admin/drift/summary", authMiddleware.ThenFunc(requireAdmin(driftHandler.GetSummary)))
 		mux.Handle("GET /api/v1/admin/drift/events", authMiddleware.ThenFunc(requireAdmin(driftHandler.GetEvents)))
 		mux.Handle("POST /api/v1/admin/drift/scan", authMiddleware.ThenFunc(requireAdmin(driftHandler.TriggerScan)))
-		mux.Handle("POST /api/v1/admin/drift/events/{id}/remediate", authMiddleware.ThenFunc(requireAdmin(driftHandler.Remediate)))
+		mux.Handle("POST /api/v1/admin/drift/{id}/remediate", authMiddleware.ThenFunc(requireAdmin(driftHandler.Remediate)))
 	}
 
 	// Workspace sync routes (activated for group-based admin access)
