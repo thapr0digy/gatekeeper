@@ -74,6 +74,10 @@ type Config struct {
 	TerraformSyncDryRun       bool   `env:"TERRAFORM_SYNC_DRY_RUN" default:"false"`
 	TerraformBinary           string `env:"TERRAFORM_BINARY" default:"terraform"`
 	TerraformWebhookSecret    string
+
+	// Drift Detection
+	DriftScanEnabled  bool
+	DriftScanInterval time.Duration
 }
 
 func Load() *Config {
@@ -94,6 +98,11 @@ func Load() *Config {
 	terraformSyncInterval, err := time.ParseDuration(getEnv("TERRAFORM_SYNC_INTERVAL", "5m"))
 	if err != nil {
 		terraformSyncInterval = 5 * time.Minute
+	}
+
+	driftScanInterval, err := time.ParseDuration(getEnv("DRIFT_SCAN_INTERVAL", "30m"))
+	if err != nil {
+		driftScanInterval = 30 * time.Minute
 	}
 
 	cfg := &Config{
@@ -139,6 +148,10 @@ func Load() *Config {
 		TerraformSyncDryRun:       getEnv("TERRAFORM_SYNC_DRY_RUN", "false") == "true",
 		TerraformBinary:           getEnv("TERRAFORM_BINARY", "terraform"),
 		TerraformWebhookSecret:    getEnv("TERRAFORM_WEBHOOK_SECRET", ""),
+
+		// Drift Detection
+		DriftScanEnabled:  getEnv("DRIFT_SCAN_ENABLED", "false") == "true",
+		DriftScanInterval: driftScanInterval,
 	}
 
 	// Resolve TerraformDir to absolute path

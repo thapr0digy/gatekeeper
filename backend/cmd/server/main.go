@@ -10,6 +10,7 @@ import (
 	"github.com/google/go-github/v57/github"
 	"github.com/yourorg/gatekeeper/internal/database"
 	"github.com/yourorg/gatekeeper/internal/handlers"
+	ghintegrations "github.com/yourorg/gatekeeper/internal/integrations/github"
 	googlews "github.com/yourorg/gatekeeper/internal/integrations/google"
 	"github.com/yourorg/gatekeeper/internal/middleware"
 	"github.com/yourorg/gatekeeper/internal/models"
@@ -471,6 +472,38 @@ func main() {
 	mux.Handle("GET /api/v1/admin/revocations/events/{id}", authMiddleware.ThenFunc(requireAdmin(revocationHandler.GetEvent)))
 	mux.Handle("POST /api/v1/admin/revocations/events/{id}/retry", authMiddleware.ThenFunc(requireAdmin(revocationHandler.RetryEvent)))
 	mux.Handle("POST /api/v1/admin/revocations/events/{id}/resolve", authMiddleware.ThenFunc(requireAdmin(revocationHandler.ResolveEvent)))
+
+	// Drift detection
+	driftEventRepo := repositories.NewDriftEventRepository(db)
+
+	if cfg.DriftScanEnabled && cfg.GitHubToken != "" {
+		ghIntegrationClient := ghintegrations.NewClient(&ghintegrations.Config{
+			Token: cfg.GitHubToken,
+			Org:   cfg.GitHubOrg,
+		})
+
+		driftConfig := services.DriftDetectionConfig{
+			ScanInterval: cfg.DriftScanInterval,
+			GitHubOrg:    cfg.GitHubOrg,
+		}
+		driftService := services.NewDriftDetectionService(
+			driftConfig, driftEventRepo, appGroupMappingRepo,
+			workspaceGroupRepo, workspaceGroupMemberRepo,
+			auditLogRepo, ghIntegrationClient,
+		)
+		driftService.Start()
+		defer driftService.Stop()
+
+		driftHandler := handlers.NewDriftHandler(
+			driftService, driftEventRepo, auditLogRepo,
+			ghIntegrationClient, cfg.GitHubOrg,
+		)
+
+		mux.Handle("GET /api/v1/admin/drift/summary", authMiddleware.ThenFunc(requireAdmin(driftHandler.GetSummary)))
+		mux.Handle("GET /api/v1/admin/drift/events", authMiddleware.ThenFunc(requireAdmin(driftHandler.GetEvents)))
+		mux.Handle("POST /api/v1/admin/drift/scan", authMiddleware.ThenFunc(requireAdmin(driftHandler.TriggerScan)))
+		mux.Handle("POST /api/v1/admin/drift/events/{id}/remediate", authMiddleware.ThenFunc(requireAdmin(driftHandler.Remediate)))
+	}
 
 	// Workspace sync routes (activated for group-based admin access)
 
