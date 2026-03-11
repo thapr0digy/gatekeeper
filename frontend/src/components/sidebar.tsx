@@ -18,6 +18,7 @@ import {
   Network,
   RefreshCw,
   ShieldAlert,
+  SearchCheck,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useAuth } from "@/lib/auth-context";
@@ -59,6 +60,7 @@ const adminNavItems: NavItem[] = [
   { label: "Workspace Groups", href: "/admin/workspace/groups", icon: Users },
   { label: "Org Structure", href: "/admin/workspace/org-units", icon: Network },
   { label: "Integration Sync", href: "/admin/integrations/sync", icon: RefreshCw },
+  { label: "Drift Detection", href: "/admin/drift", icon: SearchCheck },
   { label: "Revocations", href: "/admin/revocations", icon: ShieldAlert },
   { label: "Group Scripts", href: "/admin/group-scripts", icon: Terminal },
   { label: "Settings", href: "/admin/settings", icon: Settings },
