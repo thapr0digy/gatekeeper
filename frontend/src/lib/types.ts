@@ -450,3 +450,45 @@ export interface RevocationEventEntry {
   attempts?: number;
   created_at: string;
 }
+
+// Drift detection types
+export type DriftType = "unauthorized_access" | "missing_access";
+export type DriftRemediationStatus = "pending" | "removed" | "approved" | "ignored";
+
+export interface DriftEvent {
+  id: string;
+  provider: string;
+  drift_type: DriftType;
+  external_user: string;
+  external_resource: string;
+  google_group_email?: string;
+  role_id?: string;
+  application_id?: string;
+  detected_at: string;
+  remediation_status: DriftRemediationStatus;
+  remediation_action?: string;
+  remediated_at?: string;
+  remediated_by?: string;
+  notes?: string;
+  created_at: string;
+  updated_at: string;
+  role?: Role;
+  application?: Application;
+}
+
+export interface DriftSummary {
+  total_pending: number;
+  total_removed: number;
+  total_approved: number;
+  total_ignored: number;
+  pending_last_24h: number;
+  last_scan_at?: string;
+}
+
+export interface DriftScanResult {
+  mappings_scanned: number;
+  drift_events_created: number;
+  errors: number;
+  duration: number;
+  error?: string;
+}

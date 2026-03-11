@@ -19,6 +19,9 @@ import {
   TerraformSyncOperation,
   TerraformSyncOperationDetail,
   WorkspaceSyncDetail,
+  DriftEvent,
+  DriftScanResult,
+  DriftSummary,
   RevocationSummary,
   RevocationEventEntry,
 } from "./types";
@@ -514,4 +517,45 @@ export async function getRevocationEvents(params?: {
   if (params?.per_page) searchParams.set("per_page", String(params.per_page));
   const qs = searchParams.toString();
   return fetchApi<RevocationEventEntry[]>(`/v1/admin/revocations/events${qs ? `?${qs}` : ""}`);
+}
+
+// Drift detection
+export async function getDriftSummary(): Promise<ApiResponse<DriftSummary>> {
+  return fetchApi<DriftSummary>("/v1/admin/drift/summary");
+}
+
+export async function getDriftEvents(params?: {
+  status?: string;
+  provider?: string;
+  start_date?: string;
+  end_date?: string;
+  page?: number;
+  per_page?: number;
+}): Promise<ApiResponse<DriftEvent[]>> {
+  const searchParams = new URLSearchParams();
+  if (params?.status) searchParams.set("status", params.status);
+  if (params?.provider) searchParams.set("provider", params.provider);
+  if (params?.start_date) searchParams.set("start_date", params.start_date);
+  if (params?.end_date) searchParams.set("end_date", params.end_date);
+  if (params?.page) searchParams.set("page", String(params.page));
+  if (params?.per_page) searchParams.set("per_page", String(params.per_page));
+  const qs = searchParams.toString();
+  return fetchApi<DriftEvent[]>(`/v1/admin/drift/events${qs ? `?${qs}` : ""}`);
+}
+
+export async function remediateDriftEvent(
+  id: string,
+  action: string,
+  notes?: string
+): Promise<ApiResponse<DriftEvent>> {
+  return fetchApi<DriftEvent>(`/v1/admin/drift/${id}/remediate`, {
+    method: "POST",
+    body: JSON.stringify({ action, notes: notes || "" }),
+  });
+}
+
+export async function triggerDriftScan(): Promise<ApiResponse<DriftScanResult>> {
+  return fetchApi<DriftScanResult>("/v1/admin/drift/scan", {
+    method: "POST",
+  });
 }
