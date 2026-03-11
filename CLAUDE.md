@@ -153,9 +153,11 @@ gatekeeper/
 24. **Revocation Monitoring Dashboard**: Admin-only view at `/admin/revocations` with pipeline health summary (completed/failed/queued/skipped/resolved counts, NATS connectivity), filterable event history table, and 30-second auto-refresh
 25. **Revocation Retry & Resolve Actions**: Admins can retry failed revocation events (re-publishes to NATS) or mark them as manually resolved; actions column on dashboard with confirmation guards
 
+26. **Drift Detection**: Background scan (every 30 min, configurable) compares GitHub team memberships against mapped Google Workspace groups; admin dashboard at `/admin/drift` with summary cards, filterable event table, and remediation actions (remove from GitHub, approve, ignore); manual scan trigger; audit logging for all actions
+
 **Planned**
-26. **Rippling HRIS Integration**: HR data sync (not implemented — empty directory)
-27. **Advanced Features**: Role inheritance, temporary access, emergency overrides
+27. **Rippling HRIS Integration**: HR data sync (not implemented — empty directory)
+28. **Advanced Features**: Role inheritance, temporary access, emergency overrides
 
 ## Current Features & Usage
 
@@ -218,4 +220,8 @@ GOOGLE_GROUP_AUTO_REVOKE=false          # Set true to enable real Google group r
 
 # Integration sync webhook
 TERRAFORM_WEBHOOK_SECRET=your-shared-secret  # Authenticates CI webhook calls
+
+# Drift detection
+DRIFT_SCAN_ENABLED=false                     # Set true to enable background drift scanning
+DRIFT_SCAN_INTERVAL=30m                      # Scan interval (default: 30m)
 ```

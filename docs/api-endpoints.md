@@ -1315,6 +1315,119 @@ Marks a failed revocation event as manually resolved. Creates a `revocation.reso
 | 404 | Event not found |
 | 409 | Event is not in failed state |
 
+## Drift Detection API
+
+Admin-only endpoints for detecting and remediating GitHub team membership drift from Google Workspace groups.
+
+### Get Drift Summary
+```http
+GET /api/v1/admin/drift/summary
+```
+Returns aggregate drift event counts and last scan timestamp.
+
+**Authentication:** Required (Admin only)
+
+**Response:**
+```json
+{
+  "total_pending": 3,
+  "total_removed": 12,
+  "total_approved": 5,
+  "total_ignored": 2,
+  "pending_last_24h": 1,
+  "last_scan_at": "2026-03-10T14:30:00Z"
+}
+```
+
+### List Drift Events
+```http
+GET /api/v1/admin/drift/events
+```
+Returns paginated drift events with filtering.
+
+**Authentication:** Required (Admin only)
+
+**Query Parameters:**
+| Parameter | Type | Description |
+|-----------|------|-------------|
+| `status` | string | Filter by status: `pending`, `removed`, `approved`, `ignored` |
+| `provider` | string | Filter by provider (default: `github`) |
+| `start_date` | YYYY-MM-DD | Filter events detected from this date |
+| `end_date` | YYYY-MM-DD | Filter events detected until this date |
+| `page` | integer | Page number (default: 1) |
+| `per_page` | integer | Items per page (default: 20, max: 100) |
+
+**Response:**
+```json
+{
+  "success": true,
+  "data": [
+    {
+      "id": "uuid",
+      "provider": "github",
+      "drift_type": "unauthorized_access",
+      "external_user": "johndoe",
+      "external_resource": "dev-team",
+      "google_group_email": "github-dev-team@lindosecurity.com",
+      "role_id": "role-uuid",
+      "application_id": "app-uuid",
+      "detected_at": "2026-03-10T14:30:00Z",
+      "remediation_status": "pending",
+      "created_at": "2026-03-10T14:30:00Z"
+    }
+  ],
+  "meta": {
+    "page": 1,
+    "per_page": 20,
+    "total": 3,
+    "total_pages": 1
+  }
+}
+```
+
+### Remediate Drift Event
+```http
+POST /api/v1/admin/drift/{id}/remediate
+```
+Executes a remediation action on a pending drift event.
+
+**Authentication:** Required (Admin only)
+
+**Request Body:**
+```json
+{
+  "action": "remove_from_github",
+  "notes": "Optional notes"
+}
+```
+
+**Actions:**
+| Action | Effect |
+|--------|--------|
+| `remove_from_github` | Removes user from GitHub team via API |
+| `add_to_google_group` | Marks as approved (manual Google group addition) |
+| `ignore` | Marks as ignored (notes required) |
+
+**Response:** Updated drift event object
+
+### Trigger Drift Scan
+```http
+POST /api/v1/admin/drift/scan
+```
+Triggers a manual drift detection scan.
+
+**Authentication:** Required (Admin only)
+
+**Response:**
+```json
+{
+  "mappings_scanned": 8,
+  "drift_events_created": 2,
+  "errors": 0,
+  "duration": 1500000000
+}
+```
+
 ## Audit Logs API
 
 ### List Audit Logs
