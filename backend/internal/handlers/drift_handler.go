@@ -58,8 +58,9 @@ func (h *DriftHandler) GetEvents(w http.ResponseWriter, r *http.Request) {
 	}
 
 	filter := &models.DriftEventFilter{
-		Status:   q.Get("status"),
-		Provider: q.Get("provider"),
+		Status:    q.Get("status"),
+		Provider:  q.Get("provider"),
+		DriftType: q.Get("drift_type"),
 	}
 	if sd := q.Get("start_date"); sd != "" {
 		if t, err := time.Parse("2006-01-02", sd); err == nil {

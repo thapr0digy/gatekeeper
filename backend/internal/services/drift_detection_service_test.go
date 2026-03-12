@@ -44,6 +44,10 @@ func (m *mockDriftEventRepo) CountByStatus(ctx context.Context) (map[string]int6
 	}
 	return args.Get(0).(map[string]int64), args.Error(1)
 }
+func (m *mockDriftEventRepo) CountWithFilter(ctx context.Context, filter *models.DriftEventFilter) (int64, error) {
+	args := m.Called(ctx, filter)
+	return args.Get(0).(int64), args.Error(1)
+}
 func (m *mockDriftEventRepo) HasOpenEvent(ctx context.Context, externalUser, externalResource string) (bool, error) {
 	args := m.Called(ctx, externalUser, externalResource)
 	return args.Bool(0), args.Error(1)
@@ -281,8 +285,8 @@ func TestGetSummary_Success(t *testing.T) {
 
 	driftEventRepo.On("CountByStatus", mock.Anything).Return(statusCounts, nil)
 	driftEventRepo.On("GetLastScanTime", mock.Anything).Return(&lastScan, nil)
-	driftEventRepo.On("List", mock.Anything, mock.AnythingOfType("*models.DriftEventFilter"), 0, 0).
-		Return([]*models.DriftEvent{}, int64(2), nil)
+	driftEventRepo.On("CountWithFilter", mock.Anything, mock.AnythingOfType("*models.DriftEventFilter")).
+		Return(int64(2), nil)
 
 	summary, err := svc.GetSummary(context.Background())
 
@@ -352,7 +356,7 @@ func TestGetSummary_GetLastScanTimeError(t *testing.T) {
 	assert.Contains(t, err.Error(), "query failed")
 }
 
-func TestGetSummary_ListError(t *testing.T) {
+func TestGetSummary_CountWithFilterError(t *testing.T) {
 	driftEventRepo := &mockDriftEventRepo{}
 	mappingRepo := &mockMappingRepo{}
 	groupRepo := &mockGroupRepo{}
@@ -374,14 +378,14 @@ func TestGetSummary_ListError(t *testing.T) {
 
 	driftEventRepo.On("CountByStatus", mock.Anything).Return(statusCounts, nil)
 	driftEventRepo.On("GetLastScanTime", mock.Anything).Return(&lastScan, nil)
-	driftEventRepo.On("List", mock.Anything, mock.Anything, 0, 0).
-		Return(nil, int64(0), errors.New("list failed"))
+	driftEventRepo.On("CountWithFilter", mock.Anything, mock.Anything).
+		Return(int64(0), errors.New("count failed"))
 
 	summary, err := svc.GetSummary(context.Background())
 
 	assert.Error(t, err)
 	assert.Nil(t, summary)
-	assert.Contains(t, err.Error(), "list failed")
+	assert.Contains(t, err.Error(), "count failed")
 }
 
 func TestNewDriftDetectionService_DefaultInterval(t *testing.T) {

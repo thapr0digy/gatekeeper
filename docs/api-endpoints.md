@@ -1352,6 +1352,7 @@ Returns paginated drift events with filtering.
 |-----------|------|-------------|
 | `status` | string | Filter by status: `pending`, `removed`, `approved`, `ignored` |
 | `provider` | string | Filter by provider (default: `github`) |
+| `drift_type` | string | Filter by drift type: `unauthorized_access`, `missing_access` |
 | `start_date` | YYYY-MM-DD | Filter events detected from this date |
 | `end_date` | YYYY-MM-DD | Filter events detected until this date |
 | `page` | integer | Page number (default: 1) |

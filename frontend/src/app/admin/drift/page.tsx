@@ -152,6 +152,10 @@ export default function DriftDetectionPage() {
           appliedFilters.status && appliedFilters.status !== "all"
             ? appliedFilters.status
             : undefined,
+        drift_type:
+          appliedFilters.driftType && appliedFilters.driftType !== "all"
+            ? appliedFilters.driftType
+            : undefined,
         start_date: appliedFilters.startDate
           ? new Date(appliedFilters.startDate).toISOString()
           : undefined,
@@ -175,19 +179,7 @@ export default function DriftDetectionPage() {
       setSummary(summaryRes.data);
     }
 
-    let eventsList = eventsRes.data ?? [];
-
-    // Client-side drift type filter
-    if (
-      appliedFilters.driftType &&
-      appliedFilters.driftType !== "all"
-    ) {
-      eventsList = eventsList.filter(
-        (e) => e.drift_type === appliedFilters.driftType
-      );
-    }
-
-    setEvents(eventsList);
+    setEvents(eventsRes.data ?? []);
     setTotalPages(eventsRes.meta?.total_pages ?? 1);
     setLoading(false);
     setRefreshing(false);

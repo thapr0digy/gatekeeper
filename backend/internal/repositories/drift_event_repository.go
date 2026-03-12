@@ -15,6 +15,7 @@ type DriftEventRepository interface {
 	Update(ctx context.Context, event *models.DriftEvent) error
 	List(ctx context.Context, filter *models.DriftEventFilter, limit, offset int) ([]*models.DriftEvent, int64, error)
 	CountByStatus(ctx context.Context) (map[string]int64, error)
+	CountWithFilter(ctx context.Context, filter *models.DriftEventFilter) (int64, error)
 	HasOpenEvent(ctx context.Context, externalUser, externalResource string) (bool, error)
 	GetLastScanTime(ctx context.Context) (*time.Time, error)
 }
@@ -56,6 +57,9 @@ func (r *driftEventRepository) List(ctx context.Context, filter *models.DriftEve
 		}
 		if filter.Provider != "" {
 			query = query.Where("provider = ?", filter.Provider)
+		}
+		if filter.DriftType != "" {
+			query = query.Where("drift_type = ?", filter.DriftType)
 		}
 		if filter.StartDate != nil {
 			query = query.Where("detected_at >= ?", *filter.StartDate)
@@ -103,6 +107,30 @@ func (r *driftEventRepository) CountByStatus(ctx context.Context) (map[string]in
 	return counts, nil
 }
 
+func (r *driftEventRepository) CountWithFilter(ctx context.Context, filter *models.DriftEventFilter) (int64, error) {
+	query := r.db.WithContext(ctx).Model(&models.DriftEvent{})
+	if filter != nil {
+		if filter.Status != "" {
+			query = query.Where("remediation_status = ?", filter.Status)
+		}
+		if filter.Provider != "" {
+			query = query.Where("provider = ?", filter.Provider)
+		}
+		if filter.DriftType != "" {
+			query = query.Where("drift_type = ?", filter.DriftType)
+		}
+		if filter.StartDate != nil {
+			query = query.Where("detected_at >= ?", *filter.StartDate)
+		}
+		if filter.EndDate != nil {
+			query = query.Where("detected_at <= ?", *filter.EndDate)
+		}
+	}
+	var count int64
+	err := query.Count(&count).Error
+	return count, err
+}
+
 func (r *driftEventRepository) HasOpenEvent(ctx context.Context, externalUser, externalResource string) (bool, error) {
 	var count int64
 	err := r.db.WithContext(ctx).
@@ -114,15 +142,19 @@ func (r *driftEventRepository) HasOpenEvent(ctx context.Context, externalUser, e
 }
 
 func (r *driftEventRepository) GetLastScanTime(ctx context.Context) (*time.Time, error) {
-	var event models.DriftEvent
+	// Query audit logs for the most recent drift scan run, which is logged
+	// even when zero drift is detected (unlike drift_events which only exist
+	// when drift is found).
+	var auditLog models.AuditLog
 	err := r.db.WithContext(ctx).
-		Order("detected_at DESC").
-		First(&event).Error
+		Where("action = ?", string(models.AuditActionDriftScanRun)).
+		Order("created_at DESC").
+		First(&auditLog).Error
 	if err != nil {
 		if err == gorm.ErrRecordNotFound {
 			return nil, nil
 		}
 		return nil, err
 	}
-	return &event.DetectedAt, nil
+	return &auditLog.CreatedAt, nil
 }

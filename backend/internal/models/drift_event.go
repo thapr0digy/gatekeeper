@@ -59,6 +59,7 @@ func (d *DriftEvent) BeforeCreate(tx *gorm.DB) error {
 type DriftEventFilter struct {
 	Status    string
 	Provider  string
+	DriftType string
 	StartDate *time.Time
 	EndDate   *time.Time
 }

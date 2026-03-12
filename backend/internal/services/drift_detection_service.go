@@ -348,13 +348,13 @@ func (s *DriftDetectionService) GetSummary(ctx context.Context) (*models.DriftSu
 		return nil, err
 	}
 
-	// Count pending events from the last 24 hours via the List method with a time filter
+	// Count pending events from the last 24 hours using a count-only query
 	oneDayAgo := time.Now().Add(-24 * time.Hour)
 	filter := &models.DriftEventFilter{
 		Status:    string(models.DriftStatusPending),
 		StartDate: &oneDayAgo,
 	}
-	_, pendingLast24h, err := s.driftEventRepo.List(ctx, filter, 0, 0)
+	pendingLast24h, err := s.driftEventRepo.CountWithFilter(ctx, filter)
 	if err != nil {
 		return nil, err
 	}

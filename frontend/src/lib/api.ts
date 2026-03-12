@@ -527,6 +527,7 @@ export async function getDriftSummary(): Promise<ApiResponse<DriftSummary>> {
 export async function getDriftEvents(params?: {
   status?: string;
   provider?: string;
+  drift_type?: string;
   start_date?: string;
   end_date?: string;
   page?: number;
@@ -535,6 +536,7 @@ export async function getDriftEvents(params?: {
   const searchParams = new URLSearchParams();
   if (params?.status) searchParams.set("status", params.status);
   if (params?.provider) searchParams.set("provider", params.provider);
+  if (params?.drift_type) searchParams.set("drift_type", params.drift_type);
   if (params?.start_date) searchParams.set("start_date", params.start_date);
   if (params?.end_date) searchParams.set("end_date", params.end_date);
   if (params?.page) searchParams.set("page", String(params.page));

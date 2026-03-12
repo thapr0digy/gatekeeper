@@ -58,6 +58,10 @@ func (s *stubDriftRepo) CountByStatus(_ context.Context) (map[string]int64, erro
 	return s.counts, s.err
 }
 
+func (s *stubDriftRepo) CountWithFilter(_ context.Context, _ *models.DriftEventFilter) (int64, error) {
+	return 0, s.err
+}
+
 func (s *stubDriftRepo) HasOpenEvent(_ context.Context, _, _ string) (bool, error) {
 	return s.openEvent, s.err
 }
