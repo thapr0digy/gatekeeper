@@ -163,7 +163,7 @@ func (m *mockGroupRepo) SyncLastUpdated(ctx context.Context, groupIDs []string) 
 	return m.Called(ctx, groupIDs).Error(0)
 }
 
-// --- Mock: WorkspaceGroupMemberRepository ---
+/// --- Mock: WorkspaceGroupMemberRepository ---
 
 type mockGroupMemberRepo struct{ mock.Mock }
 
