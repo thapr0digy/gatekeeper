@@ -3,7 +3,6 @@ CREATE TABLE users (
     id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
     email VARCHAR(255) CONSTRAINT uni_users_email UNIQUE NOT NULL,
     google_id VARCHAR(255) CONSTRAINT uni_users_google_id UNIQUE NOT NULL,
-    rippling_id VARCHAR(255) CONSTRAINT uni_users_rippling_id UNIQUE,
     github_username VARCHAR(255),
     first_name VARCHAR(100),
     last_name VARCHAR(100),
@@ -95,7 +94,6 @@ CREATE TABLE audit_logs (
 CREATE INDEX idx_users_email ON users(email);
 CREATE INDEX idx_users_manager ON users(manager_id);
 CREATE INDEX idx_users_github_username ON users(github_username);
-CREATE INDEX idx_users_rippling_id ON users(rippling_id);
 CREATE INDEX idx_users_employment_status ON users(employment_status);
 
 CREATE INDEX idx_applications_owner ON applications(owner_id);

@@ -13,7 +13,6 @@ DROP INDEX IF EXISTS idx_user_roles_user;
 DROP INDEX IF EXISTS idx_applications_app_type;
 DROP INDEX IF EXISTS idx_applications_owner;
 DROP INDEX IF EXISTS idx_users_employment_status;
-DROP INDEX IF EXISTS idx_users_rippling_id;
 DROP INDEX IF EXISTS idx_users_github_username;
 DROP INDEX IF EXISTS idx_users_manager;
 DROP INDEX IF EXISTS idx_users_email;

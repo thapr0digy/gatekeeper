@@ -47,7 +47,6 @@ CREATE TABLE users (
     id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
     email VARCHAR(255) UNIQUE NOT NULL,
     google_id VARCHAR(255) UNIQUE NOT NULL,
-    rippling_id VARCHAR(255) UNIQUE,
     git_hub_username VARCHAR(255),
     first_name VARCHAR(100),
     last_name VARCHAR(100),
@@ -70,7 +69,6 @@ CREATE TABLE users (
 CREATE INDEX idx_users_email ON users(email);
 CREATE INDEX idx_users_manager ON users(manager_id);
 CREATE INDEX idx_users_git_hub_username ON users(git_hub_username);
-CREATE INDEX idx_users_rippling_id ON users(rippling_id);
 CREATE INDEX idx_users_employment_status ON users(employment_status);
 CREATE INDEX idx_users_employee_id ON users(employee_id);
 CREATE UNIQUE INDEX idx_users_employee_id_unique ON users(employee_id) WHERE employee_id IS NOT NULL;
