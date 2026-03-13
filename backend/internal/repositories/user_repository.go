@@ -20,7 +20,6 @@ type UserRepository interface {
 	GetByID(ctx context.Context, id string) (*models.User, error)
 	GetByEmail(ctx context.Context, email string) (*models.User, error)
 	GetByGoogleID(ctx context.Context, googleID string) (*models.User, error)
-	GetByRipplingID(ctx context.Context, ripplingID string) (*models.User, error)
 	Update(ctx context.Context, user *models.User) error
 	List(ctx context.Context, filter *UserFilter, page, perPage int) ([]*models.User, int64, error)
 	GetDirectReports(ctx context.Context, managerID string) ([]*models.User, error)
@@ -65,15 +64,6 @@ func (r *userRepository) GetByEmail(ctx context.Context, email string) (*models.
 func (r *userRepository) GetByGoogleID(ctx context.Context, googleID string) (*models.User, error) {
 	var user models.User
 	err := r.db.WithContext(ctx).First(&user, "google_id = ?", googleID).Error
-	if err != nil {
-		return nil, err
-	}
-	return &user, nil
-}
-
-func (r *userRepository) GetByRipplingID(ctx context.Context, ripplingID string) (*models.User, error) {
-	var user models.User
-	err := r.db.WithContext(ctx).First(&user, "rippling_id = ?", ripplingID).Error
 	if err != nil {
 		return nil, err
 	}

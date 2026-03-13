@@ -12,7 +12,6 @@ type User struct {
 	ID               string     `json:"id" gorm:"type:uuid;primaryKey"`
 	Email            string     `json:"email" gorm:"uniqueIndex;not null"`
 	GoogleID         string     `json:"-" gorm:"uniqueIndex;not null"`
-	RipplingID       *string    `json:"-" gorm:"uniqueIndex"`
 	GitHubUsername   *string    `json:"github_username"`
 	FirstName        string     `json:"first_name"`
 	LastName         string     `json:"last_name"`

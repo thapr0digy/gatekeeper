@@ -258,7 +258,7 @@ Base application assignments provide permanent access tied to job role or depart
 ### How It Works
 
 1. Admin assigns an application as "base" for a job title or department
-2. During Rippling sync, users matching the criteria receive automatic access
+2. During Google Workspace sync, users matching the criteria receive automatic access
 3. Access is permanent (no `expires_at`) until:
    - User's job title/department changes
    - Admin removes the base assignment
@@ -297,9 +297,9 @@ POST /api/v1/admin/base-assignments
 }
 ```
 
-### Rippling Sync Integration
+### Google Workspace Sync Integration
 
-When Rippling sync runs:
+When Google Workspace user sync runs:
 
 1. For each user, query base assignments matching their `job_title` and `department`
 2. Compare with current `user_roles` where `expires_at IS NULL`

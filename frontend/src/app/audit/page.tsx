@@ -33,7 +33,7 @@ const AUDIT_ACTIONS = [
   "access_request.create", "access_request.cancel", "access_request.approve", "access_request.reject",
   "role.grant", "role.revoke", "role.expired",
   "application.create", "application.update", "application.delete",
-  "github.access_revoke", "rippling.sync", "terraform.generate",
+  "github.access_revoke", "terraform.generate",
   "workspace.snapshot_created", "workspace.snapshot_cleanup",
   "workspace.rollback_initiated", "workspace.rollback_approved",
   "workspace.rollback_executed", "workspace.rollback_completed",

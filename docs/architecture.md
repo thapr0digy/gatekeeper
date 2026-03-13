@@ -13,13 +13,13 @@
 │                  (Go HTTP Server)                            │
 └───────────────┬─────────────────────────────────────────────┘
                 │
-    ┌───────────┼───────────┬──────────────┬─────────────┐
-    │           │           │              │             │
-┌───▼────┐ ┌───▼────┐ ┌───▼──────┐ ┌─────▼─────┐ ┌────▼────┐
-│ Google │ │Rippling│ │  GitHub  │ │ Terraform │ │Database │
-│Workspace││  API   │ │   API    │ │  Backend  │ │(Postgres│
-│  Auth  │ │        │ │          │ │           │ │SQL)     │
-└────────┘ └────────┘ └──────────┘ └───────────┘ └─────────┘
+    ┌───────────┼──────────┬──────────────┬─────────────┐
+    │           │          │              │             │
+┌───▼────┐ ┌───▼────┐ ┌───▼──────┐ ┌────▼─────┐ ┌────▼────┐
+│ Google │ │  GitHub │ │Terraform │ │   NATS   │ │Database │
+│Workspace│ │   API  │ │  Backend │ │ JetStream│ │(Postgres│
+│  Auth  │ │        │ │          │ │          │ │  SQL)   │
+└────────┘ └────────┘ └──────────┘ └──────────┘ └─────────┘
 ```
 
 ## Technology Stack
@@ -48,7 +48,6 @@
 
 ### External Integrations
 - Google Workspace Admin SDK
-- Rippling HRIS API
 - GitHub API
 
 ## Backend Architecture (Go)
@@ -89,7 +88,6 @@ internal/
 │   └── logging.go             # Request logging
 └── integrations/              # External API clients
     ├── google/
-    ├── rippling/
     ├── github/
 
 pkg/                           # Public packages
@@ -206,9 +204,9 @@ The system automatically determines application risk levels using three factors:
 
 ### Deactivation Flow (Automated)
 ```
-1. Rippling Sync Job runs (Cron)
+1. Google Workspace Sync Job runs (Cron)
    ↓
-2. Detects employee status = "terminated"
+2. Detects employee status = "suspended"
    ↓
 3. Triggers DeactivationService
    ↓

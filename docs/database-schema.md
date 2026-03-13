@@ -13,14 +13,13 @@ PostgreSQL schema for Gatekeeper access control platform. Schema is managed via 
 ## Core Tables
 
 ### Users Table
-Stores employee data synced from Google Workspace and Rippling HRIS.
+Stores employee data synced from Google Workspace.
 
 ```sql
 CREATE TABLE users (
     id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
     email VARCHAR(255) UNIQUE NOT NULL,
     google_id VARCHAR(255) UNIQUE NOT NULL,
-    rippling_id VARCHAR(255) UNIQUE,
     git_hub_username VARCHAR(255),
     first_name VARCHAR(100),
     last_name VARCHAR(100),
@@ -38,7 +37,7 @@ CREATE TABLE users (
 **Key Fields:**
 - `git_hub_username` - Used for automated access revocation
 - `manager_id` - Self-referential FK for org hierarchy
-- `employment_status` - Synced from Rippling to trigger deactivation
+- `employment_status` - Synced from Google Workspace to trigger deactivation
 
 ### Applications Table
 Third-party applications and systems with intelligent three-factor criticality classification and multiple system owners.

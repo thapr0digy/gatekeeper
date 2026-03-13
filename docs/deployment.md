@@ -511,7 +511,7 @@ go tool pprof http://localhost:8080/debug/pprof/heap
 2. Check health endpoints
 3. Monitor logs for errors
 4. Test critical user flows
-5. Verify integrations (Google, Rippling, GitHub)
+5. Verify integrations (Google, GitHub)
 6. Run smoke tests
 7. Monitor performance metrics
 

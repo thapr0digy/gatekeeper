@@ -98,7 +98,7 @@ bun install
 - **[Architecture](docs/architecture.md)** - System design, components, and data flow
 - **[Database Schema](docs/database-schema.md)** - Complete database design with migrations
 - **[API Endpoints](docs/api-endpoints.md)** - RESTful API reference with multiple owners support
-- **[Integrations](docs/integrations.md)** - Google, Rippling, GitHub clients
+- **[Integrations](docs/integrations.md)** - Google, GitHub clients
 - **[Deployment](docs/deployment.md)** - Docker, CI/CD, and production setup
 - **[Development Guide](docs/development-guide.md)** - Step-by-step build instructions
 - **[Group-Based Access Control](docs/group-based-access-control.md)** - Google Workspace group integration, setup, and testing
@@ -156,8 +156,7 @@ gatekeeper/
 26. **Drift Detection**: Background scan (every 30 min, configurable) compares GitHub team memberships against mapped Google Workspace groups; admin dashboard at `/admin/drift` with summary cards, filterable event table, and remediation actions (remove from GitHub, approve, ignore); manual scan trigger; audit logging for all actions
 
 **Planned**
-27. **Rippling HRIS Integration**: HR data sync (not implemented — empty directory)
-28. **Advanced Features**: Role inheritance, temporary access, emergency overrides
+27. **Advanced Features**: Role inheritance, temporary access, emergency overrides
 
 ## Current Features & Usage
 
@@ -191,7 +190,7 @@ bun run build    # Production build
 
 ## Next Steps
 
-1. **Rippling HRIS Integration**: Implement HR data sync (currently empty directory)
+1. **Google Workspace User Field Sync**: Extend workspace sync to capture start/termination dates and other HR fields pushed by Rippling into Google Workspace profiles
 2. **Integration Testing**: Test with real Google Workspace data
 
 ## Implementation Patterns

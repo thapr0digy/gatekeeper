@@ -379,7 +379,7 @@ bun install
 
 ### Planned 📋
 - Google Workspace integration
-- Rippling HRIS sync
+- Google Workspace user field sync
 - GitHub teams integration
 - Terraform role management
 - Advanced reporting and analytics

@@ -131,7 +131,6 @@ GET /api/v1/users
       "id": "uuid",
       "email": "john.doe@company.com",
       "google_id": "google-user-id",
-      "rippling_id": "rippling-employee-id",
       "github_username": "johndoe",
       "first_name": "John",
       "last_name": "Doe",

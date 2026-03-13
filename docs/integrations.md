@@ -1,6 +1,6 @@
 # External Integrations
 
-Guide to integrating with Google Workspace and GitHub. Includes design documentation for future Rippling HRIS integration.
+Guide to integrating with Google Workspace and GitHub.
 
 ## Google Workspace OAuth
 
@@ -31,70 +31,6 @@ func HandleGoogleCallback(w http.ResponseWriter, r *http.Request) {
     // Sync user to database
     // Generate JWT token
     // Return to frontend
-}
-```
-
-## Rippling HRIS
-
-### ⚠️ PLANNED - NOT YET IMPLEMENTED
-
-This section contains design documentation for the future Rippling HRIS integration. The configuration variables are defined in the codebase but are not currently used.
-
-**Status**: Design phase only. No client implementation exists.
-
-### Planned Setup
-
-1. Get API key from Rippling admin panel
-2. Note your company ID
-3. Configure custom field for `github_username`
-
-### Planned Implementation
-
-See `docs/FULL_REFERENCE.md` lines 451-600 for design documentation.
-
-**Future file:** `internal/integrations/rippling/client.go`
-
-```go
-// PLANNED - Not yet implemented
-type RipplingClient struct {
-    APIKey     string
-    CompanyID  string
-    BaseURL    string
-    HTTPClient *http.Client
-}
-
-func (r *RipplingClient) GetEmployees() ([]Employee, error) {
-    // Fetch all employees from Rippling API
-    // Returns: ID, email, name, job title, department, manager,
-    //          employment status, start date, custom fields
-}
-```
-
-### Planned Sync Service
-
-**Note**: The `SyncService` described below is not implemented. The codebase includes `WorkspaceSyncService` as an alternative implementation for Google Workspace integration.
-
-**Future file:** `internal/services/sync_service.go`
-
-```go
-// PLANNED - Not yet implemented
-func (s *SyncService) SyncRipplingData() error {
-    employees, _ := s.ripplingClient.GetEmployees()
-
-    for _, emp := range employees {
-        // Check if terminated
-        if existingUser.IsActive && emp.Status == "terminated" {
-            s.deactivationService.DeactivateUser(existingUser.ID)
-        }
-
-        // Upsert user with all data including github_username
-        s.userRepo.Upsert(&models.User{
-            Email:            emp.Email,
-            RipplingID:       emp.ID,
-            GitHubUsername:   emp.CustomFields["github_username"],
-            // ... other fields
-        })
-    }
 }
 ```
 
@@ -167,9 +103,6 @@ GOOGLE_REDIRECT_URL=http://localhost:8080/api/v1/auth/google/callback
 GITHUB_TOKEN=ghp_xxx
 GITHUB_ORG=your-org-name
 
-# Rippling (Defined but not yet used - planned feature)
-RIPPLING_API_KEY=rpl_xxx
-RIPPLING_COMPANY_ID=company_xxx
 ```
 
 ## Testing Integrations
@@ -179,62 +112,13 @@ RIPPLING_COMPANY_ID=company_xxx
 Create mock implementations for testing:
 
 ```go
-// internal/integrations/rippling/mock.go
-type MockRipplingClient struct {
-    Employees []Employee
+// internal/integrations/google/workspace_mock.go
+type MockWorkspaceClient struct {
+    Users []*admin.User
 }
 
-func (m *MockRipplingClient) GetEmployees() ([]Employee, error) {
-    return m.Employees, nil
-}
-```
-
-### Integration Tests
-
-```go
-func TestRipplingSync(t *testing.T) {
-    mockClient := &MockRipplingClient{
-        Employees: []Employee{{
-            Email: "test@example.com",
-            Status: "active",
-        }},
-    }
-    
-    syncService := NewSyncService(userRepo, mockClient)
-    err := syncService.SyncRipplingData()
-    
-    assert.NoError(t, err)
-}
-```
-
-## Error Handling
-
-Always wrap external API calls in error handling:
-
-```go
-func (s *SyncService) SyncRipplingData() error {
-    employees, err := s.ripplingClient.GetEmployees()
-    if err != nil {
-        log.Printf("Rippling sync failed: %v", err)
-        return fmt.Errorf("failed to fetch employees: %w", err)
-    }
-    
-    // Continue processing...
-}
-```
-
-## Rate Limiting
-
-Respect API rate limits:
-
-```go
-type RateLimitedClient struct {
-    limiter *rate.Limiter
-}
-
-func (c *RateLimitedClient) makeRequest() error {
-    c.limiter.Wait(context.Background())
-    // Make actual request
+func (m *MockWorkspaceClient) ListUsers() ([]*admin.User, error) {
+    return m.Users, nil
 }
 ```
 
@@ -243,4 +127,3 @@ func (c *RateLimitedClient) makeRequest() error {
 For complete implementation details, see:
 - Google OAuth: `docs/FULL_REFERENCE.md` lines 346-450
 - GitHub: `docs/FULL_REFERENCE.md` lines 1800-1950
-- Rippling (planned): `docs/FULL_REFERENCE.md` lines 451-600

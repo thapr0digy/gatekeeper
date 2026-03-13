@@ -31,10 +31,6 @@ type Config struct {
 	GoogleClientSecret    string
 	GoogleRedirectURL     string
 
-	// Rippling
-	RipplingAPIKey    string
-	RipplingCompanyID string
-
 	// GitHub
 	GitHubToken string
 	GitHubOrg   string
@@ -118,8 +114,6 @@ func Load() *Config {
 		GoogleClientID:        getEnv("GOOGLE_CLIENT_ID", ""),
 		GoogleClientSecret:    getEnv("GOOGLE_CLIENT_SECRET", ""),
 		GoogleRedirectURL:     getEnv("GOOGLE_REDIRECT_URL", "http://localhost:8080/api/v1/auth/google/callback"),
-		RipplingAPIKey:        getEnv("RIPPLING_API_KEY", ""),
-		RipplingCompanyID:     getEnv("RIPPLING_COMPANY_ID", ""),
 		GitHubToken:           getEnv("GITHUB_TOKEN", ""),
 		GitHubOrg:             getEnv("GITHUB_ORG", ""),
 		AIProvider:            getEnv("AI_PROVIDER", "claude"),

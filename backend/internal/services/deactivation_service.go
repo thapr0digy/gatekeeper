@@ -141,7 +141,7 @@ func (s *DeactivationService) DeactivateUser(ctx context.Context, userID string,
 }
 
 // ProcessTerminatedEmployees finds and deactivates all terminated employees.
-// This is typically called by a scheduled job after Rippling sync.
+// This is typically called by a scheduled job after Google Workspace sync.
 func (s *DeactivationService) ProcessTerminatedEmployees(ctx context.Context) ([]DeactivationResult, error) {
 	// Find all users with employment_status = "terminated" who are still active
 	isActive := true
