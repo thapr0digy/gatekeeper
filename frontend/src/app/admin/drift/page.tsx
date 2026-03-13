@@ -44,7 +44,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 
 const PER_PAGE = 20;
 
-function statusBadgeClass(status: string): string {
+export function statusBadgeClass(status: string): string {
   switch (status) {
     case "pending":
       return "bg-orange-100 text-orange-800 border-transparent hover:bg-orange-100";
@@ -59,7 +59,7 @@ function statusBadgeClass(status: string): string {
   }
 }
 
-function driftTypeLabel(driftType: string): string {
+export function driftTypeLabel(driftType: string): string {
   switch (driftType) {
     case "unauthorized_access":
       return "Unauthorized Access";
@@ -70,7 +70,7 @@ function driftTypeLabel(driftType: string): string {
   }
 }
 
-function formatTime(dateStr?: string): string {
+export function formatTime(dateStr?: string): string {
   if (!dateStr) return "—";
   try {
     return formatDistanceToNow(new Date(dateStr), { addSuffix: true });

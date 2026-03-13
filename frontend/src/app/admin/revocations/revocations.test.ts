@@ -78,3 +78,74 @@ describe("formatTime", () => {
     expect(formatTime("not-a-date")).toBe("Unknown");
   });
 });
+
+describe("statusBadgeClass — extended", () => {
+  test("completed class includes border-transparent and hover variant", () => {
+    const cls = statusBadgeClass("revocation.completed");
+    expect(cls).toContain("border-transparent");
+    expect(cls).toContain("hover:bg-green-100");
+  });
+
+  test("failed class includes border-transparent and hover variant", () => {
+    const cls = statusBadgeClass("revocation.failed");
+    expect(cls).toContain("border-transparent");
+    expect(cls).toContain("hover:bg-red-100");
+  });
+
+  test("queued class includes border-transparent and hover variant", () => {
+    const cls = statusBadgeClass("revocation.queued");
+    expect(cls).toContain("border-transparent");
+    expect(cls).toContain("hover:bg-blue-100");
+  });
+
+  test("skipped class includes border-transparent and hover variant", () => {
+    const cls = statusBadgeClass("revocation.skipped");
+    expect(cls).toContain("border-transparent");
+    expect(cls).toContain("hover:bg-slate-100");
+  });
+
+  test("resolved class includes border-transparent and hover variant", () => {
+    const cls = statusBadgeClass("revocation.resolved");
+    expect(cls).toContain("border-transparent");
+    expect(cls).toContain("hover:bg-purple-100");
+  });
+
+  test("returns empty string for empty string input", () => {
+    expect(statusBadgeClass("")).toBe("");
+  });
+
+  test("returns empty string for partial match like 'complete' without trailing d", () => {
+    expect(statusBadgeClass("complete")).toBe("");
+  });
+});
+
+describe("statusLabel — extended", () => {
+  test("returns empty string as-is for empty string input", () => {
+    expect(statusLabel("")).toBe("");
+  });
+
+  test("returns 'null' string as-is for 'null' input", () => {
+    expect(statusLabel("null")).toBe("null");
+  });
+});
+
+describe("formatTime — extended", () => {
+  test("returns em dash for empty string input", () => {
+    expect(formatTime("")).toBe("—");
+  });
+
+  test("does not crash for a date far in the future", () => {
+    const future = new Date("2099-12-31T23:59:59Z").toISOString();
+    const result = formatTime(future);
+    expect(typeof result).toBe("string");
+    expect(result.length).toBeGreaterThan(0);
+    expect(result).not.toBe("Unknown");
+    expect(result).not.toBe("—");
+  });
+
+  test("returns relative time containing 'ago' for a valid ISO date string in the past", () => {
+    const past = new Date(Date.now() - 3600_000).toISOString();
+    const result = formatTime(past);
+    expect(result).toContain("ago");
+  });
+});
