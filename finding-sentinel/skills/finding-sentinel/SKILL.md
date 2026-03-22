@@ -253,3 +253,34 @@ Write the report using the `Write` tool.
 - Cumulative doc changelog (Added, Reclassified, Resolved → Archived, Unchanged count)
 - **Not-re-reported findings**: Findings that exist in the cumulative doc but were NOT present in the latest producing skill report must appear in the validation report under a "Not Re-Reported" section. For each: show the `TM-XXX` ID, title, location, and whether the code still exists (active) or has changed (archived).
 - **Informational findings**: Include in the summary table and Phase 1 triage with status `PASS_THROUGH`. They appear in the report but skip Phase 2 entirely.
+
+#### 2. Cumulative Threat Model Document
+
+If `--cumulative` was specified:
+
+**New document (file doesn't exist):**
+- Create with `Format version: 1` header
+- Set `Last validated commit` to current `git rev-parse --short HEAD` (or `unknown` if git unavailable)
+- Add all CONFIRMED and RECLASSIFIED findings as active entries
+- Add any potential gaps to the Gaps section
+- No archive section on first run
+
+**Existing document (file exists):**
+1. Parse existing entries and match against validated findings (see Finding Matching)
+2. **Update matched findings:** Refresh evidence, exploitability, confidence, and `Code snapshot` (re-read the current vulnerable code for change detection). Update `Last validated` date. Append to validation history. Apply reclassification if applicable.
+3. **Add new findings:** Assign next `TM-XXX` ID. Add to Active Findings with `First reported` = today.
+4. **Archive check:** For existing findings NOT in the latest report:
+   - Run `git diff <last-validated-commit>..HEAD -- <file-path>` (or compare code snapshot if git unavailable)
+   - If code in the referenced function changed → move to Archive with reason
+   - If code unchanged → keep active, add "not re-reported" note
+   - Whitespace-only changes do not trigger archival
+5. **Gap lifecycle:**
+   - Add new gaps to Potential Gaps section
+   - Gaps promoted by producing skill → tracked by finding matcher (they'll become active findings)
+   - Gaps present 3+ runs without promotion → mark stale, move to Dismissed Gaps in Archive
+   - Gaps with dismissal marker → move to Dismissed Gaps in Archive. Parse permissively: any line starting with `Dismissed` (case-insensitive) followed by a colon and any text. Examples: `**Dismissed:** 2026-03-21 — accepted risk`, `Dismissed: not applicable`, `dismissed: false positive`
+6. Update header: `Last validated` date, commit hash, active/archived counts
+
+See `examples/sample-cumulative-doc.md` for a concrete example.
+
+Write (or overwrite) the cumulative doc using the `Write` tool.
