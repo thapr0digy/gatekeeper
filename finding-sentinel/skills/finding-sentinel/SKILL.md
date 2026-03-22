@@ -226,3 +226,30 @@ When a cumulative doc exists, match incoming findings against existing entries b
 - Multiple matches or no match → treat old finding as unresolved, new location as new finding.
 
 **Reclassification:** After matching, apply reclassification using `references/reclassification-table.md`. Compare new exploitability rating against current severity. Update if the table dictates a change.
+
+---
+
+### Output Generation
+
+After Phase 2 completes, generate two artifacts:
+
+#### 1. Validation Report
+
+**Filename:** `FINDING_VALIDATION_YYYY-MM-DD.md` in CWD. If exists, append sequence number (`-2`, `-3`).
+
+Use the template from `references/output-templates.md`. See `examples/sample-validation-report.md` for a concrete example.
+
+Write the report using the `Write` tool.
+
+**Required sections:**
+- Header with source, repo, cumulative doc path, date, counts
+- Executive summary (2-3 sentences)
+- Summary table (compact: ID, Original ID, Title, Original Sev, Validated Sev, Exploitability, Confidence, Status)
+- Phase 1 triage results
+- Phase 2 detailed validation (one subsection per finding)
+- Reclassifications summary
+- Rejected findings with reasoning
+- Potential gaps
+- Cumulative doc changelog (Added, Reclassified, Resolved → Archived, Unchanged count)
+- **Not-re-reported findings**: Findings that exist in the cumulative doc but were NOT present in the latest producing skill report must appear in the validation report under a "Not Re-Reported" section. For each: show the `TM-XXX` ID, title, location, and whether the code still exists (active) or has changed (archived).
+- **Informational findings**: Include in the summary table and Phase 1 triage with status `PASS_THROUGH`. They appear in the report but skip Phase 2 entirely.
