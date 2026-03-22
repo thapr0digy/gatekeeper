@@ -200,3 +200,29 @@ While reading code during the steps above, note obvious vulnerability patterns N
 - Insecure cryptographic usage
 
 Capture each gap as: file path, pattern observed, why it's concerning. Do NOT produce full findings — these are signals for the Potential Gaps section.
+
+### Finding Matching (Cumulative Doc Updates)
+
+When a cumulative doc exists, match incoming findings against existing entries before updating.
+
+**Matching algorithm:**
+
+1. **Exact match** — Same file path + same function name + same vulnerability pattern → same finding (update existing entry)
+2. **Fuzzy match** — Same file + same vulnerability pattern but different function/line:
+   - `Read` code at both locations
+   - Same data flow, same sink, same root cause → same finding (update with new location)
+   - Distinct instances of same pattern → separate findings
+3. **No match** — New finding → assign next `TM-XXX` ID from cumulative doc sequence
+
+**ID assignment timing:**
+- New findings receive their `TM-XXX` ID during cumulative doc update (not during Phase 2 analysis)
+- The validation report uses the **original producing skill ID** for new findings (since the `TM-XXX` hasn't been assigned yet during report generation)
+- The Cumulative Doc Changelog section in the validation report shows the mapping: `[original-ID] → [assigned TM-XXX]`
+- For existing findings that already have a `TM-XXX` in the cumulative doc, the validation report uses the `TM-XXX` ID
+
+**File rename detection:**
+- Try: `git log --follow --diff-filter=R -- <old-file-path>`
+- If git unavailable: `Grep` for function name across codebase. Exactly one match → treat as rename.
+- Multiple matches or no match → treat old finding as unresolved, new location as new finding.
+
+**Reclassification:** After matching, apply reclassification using `references/reclassification-table.md`. Compare new exploitability rating against current severity. Update if the table dictates a change.
