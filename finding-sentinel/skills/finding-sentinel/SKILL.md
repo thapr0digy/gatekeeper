@@ -284,3 +284,27 @@ If `--cumulative` was specified:
 See `examples/sample-cumulative-doc.md` for a concrete example.
 
 Write (or overwrite) the cumulative doc using the `Write` tool.
+
+---
+
+## Error Handling
+
+| Condition | Action |
+|-----------|--------|
+| No parseable findings in input | Abort: "No parseable findings found in input. Expected at least one finding block with a severity indicator and code reference." |
+| Cumulative doc malformed or incompatible version | Abort: "Cumulative doc at [path] has format version [X], expected 1. Resolve manually." |
+| Referenced file is binary or >10k lines | Skip finding, verdict `UNVERIFIABLE`, log warning |
+| Phase 2 analysis inconclusive | Confidence `LOW`, preserve original severity, note "manual review recommended" |
+| Git unavailable | Degrade: skip rename detection and commit-based archive triggers. Use code snapshot comparison. Set `Last validated commit` to `unknown (git unavailable)` and retain the previous commit hash in a `Previous known commit` field for recovery when git becomes available. |
+| Cumulative doc path specified, file missing | Create new doc (bootstrap mode) |
+| Code repo path missing or empty | Abort: "Code repository at [path] does not exist or is empty." |
+| CWD has no source files (default repo) | Abort: "CWD does not appear to be a code repository. Use `--repo <path>` to specify the code path." |
+
+## Scaling Behavior
+
+Process findings in severity order: Critical → High → Medium → Low (Informational pass through as-is).
+
+- Phase 1 runs on ALL findings (cheap)
+- Phase 2 processes in severity order until complete or approaching context limits
+- Unfinished findings get status `NOT_VALIDATED` with note: "Deferred — finding count exceeded practical analysis limits."
+- `NOT_VALIDATED` findings do not trigger cumulative doc changes
