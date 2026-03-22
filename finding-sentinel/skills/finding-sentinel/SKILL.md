@@ -97,3 +97,44 @@ threat model document.
 | REJECTED | Finding is a false positive |
 | NOT_VALIDATED | Deferred due to scaling limits |
 | PASS_THROUGH | Informational finding, skipped Phase 2 |
+
+---
+
+## Workflow
+
+### Input Resolution
+
+1. **Report file mode** (argument provided): Read the file at the given path
+2. **Inline mode** (no argument): Scan preceding conversation messages for the most recent skill output containing finding blocks. Use the same parsing heuristics from `references/finding-parser.md`. If no findings detected, prompt: "No findings detected in conversation. Provide a report file path."
+3. **Repo validation**: If `--repo` not specified, verify CWD is a code repository by checking for project markers (`.git/`, `go.mod`, `package.json`, `Cargo.toml`, `pyproject.toml`, `pom.xml`, `src/` directory, or similar). If none found, abort: "CWD does not appear to be a code repository. Use `--repo <path>` to specify the code path."
+4. **Cumulative doc**: If `--cumulative` specified, read and validate the existing doc (check `Format version: 1`). If file doesn't exist, will create after validation. If malformed or incompatible version, abort with error.
+
+### Phase 1: Quick Scan
+
+Run on ALL findings regardless of severity. Goal: eliminate false positives before deep analysis.
+
+For each parsed finding:
+
+1. **File existence** — `Glob` for the referenced file path. If not found, check for renames:
+   - Try `git log --follow --diff-filter=R -- <file-path>` to detect renames
+   - If git unavailable, `Grep` for the function name across the codebase
+   - If found in exactly one new location → update reference, mark `STALE_REFERENCE`
+   - If not found → verdict `NOT_FOUND`
+
+2. **Symbol existence** — `Grep` for the function/symbol name within the file
+
+3. **Line range check** — `Read` the file at the referenced line range. Verify lines are within bounds.
+
+4. **Code snippet match** — If the finding quotes code, compare against actual file content. Allow minor whitespace differences. If snippet doesn't match but function exists:
+   - `Grep` for distinctive tokens from the snippet within the file
+   - If found at a different line → update reference, mark `STALE_REFERENCE`
+   - If not found → verdict `NOT_FOUND`
+
+5. **Assign verdict**: `VERIFIED_EXISTS`, `STALE_REFERENCE`, or `NOT_FOUND`
+
+**Phase 1 output:** Display triage table:
+
+| # | Original ID | Title | Severity | File | Verdict | Notes |
+|---|-------------|-------|----------|------|---------|-------|
+
+Findings marked `NOT_FOUND` are excluded from Phase 2 and marked as false positives in the final report.
