@@ -138,3 +138,65 @@ For each parsed finding:
 |---|-------------|-------|----------|------|---------|-------|
 
 Findings marked `NOT_FOUND` are excluded from Phase 2 and marked as false positives in the final report.
+
+### Phase 2: Deep Validation
+
+Process surviving findings in severity order: Critical → High → Medium → Low. Informational findings skip Phase 2 entirely — they pass through as-is with status `PASS_THROUGH` and appear in the validation report summary table with their original severity unchanged.
+
+**Scaling:** If >30 findings survived Phase 1, Phase 2 may not complete all. Process in severity order. Findings not reached get status `NOT_VALIDATED`.
+
+#### Critical / High — Full Adversarial Challenge
+
+For each finding:
+
+1. **Read context** — `Read` 50 lines above and below the referenced code. Identify the enclosing function, class, and module.
+
+2. **Trace entry points** — `Grep` for callers of the vulnerable function. Follow the call chain toward public entry points (HTTP handlers, CLI parsers, event listeners). Document the path.
+
+3. **Identify mitigations** — Along the traced path, look for:
+   - Input sanitization or validation
+   - Authentication/authorization checks
+   - Rate limiting or size constraints
+   - Type checking that prevents the described attack vector
+   - Framework-level protections (CSRF tokens, parameterized queries, etc.)
+
+4. **Adversarial counter-argument** — Explicitly construct: "This is a false positive because [mitigations found]." Then challenge the counter-argument: "The counter-argument fails because [reason]" or "The counter-argument holds because [reason]."
+
+5. **Classify exploitability** — Using `references/exploitability-model.md`:
+   - Determine attacker model (who can reach this code?)
+   - Determine attack order (1st/2nd/3rd order)
+   - Assign composite rating
+
+6. **Assign confidence** — Based on how far the trace got:
+   - Full path traced → HIGH
+   - Trace crossed into opaque boundary → MEDIUM
+   - Analysis inconclusive → LOW
+   - Cannot analyze → UNVERIFIABLE
+
+7. **Verdict:** CONFIRMED, RECLASSIFIED, or REJECTED with evidence
+
+#### Medium — Semantic Validation
+
+1. **Read context** — `Read` 30 lines above and below
+2. **Pattern confirmation** — Verify the described vulnerability pattern is present in the code
+3. **Mitigation check** — Look for obvious upstream protections (no full trace)
+4. **Classify exploitability** — Determine attacker model and attack order
+5. **Assign confidence** — MEDIUM minimum (no full trace by design)
+6. **Verdict** with evidence
+
+#### Low — Contextual Check
+
+1. **Read context** — `Read` the referenced function
+2. **Pattern match** — Verify the code pattern matches the described issue
+3. **Redundancy check** — Is this a subset of a higher-severity finding?
+4. **Verdict** with brief evidence
+
+#### Gap Detection (Passive)
+
+While reading code during the steps above, note obvious vulnerability patterns NOT covered by existing findings:
+- Unsanitized user input reaching a dangerous sink
+- Missing authentication on a handler
+- Hardcoded credentials or secrets
+- Insecure cryptographic usage
+
+Capture each gap as: file path, pattern observed, why it's concerning. Do NOT produce full findings — these are signals for the Potential Gaps section.
