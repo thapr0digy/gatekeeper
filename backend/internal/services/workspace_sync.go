@@ -3,6 +3,7 @@ package services
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"log"
 	"strings"
@@ -64,6 +65,15 @@ func (s *WorkspaceSyncService) SetRollbackService(rollbackService *WorkspaceRoll
 	s.rollbackService = rollbackService
 }
 
+// ErrWorkspaceNotConfigured is returned by sync operations when no Google
+// Workspace client is configured (service account, admin email or domain unset).
+var ErrWorkspaceNotConfigured = errors.New("google workspace integration is not configured")
+
+// IsConfigured reports whether a Google Workspace client is available to sync from.
+func (s *WorkspaceSyncService) IsConfigured() bool {
+	return s.workspaceClient != nil
+}
+
 // SyncOptions contains options for workspace synchronization.
 type SyncOptions struct {
 	SyncType     models.WorkspaceSyncType
@@ -105,6 +115,9 @@ type WorkspaceSyncResult struct {
 
 // PerformFullSync performs a complete synchronization of all workspace data.
 func (s *WorkspaceSyncService) PerformFullSync(ctx context.Context, options *SyncOptions) (*WorkspaceSyncResult, error) {
+	if !s.IsConfigured() {
+		return nil, ErrWorkspaceNotConfigured
+	}
 	if options == nil {
 		options = &SyncOptions{SyncType: models.SyncTypeFullSync}
 	}
@@ -166,6 +179,9 @@ func (s *WorkspaceSyncService) PerformFullSync(ctx context.Context, options *Syn
 
 // SyncGroups performs synchronization of workspace groups only.
 func (s *WorkspaceSyncService) SyncGroups(ctx context.Context, options *SyncOptions) (*WorkspaceSyncResult, error) {
+	if !s.IsConfigured() {
+		return nil, ErrWorkspaceNotConfigured
+	}
 	if options == nil {
 		options = &SyncOptions{SyncType: models.SyncTypeGroupsOnly}
 	}
@@ -213,6 +229,9 @@ func (s *WorkspaceSyncService) SyncGroups(ctx context.Context, options *SyncOpti
 
 // SyncOrgUnits performs synchronization of organizational units only.
 func (s *WorkspaceSyncService) SyncOrgUnits(ctx context.Context, options *SyncOptions) (*WorkspaceSyncResult, error) {
+	if !s.IsConfigured() {
+		return nil, ErrWorkspaceNotConfigured
+	}
 	if options == nil {
 		options = &SyncOptions{SyncType: models.SyncTypeOrgUnitsOnly}
 	}
@@ -699,6 +718,9 @@ func workspaceTimePtr(t time.Time) *time.Time {
 // PerformDeltaSync performs intelligent delta synchronization that automatically
 // determines whether to use incremental or full sync based on resource state.
 func (s *WorkspaceSyncService) PerformDeltaSync(ctx context.Context, options *SyncOptions) (*WorkspaceSyncResult, error) {
+	if !s.IsConfigured() {
+		return nil, ErrWorkspaceNotConfigured
+	}
 	if options == nil {
 		options = &SyncOptions{SyncType: models.SyncTypeDeltaSync}
 	}

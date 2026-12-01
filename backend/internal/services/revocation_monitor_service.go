@@ -339,7 +339,7 @@ func auditLogToEntry(log *models.AuditLog) RevocationEventEntry {
 		Action:    string(log.Action),
 		CreatedAt: log.CreatedAt,
 	}
-	parseRevocationMetadata(log.Metadata, &entry)
+	parseRevocationMetadata(json.RawMessage(log.Metadata), &entry)
 	return entry
 }
 

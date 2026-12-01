@@ -535,7 +535,7 @@ func TestResolveEvent_WrongAction(t *testing.T) {
 	assert.ErrorIs(t, err, ErrEventNotFailed)
 }
 
-func mustMarshal(v any) json.RawMessage {
+func mustMarshal(v any) models.JSONText {
 	data, _ := json.Marshal(v)
 	return data
 }

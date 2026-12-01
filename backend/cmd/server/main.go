@@ -103,7 +103,7 @@ func main() {
 	)
 
 	// Seed default data
-	seedService := services.NewSeedService(appRepo, roleRepo, userRepo, wsClient, appGroupMappingRepo, cfg.GoogleDomain)
+	seedService := services.NewSeedService(appRepo, roleRepo, userRepo, wsClient, appGroupMappingRepo, cfg.GoogleDomain, cfg.GitHubOrg)
 	if err := seedService.SeedDefaults(context.Background()); err != nil {
 		log.Fatalf("Failed to seed defaults: %v", err)
 	}
@@ -614,18 +614,22 @@ func main() {
 
 	// Run initial workspace data sync (groups + memberships) so the DB is
 	// populated before any permission checks rely on it.
-	go func() {
-		log.Println("Running initial workspace data sync (groups + memberships)")
-		result, err := workspaceSyncService.PerformFullSync(ctx, &services.SyncOptions{
-			SyncType: models.SyncTypeFullSync,
-		})
-		if err != nil {
-			log.Printf("Initial workspace data sync failed: %v", err)
-		} else {
-			log.Printf("Initial workspace data sync completed: %d groups, %d members, %d org units, %d failed",
-				result.GroupsProcessed, result.UsersProcessed, result.OrgUnitsProcessed, result.SyncStatus.FailedRecords)
-		}
-	}()
+	if !workspaceSyncService.IsConfigured() {
+		log.Println("Skipping initial workspace data sync: Google Workspace integration not configured (GOOGLE_SERVICE_ACCOUNT_FILE, GOOGLE_ADMIN_EMAIL, GOOGLE_DOMAIN)")
+	} else {
+		go func() {
+			log.Println("Running initial workspace data sync (groups + memberships)")
+			result, err := workspaceSyncService.PerformFullSync(ctx, &services.SyncOptions{
+				SyncType: models.SyncTypeFullSync,
+			})
+			if err != nil {
+				log.Printf("Initial workspace data sync failed: %v", err)
+			} else {
+				log.Printf("Initial workspace data sync completed: %d groups, %d members, %d org units, %d failed",
+					result.GroupsProcessed, result.UsersProcessed, result.OrgUnitsProcessed, result.SyncStatus.FailedRecords)
+			}
+		}()
+	}
 
 	// Start workspace permission sync service (background job)
 	if workspacePermissionSyncService != nil {

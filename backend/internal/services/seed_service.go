@@ -20,9 +20,14 @@ type SeedService struct {
 	mappingRepo     repositories.ApplicationGroupMappingRepository
 	workspaceClient *google.WorkspaceClient
 	domain          string
+	githubOrg       string
 }
 
-// NewSeedService creates a new SeedService.
+// defaultSeedGitHubOrg names the seeded GitHub application when GITHUB_ORG is unset.
+const defaultSeedGitHubOrg = "example-org"
+
+// NewSeedService creates a new SeedService. githubOrg is the GitHub organization
+// the seeded GitHub application represents; empty falls back to defaultSeedGitHubOrg.
 func NewSeedService(
 	appRepo repositories.ApplicationRepository,
 	roleRepo repositories.RoleRepository,
@@ -30,7 +35,11 @@ func NewSeedService(
 	workspaceClient *google.WorkspaceClient,
 	mappingRepo repositories.ApplicationGroupMappingRepository,
 	domain string,
+	githubOrg string,
 ) *SeedService {
+	if githubOrg == "" {
+		githubOrg = defaultSeedGitHubOrg
+	}
 	return &SeedService{
 		appRepo:         appRepo,
 		roleRepo:        roleRepo,
@@ -38,6 +47,7 @@ func NewSeedService(
 		mappingRepo:     mappingRepo,
 		workspaceClient: workspaceClient,
 		domain:          domain,
+		githubOrg:       githubOrg,
 	}
 }
 
@@ -390,14 +400,14 @@ func (s *SeedService) assignGatekeeperUserToAll(ctx context.Context, roleID stri
 
 func (s *SeedService) seedGitHubApplication(ctx context.Context) error {
 	// Check if the GitHub application already exists
-	app, err := s.appRepo.GetByExternalID(ctx, "lindosecurity")
+	app, err := s.appRepo.GetByExternalID(ctx, s.githubOrg)
 	if err != nil {
 		// Application doesn't exist, create it
 		app = &models.Application{
 			Name:             "GitHub",
-			Description:      "GitHub organization access for lindosecurity",
+			Description:      "GitHub organization access for " + s.githubOrg,
 			AppType:          models.AppTypeGitHub,
-			ExternalID:       "lindosecurity",
+			ExternalID:       s.githubOrg,
 			RequiresApproval: true,
 			IsActive:         true,
 		}

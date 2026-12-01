@@ -1,7 +1,6 @@
 package models
 
 import (
-	"encoding/json"
 	"fmt"
 	"time"
 
@@ -184,7 +183,7 @@ type Application struct {
 	Owners            []*User         `json:"owners,omitempty" gorm:"many2many:application_owners;"`
 
 	RequiresApproval  bool            `json:"requires_approval" gorm:"default:true"`
-	AutoApprovalRules json.RawMessage `json:"auto_approval_rules" gorm:"type:text"`
+	AutoApprovalRules JSONText        `json:"auto_approval_rules" gorm:"type:text"`
 	IsActive          bool            `json:"is_active" gorm:"default:true"`
 
 	// Three-factor criticality classification

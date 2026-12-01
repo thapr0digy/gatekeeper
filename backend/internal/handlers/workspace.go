@@ -2,6 +2,7 @@ package handlers
 
 import (
 	"encoding/json"
+	"errors"
 	"fmt"
 	"net/http"
 	"strconv"
@@ -305,6 +306,10 @@ func (h *WorkspaceHandler) TriggerSync(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	if errors.Is(err, services.ErrWorkspaceNotConfigured) {
+		response.BadRequest(w, "Google Workspace integration is not configured")
+		return
+	}
 	if err != nil {
 		response.InternalServerError(w, "sync operation failed")
 		return
