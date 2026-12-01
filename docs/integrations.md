@@ -101,9 +101,15 @@ GOOGLE_REDIRECT_URL=http://localhost:8080/api/v1/auth/google/callback
 
 # GitHub (Implemented)
 GITHUB_TOKEN=ghp_xxx
-GITHUB_ORG=your-org-name
+GITHUB_ORG=your-org-name   # also the seeded GitHub app's external_id; unset → "example-org"
 
 ```
+
+The Google Workspace integration is optional. When `GOOGLE_SERVICE_ACCOUNT_FILE`,
+`GOOGLE_ADMIN_EMAIL` or `GOOGLE_DOMAIN` is unset, the server starts normally, logs
+that it is skipping the initial Workspace sync, and manual sync requests
+(`POST /api/v1/workspace/sync`) answer `400` with "Google Workspace integration is
+not configured".
 
 ## Testing Integrations
 

@@ -97,7 +97,7 @@ type AuditLog struct {
 	Action       AuditAction     `json:"action" gorm:"not null"`
 	ResourceType ResourceType    `json:"resource_type"`
 	ResourceID   *string         `json:"resource_id"`
-	Metadata     json.RawMessage `json:"metadata" gorm:"type:text"`
+	Metadata     JSONText        `json:"metadata" gorm:"type:text"`
 	IPAddress    string          `json:"ip_address"`
 	UserAgent    string          `json:"user_agent"`
 	CreatedAt    time.Time       `json:"created_at" gorm:"autoCreateTime"`
