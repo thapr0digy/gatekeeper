@@ -1,0 +1,162 @@
+<!doctype html>
+<!--
+  Gatekeeper product tour. Self-contained: inline CSS, no scripts.
+  Images load from ../screenshots/, so the page works when opened from the repo.
+  To publish it elsewhere, serve the PNGs at screenshots/ next to this page
+  (a browser resolves ../screenshots/ from the site root to /screenshots/).
+  Screens come from a local run with made-up demo data (scripts/seed-demo.sql).
+-->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Gatekeeper Tour</title>
+<style>
+  :root {
+    --bg: #f8fafc;
+    --surface: #ffffff;
+    --text: #0f172a;
+    --muted: #475569;
+    --accent: #4f46e5;
+    --border: #e2e8f0;
+    --shadow: 0 1px 3px rgba(15, 23, 42, 0.08), 0 8px 24px rgba(15, 23, 42, 0.06);
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      --bg: #0b1120;
+      --surface: #111827;
+      --text: #e5e7eb;
+      --muted: #94a3b8;
+      --accent: #a5b4fc;
+      --border: #1f2937;
+      --shadow: 0 1px 3px rgba(0, 0, 0, 0.4);
+    }
+  }
+  :root[data-theme="dark"] {
+    --bg: #0b1120;
+    --surface: #111827;
+    --text: #e5e7eb;
+    --muted: #94a3b8;
+    --accent: #a5b4fc;
+    --border: #1f2937;
+    --shadow: 0 1px 3px rgba(0, 0, 0, 0.4);
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--text);
+    font: 16px/1.6 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  }
+  main { max-width: 1040px; margin: 0 auto; padding: 48px 16px 64px; }
+  header { max-width: 680px; margin-bottom: 40px; }
+  .eyebrow {
+    margin: 0 0 8px;
+    color: var(--accent);
+    font-size: 13px;
+    font-weight: 600;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+  }
+  h1 { margin: 0 0 12px; font-size: clamp(28px, 5vw, 40px); line-height: 1.15; }
+  header p { margin: 0; color: var(--muted); font-size: 18px; }
+  ol { list-style: none; margin: 0; padding: 0; counter-reset: step; }
+  li { counter-increment: step; margin-bottom: 48px; }
+  figure { margin: 0; }
+  figcaption { margin-bottom: 14px; }
+  figcaption h2 { margin: 0 0 4px; font-size: 20px; line-height: 1.3; }
+  figcaption h2::before {
+    content: counter(step) ". ";
+    color: var(--accent);
+  }
+  figcaption p { margin: 0; color: var(--muted); }
+  img {
+    display: block;
+    width: 100%;
+    height: auto;
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    background: var(--surface);
+    box-shadow: var(--shadow);
+  }
+  footer { color: var(--muted); font-size: 14px; border-top: 1px solid var(--border); padding-top: 20px; }
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <p class="eyebrow">Product tour</p>
+    <h1>Gatekeeper</h1>
+    <p>Gatekeeper gives a company one place to see and control who can use which third-party applications, with sign-in through Google Workspace. Employees request a role, their manager and the application's owners approve it, and access expires on its own after a time set by how risky the application is.</p>
+  </header>
+
+  <ol>
+    <li>
+      <figure>
+        <figcaption>
+          <h2>Dashboard</h2>
+          <p>Your own requests, the approvals waiting on you, and the access you hold now.</p>
+        </figcaption>
+        <img src="../screenshots/01-dashboard.png" width="1440" height="900" alt="Gatekeeper dashboard showing request counts, current access and approvals waiting for review">
+      </figure>
+    </li>
+    <li>
+      <figure>
+        <figcaption>
+          <h2>Applications</h2>
+          <p>Every application with its derived risk level; expand one to see its roles.</p>
+        </figcaption>
+        <img src="../screenshots/02-applications.png" width="1440" height="900" alt="Application list with Critical, Sensitive and Standard badges and one application expanded to show its roles" loading="lazy">
+      </figure>
+    </li>
+    <li>
+      <figure>
+        <figcaption>
+          <h2>Risk classification and owners</h2>
+          <p>Tool type, data sensitivity and business impact set the criticality, and an application can have several owners.</p>
+        </figcaption>
+        <img src="../screenshots/03-risk-classification-and-owners.png" width="1440" height="900" alt="Edit application dialog with tool type, data sensitivity, business impact, derived criticality and two system owners" loading="lazy">
+      </figure>
+    </li>
+    <li>
+      <figure>
+        <figcaption>
+          <h2>Requesting access</h2>
+          <p>Pick an application and role and say why; the allowed duration follows the application's risk level.</p>
+        </figcaption>
+        <img src="../screenshots/04-new-access-request.png" width="1440" height="900" alt="New access request form with application, role, justification and duration options for a critical system" loading="lazy">
+      </figure>
+    </li>
+    <li>
+      <figure>
+        <figcaption>
+          <h2>My requests</h2>
+          <p>Follow manager and owner approval and see when granted access expires.</p>
+        </figcaption>
+        <img src="../screenshots/05-my-requests.png" width="1440" height="900" alt="My requests list with one pending request and one approved request showing its expiry" loading="lazy">
+      </figure>
+    </li>
+    <li>
+      <figure>
+        <figcaption>
+          <h2>Approvals</h2>
+          <p>Managers and application owners see what is waiting on them and approve or deny it.</p>
+        </figcaption>
+        <img src="../screenshots/06-approvals.png" width="1440" height="900" alt="Pending approvals with manager and system owner approval badges and approve or deny buttons" loading="lazy">
+      </figure>
+    </li>
+    <li>
+      <figure>
+        <figcaption>
+          <h2>Audit log</h2>
+          <p>Requests, approvals, grants, expiries and revocations, filterable and exportable as CSV.</p>
+        </figcaption>
+        <img src="../screenshots/07-audit-log.png" width="1440" height="900" alt="Audit log table with filters and access request, role and revocation events" loading="lazy">
+      </figure>
+    </li>
+  </ol>
+
+  <footer>All people, email addresses and applications shown are made up.</footer>
+</main>
+</body>
+</html>
