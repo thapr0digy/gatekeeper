@@ -1,5 +1,37 @@
 # Gatekeeper Documentation
 
+## What it looks like
+
+Screens from a local run with made-up demo data ([`scripts/seed-demo.sql`](scripts/seed-demo.sql)). A one-page tour with the same screens is in [`docs/tour/index.html`](docs/tour/index.html).
+
+**Dashboard:** your own requests, the approvals waiting on you, and the access you hold now.
+
+![Dashboard](docs/screenshots/01-dashboard.png)
+
+**Applications:** every application with its derived risk level; expand one to see its roles.
+
+![Applications](docs/screenshots/02-applications.png)
+
+**Risk classification and owners:** tool type, data sensitivity and business impact set the criticality, and an application can have several owners.
+
+![Edit application](docs/screenshots/03-risk-classification-and-owners.png)
+
+**Requesting access:** pick an application and role and say why; the allowed duration follows the application's risk level.
+
+![New access request](docs/screenshots/04-new-access-request.png)
+
+**My requests:** follow manager and owner approval and see when granted access expires.
+
+![My requests](docs/screenshots/05-my-requests.png)
+
+**Approvals:** managers and application owners see what is waiting on them and approve or deny it.
+
+![Approvals](docs/screenshots/06-approvals.png)
+
+**Audit log:** requests, approvals, grants, expiries and revocations, filterable and exportable as CSV.
+
+![Audit log](docs/screenshots/07-audit-log.png)
+
 ## Quick Reference
 
 - **[FULL_REFERENCE.md](FULL_REFERENCE.md)** - Complete technical specification (all details)
