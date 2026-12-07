@@ -306,12 +306,8 @@ func (h *WorkspaceHandler) TriggerSync(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	if errors.Is(err, services.ErrWorkspaceNotConfigured) {
-		response.BadRequest(w, "Google Workspace integration is not configured")
-		return
-	}
 	if err != nil {
-		response.InternalServerError(w, "sync operation failed")
+		writeSyncError(w, err)
 		return
 	}
 
@@ -323,6 +319,17 @@ func (h *WorkspaceHandler) TriggerSync(w http.ResponseWriter, r *http.Request) {
 		"failed":     result.SyncStatus.FailedRecords,
 		"errors":     result.ErrorsEncountered,
 	})
+}
+
+// writeSyncError maps a workspace sync service error to its HTTP response:
+// 400 when the Google Workspace integration is not configured, 500 otherwise.
+func writeSyncError(w http.ResponseWriter, err error) {
+	switch {
+	case errors.Is(err, services.ErrWorkspaceNotConfigured):
+		response.BadRequest(w, "Google Workspace integration is not configured")
+	default:
+		response.InternalServerError(w, "sync operation failed")
+	}
 }
 
 // GetSyncDetail handles GET /api/v1/workspace/sync/{id}
