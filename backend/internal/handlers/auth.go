@@ -21,17 +21,17 @@ import (
 
 // AuthHandler handles authentication endpoints.
 type AuthHandler struct {
-	oauthConfig                     *oauth2.Config
-	userRepo                        repositories.UserRepository
-	roleRepo                        repositories.RoleRepository
-	refreshTokenRepo                repositories.RefreshTokenRepository
-	workspacePermissionSyncService  WorkspacePermissionSyncService
-	workspaceAuthService            WorkspaceAuthorizationService
-	jwtSecret                       string
-	jwtExpiry                       time.Duration
-	refreshExpiry                   time.Duration
-	frontendURL                     string
-	isProduction                    bool
+	oauthConfig                    *oauth2.Config
+	userRepo                       repositories.UserRepository
+	roleRepo                       repositories.RoleRepository
+	refreshTokenRepo               repositories.RefreshTokenRepository
+	workspacePermissionSyncService WorkspacePermissionSyncService
+	workspaceAuthService           WorkspaceAuthorizationService
+	jwtSecret                      string
+	jwtExpiry                      time.Duration
+	refreshExpiry                  time.Duration
+	frontendURL                    string
+	isProduction                   bool
 }
 
 // WorkspacePermissionSyncService interface to avoid import cycle

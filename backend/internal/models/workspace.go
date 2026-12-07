@@ -9,17 +9,17 @@ import (
 
 // WorkspaceGroup represents a Google Workspace group.
 type WorkspaceGroup struct {
-	ID                 string                  `json:"id" gorm:"type:uuid;primaryKey"`
-	GoogleGroupID      string                  `json:"google_group_id" gorm:"uniqueIndex;not null"`
-	Email              string                  `json:"email" gorm:"uniqueIndex;not null"`
-	Name               string                  `json:"name" gorm:"not null"`
-	Description        string                  `json:"description"`
-	DirectMembersCount int                     `json:"direct_members_count" gorm:"default:0"`
-	GroupType          string                  `json:"group_type" gorm:"size:50;default:'user'"`
-	IsActive           bool                    `json:"is_active" gorm:"default:true"`
-	LastSyncedAt       *time.Time              `json:"last_synced_at"`
-	CreatedAt          time.Time               `json:"created_at"`
-	UpdatedAt          time.Time               `json:"updated_at"`
+	ID                 string     `json:"id" gorm:"type:uuid;primaryKey"`
+	GoogleGroupID      string     `json:"google_group_id" gorm:"uniqueIndex;not null"`
+	Email              string     `json:"email" gorm:"uniqueIndex;not null"`
+	Name               string     `json:"name" gorm:"not null"`
+	Description        string     `json:"description"`
+	DirectMembersCount int        `json:"direct_members_count" gorm:"default:0"`
+	GroupType          string     `json:"group_type" gorm:"size:50;default:'user'"`
+	IsActive           bool       `json:"is_active" gorm:"default:true"`
+	LastSyncedAt       *time.Time `json:"last_synced_at"`
+	CreatedAt          time.Time  `json:"created_at"`
+	UpdatedAt          time.Time  `json:"updated_at"`
 
 	// Associations
 	Members []WorkspaceGroupMember `json:"members,omitempty" gorm:"foreignKey:GroupID"`
@@ -49,8 +49,8 @@ type WorkspaceGroupMember struct {
 	GroupID    string    `json:"group_id" gorm:"type:uuid;not null;index"`
 	UserID     string    `json:"user_id" gorm:"type:uuid;not null;index"`
 	MemberType string    `json:"member_type" gorm:"size:20;default:'MEMBER'"` // MEMBER, MANAGER, OWNER
-	JoinedAt time.Time `json:"joined_at" gorm:"autoCreateTime"`
-	SyncedAt time.Time `json:"synced_at" gorm:"autoCreateTime"`
+	JoinedAt   time.Time `json:"joined_at" gorm:"autoCreateTime"`
+	SyncedAt   time.Time `json:"synced_at" gorm:"autoCreateTime"`
 
 	// Associations
 	Group WorkspaceGroup `json:"group,omitempty" gorm:"foreignKey:GroupID"`
@@ -77,20 +77,20 @@ func (wgm *WorkspaceGroupMember) IsManager() bool {
 
 // WorkspaceOrgUnit represents a Google Workspace organizational unit.
 type WorkspaceOrgUnit struct {
-	ID               string              `json:"id" gorm:"type:uuid;primaryKey"`
-	GoogleOrgUnitID  string              `json:"google_org_unit_id" gorm:"uniqueIndex;not null"`
-	Name             string              `json:"name" gorm:"not null"`
-	OrgUnitPath      string              `json:"org_unit_path" gorm:"not null;index"`
-	ParentOrgUnitID  *string             `json:"parent_org_unit_id" gorm:"type:uuid"`
-	IsActive         bool                `json:"is_active" gorm:"default:true"`
-	LastSyncedAt     *time.Time          `json:"last_synced_at"`
-	CreatedAt        time.Time           `json:"created_at"`
-	UpdatedAt        time.Time           `json:"updated_at"`
+	ID              string     `json:"id" gorm:"type:uuid;primaryKey"`
+	GoogleOrgUnitID string     `json:"google_org_unit_id" gorm:"uniqueIndex;not null"`
+	Name            string     `json:"name" gorm:"not null"`
+	OrgUnitPath     string     `json:"org_unit_path" gorm:"not null;index"`
+	ParentOrgUnitID *string    `json:"parent_org_unit_id" gorm:"type:uuid"`
+	IsActive        bool       `json:"is_active" gorm:"default:true"`
+	LastSyncedAt    *time.Time `json:"last_synced_at"`
+	CreatedAt       time.Time  `json:"created_at"`
+	UpdatedAt       time.Time  `json:"updated_at"`
 
 	// Associations
-	ParentOrgUnit *WorkspaceOrgUnit   `json:"parent_org_unit,omitempty" gorm:"foreignKey:ParentOrgUnitID"`
-	ChildOrgUnits []WorkspaceOrgUnit  `json:"child_org_units,omitempty" gorm:"foreignKey:ParentOrgUnitID"`
-	Users         []User              `json:"users,omitempty" gorm:"foreignKey:OrgUnitID"`
+	ParentOrgUnit *WorkspaceOrgUnit  `json:"parent_org_unit,omitempty" gorm:"foreignKey:ParentOrgUnitID"`
+	ChildOrgUnits []WorkspaceOrgUnit `json:"child_org_units,omitempty" gorm:"foreignKey:ParentOrgUnitID"`
+	Users         []User             `json:"users,omitempty" gorm:"foreignKey:OrgUnitID"`
 }
 
 // BeforeCreate generates a UUID before creating a new workspace org unit.
@@ -123,50 +123,50 @@ func (wou *WorkspaceOrgUnit) GetDepth() int {
 
 // WorkspaceSyncStatus represents the status of a workspace synchronization operation.
 type WorkspaceSyncStatus struct {
-	ID                 string                 `json:"id" gorm:"type:uuid;primaryKey"`
-	SyncType           WorkspaceSyncType      `json:"sync_type" gorm:"size:20;not null"`
-	Status             WorkspaceSyncStatusEnum `json:"status" gorm:"size:20;not null"`
-	StartedAt          time.Time              `json:"started_at" gorm:"autoCreateTime"`
-	CompletedAt        *time.Time             `json:"completed_at"`
-	LastActivity       time.Time              `json:"last_activity" gorm:"autoUpdateTime"`
-	ErrorMessage       string                 `json:"error_message"`
+	ID           string                  `json:"id" gorm:"type:uuid;primaryKey"`
+	SyncType     WorkspaceSyncType       `json:"sync_type" gorm:"size:20;not null"`
+	Status       WorkspaceSyncStatusEnum `json:"status" gorm:"size:20;not null"`
+	StartedAt    time.Time               `json:"started_at" gorm:"autoCreateTime"`
+	CompletedAt  *time.Time              `json:"completed_at"`
+	LastActivity time.Time               `json:"last_activity" gorm:"autoUpdateTime"`
+	ErrorMessage string                  `json:"error_message"`
 
 	// Progress tracking
-	TotalRecords       int                    `json:"total_records" gorm:"default:0"`
-	ProcessedRecords   int                    `json:"processed_records" gorm:"default:0"`
-	FailedRecords      int                    `json:"failed_records" gorm:"default:0"`
+	TotalRecords     int `json:"total_records" gorm:"default:0"`
+	ProcessedRecords int `json:"processed_records" gorm:"default:0"`
+	FailedRecords    int `json:"failed_records" gorm:"default:0"`
 
 	// Metadata for the sync operation
-	TriggerUser        *string                `json:"trigger_user" gorm:"type:uuid"` // User who initiated the sync
-	SyncDetails        string                 `json:"sync_details"` // JSON metadata about the sync
+	TriggerUser *string `json:"trigger_user" gorm:"type:uuid"` // User who initiated the sync
+	SyncDetails string  `json:"sync_details"`                  // JSON metadata about the sync
 
-	CreatedAt          time.Time              `json:"created_at"`
-	UpdatedAt          time.Time              `json:"updated_at"`
+	CreatedAt time.Time `json:"created_at"`
+	UpdatedAt time.Time `json:"updated_at"`
 
 	// Associations
-	Trigger            *User                  `json:"trigger,omitempty" gorm:"foreignKey:TriggerUser"`
+	Trigger *User `json:"trigger,omitempty" gorm:"foreignKey:TriggerUser"`
 }
 
 // WorkspaceSyncType represents the type of workspace synchronization.
 type WorkspaceSyncType string
 
 const (
-	SyncTypeFullSync     WorkspaceSyncType = "full_sync"     // Complete sync of all workspace data
-	SyncTypeUsersOnly    WorkspaceSyncType = "users_only"    // Sync users only
-	SyncTypeGroupsOnly   WorkspaceSyncType = "groups_only"   // Sync groups only
+	SyncTypeFullSync     WorkspaceSyncType = "full_sync"      // Complete sync of all workspace data
+	SyncTypeUsersOnly    WorkspaceSyncType = "users_only"     // Sync users only
+	SyncTypeGroupsOnly   WorkspaceSyncType = "groups_only"    // Sync groups only
 	SyncTypeOrgUnitsOnly WorkspaceSyncType = "org_units_only" // Sync organizational units only
-	SyncTypeDeltaSync    WorkspaceSyncType = "delta_sync"    // Incremental sync of changes only
+	SyncTypeDeltaSync    WorkspaceSyncType = "delta_sync"     // Incremental sync of changes only
 )
 
 // WorkspaceSyncStatusEnum represents the status of a sync operation.
 type WorkspaceSyncStatusEnum string
 
 const (
-	SyncStatusPending    WorkspaceSyncStatusEnum = "pending"     // Sync is queued
-	SyncStatusRunning    WorkspaceSyncStatusEnum = "running"     // Sync is in progress
-	SyncStatusCompleted  WorkspaceSyncStatusEnum = "completed"   // Sync completed successfully
-	SyncStatusFailed     WorkspaceSyncStatusEnum = "failed"      // Sync failed
-	SyncStatusCancelled  WorkspaceSyncStatusEnum = "cancelled"   // Sync was cancelled
+	SyncStatusPending   WorkspaceSyncStatusEnum = "pending"   // Sync is queued
+	SyncStatusRunning   WorkspaceSyncStatusEnum = "running"   // Sync is in progress
+	SyncStatusCompleted WorkspaceSyncStatusEnum = "completed" // Sync completed successfully
+	SyncStatusFailed    WorkspaceSyncStatusEnum = "failed"    // Sync failed
+	SyncStatusCancelled WorkspaceSyncStatusEnum = "cancelled" // Sync was cancelled
 )
 
 // BeforeCreate generates a UUID before creating a new workspace sync status.

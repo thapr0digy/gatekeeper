@@ -45,14 +45,14 @@ const (
 	AuditActionTerraformGenerate AuditAction = "terraform.generate"
 
 	// Workspace rollback actions
-	AuditActionWorkspaceSnapshotCreated     AuditAction = "workspace.snapshot_created"
-	AuditActionWorkspaceSnapshotCleanup     AuditAction = "workspace.snapshot_cleanup"
-	AuditActionWorkspaceRollbackInitiated   AuditAction = "workspace.rollback_initiated"
-	AuditActionWorkspaceRollbackApproved    AuditAction = "workspace.rollback_approved"
-	AuditActionWorkspaceRollbackExecuted    AuditAction = "workspace.rollback_executed"
-	AuditActionWorkspaceRollbackCompleted   AuditAction = "workspace.rollback_completed"
-	AuditActionWorkspaceRollbackFailed      AuditAction = "workspace.rollback_failed"
-	AuditActionWorkspaceRollbackCancelled   AuditAction = "workspace.rollback_cancelled"
+	AuditActionWorkspaceSnapshotCreated   AuditAction = "workspace.snapshot_created"
+	AuditActionWorkspaceSnapshotCleanup   AuditAction = "workspace.snapshot_cleanup"
+	AuditActionWorkspaceRollbackInitiated AuditAction = "workspace.rollback_initiated"
+	AuditActionWorkspaceRollbackApproved  AuditAction = "workspace.rollback_approved"
+	AuditActionWorkspaceRollbackExecuted  AuditAction = "workspace.rollback_executed"
+	AuditActionWorkspaceRollbackCompleted AuditAction = "workspace.rollback_completed"
+	AuditActionWorkspaceRollbackFailed    AuditAction = "workspace.rollback_failed"
+	AuditActionWorkspaceRollbackCancelled AuditAction = "workspace.rollback_cancelled"
 
 	// Group access actions
 	AuditActionGroupAccessGranted       AuditAction = "group.access_granted"
@@ -77,30 +77,30 @@ const (
 type ResourceType string
 
 const (
-	ResourceTypeUser             ResourceType = "user"
-	ResourceTypeApplication      ResourceType = "application"
-	ResourceTypeRole             ResourceType = "role"
-	ResourceTypeAccessRequest    ResourceType = "access_request"
+	ResourceTypeUser              ResourceType = "user"
+	ResourceTypeApplication       ResourceType = "application"
+	ResourceTypeRole              ResourceType = "role"
+	ResourceTypeAccessRequest     ResourceType = "access_request"
 	ResourceTypeWorkspaceSnapshot ResourceType = "workspace_snapshot"
 	ResourceTypeWorkspaceRollback ResourceType = "workspace_rollback"
-	ResourceTypeSystem           ResourceType = "system"
-	ResourceTypeGroupMembership  ResourceType = "group_membership"
-	ResourceTypeRevocationTask   ResourceType = "revocation_task"
-	ResourceTypeDriftEvent       ResourceType = "drift_event"
+	ResourceTypeSystem            ResourceType = "system"
+	ResourceTypeGroupMembership   ResourceType = "group_membership"
+	ResourceTypeRevocationTask    ResourceType = "revocation_task"
+	ResourceTypeDriftEvent        ResourceType = "drift_event"
 )
 
 // AuditLog represents an audit log entry.
 type AuditLog struct {
-	ID           string          `json:"id" gorm:"type:uuid;primaryKey"`
-	UserID       *string         `json:"user_id" gorm:"type:uuid"`
-	User         *User           `json:"user,omitempty" gorm:"foreignKey:UserID"`
-	Action       AuditAction     `json:"action" gorm:"not null"`
-	ResourceType ResourceType    `json:"resource_type"`
-	ResourceID   *string         `json:"resource_id"`
-	Metadata     JSONText        `json:"metadata" gorm:"type:text"`
-	IPAddress    string          `json:"ip_address"`
-	UserAgent    string          `json:"user_agent"`
-	CreatedAt    time.Time       `json:"created_at" gorm:"autoCreateTime"`
+	ID           string       `json:"id" gorm:"type:uuid;primaryKey"`
+	UserID       *string      `json:"user_id" gorm:"type:uuid"`
+	User         *User        `json:"user,omitempty" gorm:"foreignKey:UserID"`
+	Action       AuditAction  `json:"action" gorm:"not null"`
+	ResourceType ResourceType `json:"resource_type"`
+	ResourceID   *string      `json:"resource_id"`
+	Metadata     JSONText     `json:"metadata" gorm:"type:text"`
+	IPAddress    string       `json:"ip_address"`
+	UserAgent    string       `json:"user_agent"`
+	CreatedAt    time.Time    `json:"created_at" gorm:"autoCreateTime"`
 }
 
 // BeforeCreate generates a UUID and sets defaults before creating a new audit log.

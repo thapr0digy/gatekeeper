@@ -17,12 +17,12 @@ import (
 
 // AccessRequestHandler handles access request HTTP endpoints.
 type AccessRequestHandler struct {
-	requestRepo      repositories.AccessRequestRepository
-	roleRepo         repositories.RoleRepository
-	userRepo         repositories.UserRepository
-	appRepo          repositories.ApplicationRepository
-	auditLogRepo     repositories.AuditLogRepository
-	accessEventSvc   services.AccessEventService
+	requestRepo    repositories.AccessRequestRepository
+	roleRepo       repositories.RoleRepository
+	userRepo       repositories.UserRepository
+	appRepo        repositories.ApplicationRepository
+	auditLogRepo   repositories.AuditLogRepository
+	accessEventSvc services.AccessEventService
 }
 
 // NewAccessRequestHandler creates a new AccessRequestHandler.
@@ -60,9 +60,9 @@ type AccessRequestResponse struct {
 
 // ApplicationSummary provides minimal app info for response.
 type ApplicationSummary struct {
-	ID               string                   `json:"id"`
-	Name             string                   `json:"name"`
-	CriticalityLevel models.CriticalityLevel  `json:"criticality_level"`
+	ID               string                  `json:"id"`
+	Name             string                  `json:"name"`
+	CriticalityLevel models.CriticalityLevel `json:"criticality_level"`
 }
 
 // Create handles POST /api/v1/access-requests.

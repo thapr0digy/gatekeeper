@@ -1,8 +1,8 @@
 package models
 
 import (
-	"testing"
 	"github.com/stretchr/testify/assert"
+	"testing"
 )
 
 func TestApplication_OwnerValidation(t *testing.T) {

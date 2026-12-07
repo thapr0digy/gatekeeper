@@ -15,8 +15,8 @@ import (
 )
 
 var (
-	ErrEventNotFound        = errors.New("revocation event not found")
-	ErrEventNotFailed       = errors.New("event is not in failed state")
+	ErrEventNotFound         = errors.New("revocation event not found")
+	ErrEventNotFailed        = errors.New("event is not in failed state")
 	ErrPublisherNotAvailable = errors.New("NATS publisher not available")
 )
 

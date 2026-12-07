@@ -10,33 +10,33 @@ import (
 
 // WorkspaceRollbackSnapshot represents a state snapshot that can be used for rollback operations.
 type WorkspaceRollbackSnapshot struct {
-	ID                  string                       `json:"id" gorm:"type:uuid;primaryKey"`
-	SyncStatusID        string                       `json:"sync_status_id" gorm:"type:uuid;not null;index"`
-	SnapshotType        WorkspaceSnapshotType        `json:"snapshot_type" gorm:"size:30;not null"`
-	ResourceType        WorkspaceDeltaResourceType   `json:"resource_type" gorm:"size:20;not null"`
-	TriggerType         WorkspaceSnapshotTriggerType `json:"trigger_type" gorm:"size:20;not null"`
+	ID           string                       `json:"id" gorm:"type:uuid;primaryKey"`
+	SyncStatusID string                       `json:"sync_status_id" gorm:"type:uuid;not null;index"`
+	SnapshotType WorkspaceSnapshotType        `json:"snapshot_type" gorm:"size:30;not null"`
+	ResourceType WorkspaceDeltaResourceType   `json:"resource_type" gorm:"size:20;not null"`
+	TriggerType  WorkspaceSnapshotTriggerType `json:"trigger_type" gorm:"size:20;not null"`
 
 	// Snapshot data
-	SnapshotData        string                       `json:"snapshot_data"`              // JSON compressed snapshot of the state
-	DataChecksum        string                       `json:"data_checksum" gorm:"size:64"` // SHA-256 checksum for integrity
-	CompressedSize      int64                        `json:"compressed_size"`            // Size in bytes of compressed data
-	UncompressedSize    int64                        `json:"uncompressed_size"`          // Size in bytes before compression
-	CompressionRatio    float64                      `json:"compression_ratio"`          // Compression efficiency
+	SnapshotData     string  `json:"snapshot_data"`                // JSON compressed snapshot of the state
+	DataChecksum     string  `json:"data_checksum" gorm:"size:64"` // SHA-256 checksum for integrity
+	CompressedSize   int64   `json:"compressed_size"`              // Size in bytes of compressed data
+	UncompressedSize int64   `json:"uncompressed_size"`            // Size in bytes before compression
+	CompressionRatio float64 `json:"compression_ratio"`            // Compression efficiency
 
 	// State metadata
-	RecordCount         int                          `json:"record_count"`               // Number of records in snapshot
-	StateDescription    string                       `json:"state_description"`          // Human readable description
-	DeltaToken          string                       `json:"delta_token"`                // Google sync token at time of snapshot
-	PreviousSnapshotID  *string                      `json:"previous_snapshot_id" gorm:"type:uuid"`       // Link to previous snapshot for chain
+	RecordCount        int     `json:"record_count"`                          // Number of records in snapshot
+	StateDescription   string  `json:"state_description"`                     // Human readable description
+	DeltaToken         string  `json:"delta_token"`                           // Google sync token at time of snapshot
+	PreviousSnapshotID *string `json:"previous_snapshot_id" gorm:"type:uuid"` // Link to previous snapshot for chain
 
 	// Rollback metadata
 	IsRollbackTarget    bool                         `json:"is_rollback_target" gorm:"default:false"` // Whether this can be rolled back to
-	RollbackRequirement WorkspaceRollbackRequirement `json:"rollback_requirement" gorm:"size:20"`      // Requirement level for rollback
+	RollbackRequirement WorkspaceRollbackRequirement `json:"rollback_requirement" gorm:"size:20"`     // Requirement level for rollback
 
 	// Lifecycle tracking
-	CreatedAt           time.Time                    `json:"created_at"`
-	ExpiresAt           *time.Time                   `json:"expires_at"`                 // When snapshot expires and can be cleaned up
-	ArchivedAt          *time.Time                   `json:"archived_at"`                // When snapshot was archived
+	CreatedAt  time.Time  `json:"created_at"`
+	ExpiresAt  *time.Time `json:"expires_at"`  // When snapshot expires and can be cleaned up
+	ArchivedAt *time.Time `json:"archived_at"` // When snapshot was archived
 
 	// Associations
 	SyncStatus          WorkspaceSyncStatus          `json:"sync_status" gorm:"foreignKey:SyncStatusID"`
@@ -49,35 +49,35 @@ type WorkspaceRollbackSnapshot struct {
 type WorkspaceSnapshotType string
 
 const (
-	SnapshotTypePreSync         WorkspaceSnapshotType = "pre_sync"         // Before sync operation
-	SnapshotTypePostSync        WorkspaceSnapshotType = "post_sync"        // After successful sync
-	SnapshotTypeConflictState   WorkspaceSnapshotType = "conflict_state"   // When conflicts detected
-	SnapshotTypeManual          WorkspaceSnapshotType = "manual"           // Manually triggered
-	SnapshotTypeMilestone       WorkspaceSnapshotType = "milestone"        // Important milestones
-	SnapshotTypeScheduled       WorkspaceSnapshotType = "scheduled"        // Scheduled automatic snapshots
-	SnapshotTypeRecovery        WorkspaceSnapshotType = "recovery"         // Recovery point before risky operations
+	SnapshotTypePreSync       WorkspaceSnapshotType = "pre_sync"       // Before sync operation
+	SnapshotTypePostSync      WorkspaceSnapshotType = "post_sync"      // After successful sync
+	SnapshotTypeConflictState WorkspaceSnapshotType = "conflict_state" // When conflicts detected
+	SnapshotTypeManual        WorkspaceSnapshotType = "manual"         // Manually triggered
+	SnapshotTypeMilestone     WorkspaceSnapshotType = "milestone"      // Important milestones
+	SnapshotTypeScheduled     WorkspaceSnapshotType = "scheduled"      // Scheduled automatic snapshots
+	SnapshotTypeRecovery      WorkspaceSnapshotType = "recovery"       // Recovery point before risky operations
 )
 
 // WorkspaceSnapshotTriggerType represents what triggered the snapshot.
 type WorkspaceSnapshotTriggerType string
 
 const (
-	SnapshotTriggerAutomatic   WorkspaceSnapshotTriggerType = "automatic"   // Automatically triggered by system
-	SnapshotTriggerManual      WorkspaceSnapshotTriggerType = "manual"      // Manually triggered by user
-	SnapshotTriggerScheduled   WorkspaceSnapshotTriggerType = "scheduled"   // Triggered by schedule
-	SnapshotTriggerConflict    WorkspaceSnapshotTriggerType = "conflict"    // Triggered by conflict detection
-	SnapshotTriggerError       WorkspaceSnapshotTriggerType = "error"       // Triggered by error condition
-	SnapshotTriggerMilestone   WorkspaceSnapshotTriggerType = "milestone"   // Triggered at milestone
+	SnapshotTriggerAutomatic WorkspaceSnapshotTriggerType = "automatic" // Automatically triggered by system
+	SnapshotTriggerManual    WorkspaceSnapshotTriggerType = "manual"    // Manually triggered by user
+	SnapshotTriggerScheduled WorkspaceSnapshotTriggerType = "scheduled" // Triggered by schedule
+	SnapshotTriggerConflict  WorkspaceSnapshotTriggerType = "conflict"  // Triggered by conflict detection
+	SnapshotTriggerError     WorkspaceSnapshotTriggerType = "error"     // Triggered by error condition
+	SnapshotTriggerMilestone WorkspaceSnapshotTriggerType = "milestone" // Triggered at milestone
 )
 
 // WorkspaceRollbackRequirement represents the level of authorization required for rollback.
 type WorkspaceRollbackRequirement string
 
 const (
-	RollbackRequirementNone     WorkspaceRollbackRequirement = "none"      // No special requirements
-	RollbackRequirementApproval WorkspaceRollbackRequirement = "approval"  // Requires approval
-	RollbackRequirementAdmin    WorkspaceRollbackRequirement = "admin"     // Requires admin privileges
-	RollbackRequirementCritical WorkspaceRollbackRequirement = "critical"  // Requires critical approval workflow
+	RollbackRequirementNone     WorkspaceRollbackRequirement = "none"     // No special requirements
+	RollbackRequirementApproval WorkspaceRollbackRequirement = "approval" // Requires approval
+	RollbackRequirementAdmin    WorkspaceRollbackRequirement = "admin"    // Requires admin privileges
+	RollbackRequirementCritical WorkspaceRollbackRequirement = "critical" // Requires critical approval workflow
 )
 
 // BeforeCreate generates a UUID before creating a new workspace rollback snapshot.
@@ -131,95 +131,95 @@ func (wrs *WorkspaceRollbackSnapshot) MarkArchived() {
 
 // WorkspaceRollbackOperation represents a rollback operation.
 type WorkspaceRollbackOperation struct {
-	ID                    string                           `json:"id" gorm:"type:uuid;primaryKey"`
-	TargetSnapshotID      string                           `json:"target_snapshot_id" gorm:"type:uuid;not null;index"`
-	InitiatedBy           string                           `json:"initiated_by" gorm:"type:uuid;not null;index"`
-	ApprovedBy            *string                          `json:"approved_by" gorm:"type:uuid"`
-	OperationStatus       WorkspaceRollbackOperationStatus `json:"operation_status" gorm:"size:20;not null"`
-	OperationType         WorkspaceRollbackOperationType   `json:"operation_type" gorm:"size:30;not null"`
+	ID               string                           `json:"id" gorm:"type:uuid;primaryKey"`
+	TargetSnapshotID string                           `json:"target_snapshot_id" gorm:"type:uuid;not null;index"`
+	InitiatedBy      string                           `json:"initiated_by" gorm:"type:uuid;not null;index"`
+	ApprovedBy       *string                          `json:"approved_by" gorm:"type:uuid"`
+	OperationStatus  WorkspaceRollbackOperationStatus `json:"operation_status" gorm:"size:20;not null"`
+	OperationType    WorkspaceRollbackOperationType   `json:"operation_type" gorm:"size:30;not null"`
 
 	// Operation details
-	RollbackStrategy      WorkspaceRollbackStrategy        `json:"rollback_strategy" gorm:"size:30;not null"`
-	ResourcesAffected     []string                         `json:"resources_affected" gorm:"type:text[]"`      // Array of resource IDs
-	ConflictResolution    WorkspaceConflictResolutionStrategy `json:"conflict_resolution" gorm:"size:30"`     // How to handle conflicts during rollback
-	DryRun               bool                              `json:"dry_run" gorm:"default:false"`               // Whether this is a test run
-	ForceRollback        bool                              `json:"force_rollback" gorm:"default:false"`        // Whether to ignore safety checks
+	RollbackStrategy   WorkspaceRollbackStrategy           `json:"rollback_strategy" gorm:"size:30;not null"`
+	ResourcesAffected  []string                            `json:"resources_affected" gorm:"type:text[]"` // Array of resource IDs
+	ConflictResolution WorkspaceConflictResolutionStrategy `json:"conflict_resolution" gorm:"size:30"`    // How to handle conflicts during rollback
+	DryRun             bool                                `json:"dry_run" gorm:"default:false"`          // Whether this is a test run
+	ForceRollback      bool                                `json:"force_rollback" gorm:"default:false"`   // Whether to ignore safety checks
 
 	// Progress tracking
-	TotalSteps           int                               `json:"total_steps" gorm:"default:0"`               // Total rollback steps
-	CompletedSteps       int                               `json:"completed_steps" gorm:"default:0"`           // Completed steps
-	FailedSteps          int                               `json:"failed_steps" gorm:"default:0"`              // Failed steps
-	ProgressPercentage   float64                           `json:"progress_percentage" gorm:"default:0"`       // Overall progress
-	EstimatedDuration    time.Duration                     `json:"estimated_duration"`                         // Estimated time to complete
-	ActualDuration       time.Duration                     `json:"actual_duration"`                            // Actual time taken
+	TotalSteps         int           `json:"total_steps" gorm:"default:0"`         // Total rollback steps
+	CompletedSteps     int           `json:"completed_steps" gorm:"default:0"`     // Completed steps
+	FailedSteps        int           `json:"failed_steps" gorm:"default:0"`        // Failed steps
+	ProgressPercentage float64       `json:"progress_percentage" gorm:"default:0"` // Overall progress
+	EstimatedDuration  time.Duration `json:"estimated_duration"`                   // Estimated time to complete
+	ActualDuration     time.Duration `json:"actual_duration"`                      // Actual time taken
 
 	// Error tracking
-	ErrorCount           int                               `json:"error_count" gorm:"default:0"`               // Number of errors encountered
-	LastError            string                            `json:"last_error"`                                  // Last error message
-	ErrorDetails         string                            `json:"error_details"`                              // Detailed error information (JSON)
+	ErrorCount   int    `json:"error_count" gorm:"default:0"` // Number of errors encountered
+	LastError    string `json:"last_error"`                   // Last error message
+	ErrorDetails string `json:"error_details"`                // Detailed error information (JSON)
 
 	// Rollback results
-	ResultSummary        string                            `json:"result_summary"`                             // Summary of rollback results
-	DataChanges          string                            `json:"data_changes"`                               // JSON record of what was changed
-	ConflictsDetected    int                               `json:"conflicts_detected" gorm:"default:0"`       // Number of conflicts during rollback
-	ConflictsResolved    int                               `json:"conflicts_resolved" gorm:"default:0"`       // Number of conflicts resolved
+	ResultSummary     string `json:"result_summary"`                      // Summary of rollback results
+	DataChanges       string `json:"data_changes"`                        // JSON record of what was changed
+	ConflictsDetected int    `json:"conflicts_detected" gorm:"default:0"` // Number of conflicts during rollback
+	ConflictsResolved int    `json:"conflicts_resolved" gorm:"default:0"` // Number of conflicts resolved
 
 	// Validation and safety
-	PreRollbackChecksum  string                            `json:"pre_rollback_checksum"`                      // Checksum before rollback
-	PostRollbackChecksum string                            `json:"post_rollback_checksum"`                     // Checksum after rollback
-	ValidationPassed     bool                              `json:"validation_passed" gorm:"default:false"`    // Whether post-rollback validation passed
-	SafetyChecksPassed   bool                              `json:"safety_checks_passed" gorm:"default:false"` // Whether safety checks passed
+	PreRollbackChecksum  string `json:"pre_rollback_checksum"`                     // Checksum before rollback
+	PostRollbackChecksum string `json:"post_rollback_checksum"`                    // Checksum after rollback
+	ValidationPassed     bool   `json:"validation_passed" gorm:"default:false"`    // Whether post-rollback validation passed
+	SafetyChecksPassed   bool   `json:"safety_checks_passed" gorm:"default:false"` // Whether safety checks passed
 
 	// Timing
-	InitiatedAt          time.Time                         `json:"initiated_at" gorm:"autoCreateTime"`
-	ApprovedAt           *time.Time                        `json:"approved_at"`
-	StartedAt            *time.Time                        `json:"started_at"`
-	CompletedAt          *time.Time                        `json:"completed_at"`
-	UpdatedAt            time.Time                         `json:"updated_at"`
+	InitiatedAt time.Time  `json:"initiated_at" gorm:"autoCreateTime"`
+	ApprovedAt  *time.Time `json:"approved_at"`
+	StartedAt   *time.Time `json:"started_at"`
+	CompletedAt *time.Time `json:"completed_at"`
+	UpdatedAt   time.Time  `json:"updated_at"`
 
 	// Associations
-	TargetSnapshot       WorkspaceRollbackSnapshot         `json:"target_snapshot" gorm:"foreignKey:TargetSnapshotID"`
-	Initiator            User                             `json:"initiator" gorm:"foreignKey:InitiatedBy"`
-	Approver             *User                            `json:"approver,omitempty" gorm:"foreignKey:ApprovedBy"`
-	ValidationResults    []WorkspaceRollbackValidation     `json:"validation_results,omitempty" gorm:"foreignKey:RollbackOperationID"`
-	AuditTrail          []WorkspaceRollbackAuditEntry     `json:"audit_trail,omitempty" gorm:"foreignKey:RollbackOperationID"`
+	TargetSnapshot    WorkspaceRollbackSnapshot     `json:"target_snapshot" gorm:"foreignKey:TargetSnapshotID"`
+	Initiator         User                          `json:"initiator" gorm:"foreignKey:InitiatedBy"`
+	Approver          *User                         `json:"approver,omitempty" gorm:"foreignKey:ApprovedBy"`
+	ValidationResults []WorkspaceRollbackValidation `json:"validation_results,omitempty" gorm:"foreignKey:RollbackOperationID"`
+	AuditTrail        []WorkspaceRollbackAuditEntry `json:"audit_trail,omitempty" gorm:"foreignKey:RollbackOperationID"`
 }
 
 // WorkspaceRollbackOperationStatus represents the status of a rollback operation.
 type WorkspaceRollbackOperationStatus string
 
 const (
-	RollbackStatusPending     WorkspaceRollbackOperationStatus = "pending"      // Awaiting approval
-	RollbackStatusApproved    WorkspaceRollbackOperationStatus = "approved"     // Approved, ready to execute
-	RollbackStatusInProgress  WorkspaceRollbackOperationStatus = "in_progress"  // Currently executing
-	RollbackStatusCompleted   WorkspaceRollbackOperationStatus = "completed"    // Successfully completed
-	RollbackStatusFailed      WorkspaceRollbackOperationStatus = "failed"       // Failed to complete
-	RollbackStatusCancelled   WorkspaceRollbackOperationStatus = "cancelled"    // Cancelled before execution
-	RollbackStatusPaused      WorkspaceRollbackOperationStatus = "paused"       // Paused for manual intervention
-	RollbackStatusValidating  WorkspaceRollbackOperationStatus = "validating"   // Running post-rollback validation
+	RollbackStatusPending    WorkspaceRollbackOperationStatus = "pending"     // Awaiting approval
+	RollbackStatusApproved   WorkspaceRollbackOperationStatus = "approved"    // Approved, ready to execute
+	RollbackStatusInProgress WorkspaceRollbackOperationStatus = "in_progress" // Currently executing
+	RollbackStatusCompleted  WorkspaceRollbackOperationStatus = "completed"   // Successfully completed
+	RollbackStatusFailed     WorkspaceRollbackOperationStatus = "failed"      // Failed to complete
+	RollbackStatusCancelled  WorkspaceRollbackOperationStatus = "cancelled"   // Cancelled before execution
+	RollbackStatusPaused     WorkspaceRollbackOperationStatus = "paused"      // Paused for manual intervention
+	RollbackStatusValidating WorkspaceRollbackOperationStatus = "validating"  // Running post-rollback validation
 )
 
 // WorkspaceRollbackOperationType represents the type of rollback operation.
 type WorkspaceRollbackOperationType string
 
 const (
-	RollbackTypeComplete    WorkspaceRollbackOperationType = "complete"      // Complete rollback to snapshot
-	RollbackTypePartial     WorkspaceRollbackOperationType = "partial"       // Partial rollback of specific resources
-	RollbackTypeIncremental WorkspaceRollbackOperationType = "incremental"   // Incremental rollback steps
-	RollbackTypeTransaction WorkspaceRollbackOperationType = "transaction"   // Transaction-level rollback
-	RollbackTypeConflict    WorkspaceRollbackOperationType = "conflict"      // Rollback to resolve conflicts
-	RollbackTypeEmergency   WorkspaceRollbackOperationType = "emergency"     // Emergency rollback
+	RollbackTypeComplete    WorkspaceRollbackOperationType = "complete"    // Complete rollback to snapshot
+	RollbackTypePartial     WorkspaceRollbackOperationType = "partial"     // Partial rollback of specific resources
+	RollbackTypeIncremental WorkspaceRollbackOperationType = "incremental" // Incremental rollback steps
+	RollbackTypeTransaction WorkspaceRollbackOperationType = "transaction" // Transaction-level rollback
+	RollbackTypeConflict    WorkspaceRollbackOperationType = "conflict"    // Rollback to resolve conflicts
+	RollbackTypeEmergency   WorkspaceRollbackOperationType = "emergency"   // Emergency rollback
 )
 
 // WorkspaceRollbackStrategy represents the strategy for performing rollback.
 type WorkspaceRollbackStrategy string
 
 const (
-	RollbackStrategyReplace      WorkspaceRollbackStrategy = "replace"       // Replace current data with snapshot
-	RollbackStrategyMerge        WorkspaceRollbackStrategy = "merge"         // Merge snapshot data with current
-	RollbackStrategyIncremental  WorkspaceRollbackStrategy = "incremental"   // Apply incremental changes
-	RollbackStrategyTransaction  WorkspaceRollbackStrategy = "transaction"   // Use database transactions
-	RollbackStrategyCompensating WorkspaceRollbackStrategy = "compensating"  // Apply compensating actions
+	RollbackStrategyReplace      WorkspaceRollbackStrategy = "replace"      // Replace current data with snapshot
+	RollbackStrategyMerge        WorkspaceRollbackStrategy = "merge"        // Merge snapshot data with current
+	RollbackStrategyIncremental  WorkspaceRollbackStrategy = "incremental"  // Apply incremental changes
+	RollbackStrategyTransaction  WorkspaceRollbackStrategy = "transaction"  // Use database transactions
+	RollbackStrategyCompensating WorkspaceRollbackStrategy = "compensating" // Apply compensating actions
 )
 
 // BeforeCreate generates a UUID before creating a new workspace rollback operation.
@@ -324,51 +324,51 @@ func (wro *WorkspaceRollbackOperation) GetSuccessRate() float64 {
 
 // WorkspaceRollbackValidation represents validation results for rollback operations.
 type WorkspaceRollbackValidation struct {
-	ID                   string                            `json:"id" gorm:"type:uuid;primaryKey"`
-	RollbackOperationID  string                            `json:"rollback_operation_id" gorm:"type:uuid;not null;index"`
-	ValidationType       WorkspaceRollbackValidationType   `json:"validation_type" gorm:"size:30;not null"`
-	ValidationStatus     WorkspaceRollbackValidationStatus `json:"validation_status" gorm:"size:20;not null"`
+	ID                  string                            `json:"id" gorm:"type:uuid;primaryKey"`
+	RollbackOperationID string                            `json:"rollback_operation_id" gorm:"type:uuid;not null;index"`
+	ValidationType      WorkspaceRollbackValidationType   `json:"validation_type" gorm:"size:30;not null"`
+	ValidationStatus    WorkspaceRollbackValidationStatus `json:"validation_status" gorm:"size:20;not null"`
 
 	// Validation details
-	CheckName            string                            `json:"check_name" gorm:"not null"`
-	CheckDescription     string                            `json:"check_description"`
-	ExpectedValue        string                            `json:"expected_value"`
-	ActualValue          string                            `json:"actual_value"`
-	ValidationResult     bool                              `json:"validation_result"`
-	ErrorMessage         string                            `json:"error_message"`
+	CheckName        string `json:"check_name" gorm:"not null"`
+	CheckDescription string `json:"check_description"`
+	ExpectedValue    string `json:"expected_value"`
+	ActualValue      string `json:"actual_value"`
+	ValidationResult bool   `json:"validation_result"`
+	ErrorMessage     string `json:"error_message"`
 
 	// Timing
-	StartedAt            time.Time                         `json:"started_at" gorm:"autoCreateTime"`
-	CompletedAt          *time.Time                        `json:"completed_at"`
-	Duration             time.Duration                     `json:"duration"`
+	StartedAt   time.Time     `json:"started_at" gorm:"autoCreateTime"`
+	CompletedAt *time.Time    `json:"completed_at"`
+	Duration    time.Duration `json:"duration"`
 
 	// Associations
-	RollbackOperation    WorkspaceRollbackOperation        `json:"rollback_operation" gorm:"foreignKey:RollbackOperationID"`
+	RollbackOperation WorkspaceRollbackOperation `json:"rollback_operation" gorm:"foreignKey:RollbackOperationID"`
 }
 
 // WorkspaceRollbackValidationType represents the type of validation.
 type WorkspaceRollbackValidationType string
 
 const (
-	ValidationTypeIntegrity    WorkspaceRollbackValidationType = "integrity"     // Data integrity checks
-	ValidationTypeChecksum     WorkspaceRollbackValidationType = "checksum"      // Checksum validation
-	ValidationTypeConsistency  WorkspaceRollbackValidationType = "consistency"   // Data consistency checks
-	ValidationTypeConstraints  WorkspaceRollbackValidationType = "constraints"   // Database constraint validation
-	ValidationTypeReferences   WorkspaceRollbackValidationType = "references"    // Reference integrity
-	ValidationTypeBusiness     WorkspaceRollbackValidationType = "business"      // Business rule validation
-	ValidationTypePerformance  WorkspaceRollbackValidationType = "performance"   // Performance impact validation
+	ValidationTypeIntegrity   WorkspaceRollbackValidationType = "integrity"   // Data integrity checks
+	ValidationTypeChecksum    WorkspaceRollbackValidationType = "checksum"    // Checksum validation
+	ValidationTypeConsistency WorkspaceRollbackValidationType = "consistency" // Data consistency checks
+	ValidationTypeConstraints WorkspaceRollbackValidationType = "constraints" // Database constraint validation
+	ValidationTypeReferences  WorkspaceRollbackValidationType = "references"  // Reference integrity
+	ValidationTypeBusiness    WorkspaceRollbackValidationType = "business"    // Business rule validation
+	ValidationTypePerformance WorkspaceRollbackValidationType = "performance" // Performance impact validation
 )
 
 // WorkspaceRollbackValidationStatus represents the status of validation.
 type WorkspaceRollbackValidationStatus string
 
 const (
-	ValidationStatusPending    WorkspaceRollbackValidationStatus = "pending"     // Waiting to start
-	ValidationStatusRunning    WorkspaceRollbackValidationStatus = "running"     // Currently running
-	ValidationStatusPassed     WorkspaceRollbackValidationStatus = "passed"      // Validation passed
-	ValidationStatusFailed     WorkspaceRollbackValidationStatus = "failed"      // Validation failed
-	ValidationStatusSkipped    WorkspaceRollbackValidationStatus = "skipped"     // Validation skipped
-	ValidationStatusError      WorkspaceRollbackValidationStatus = "error"       // Error during validation
+	ValidationStatusPending WorkspaceRollbackValidationStatus = "pending" // Waiting to start
+	ValidationStatusRunning WorkspaceRollbackValidationStatus = "running" // Currently running
+	ValidationStatusPassed  WorkspaceRollbackValidationStatus = "passed"  // Validation passed
+	ValidationStatusFailed  WorkspaceRollbackValidationStatus = "failed"  // Validation failed
+	ValidationStatusSkipped WorkspaceRollbackValidationStatus = "skipped" // Validation skipped
+	ValidationStatusError   WorkspaceRollbackValidationStatus = "error"   // Error during validation
 )
 
 // BeforeCreate generates a UUID before creating a new workspace rollback validation.
@@ -395,63 +395,63 @@ func (wrv *WorkspaceRollbackValidation) MarkCompleted(result bool, message strin
 
 // WorkspaceRollbackAuditEntry represents detailed audit trail for rollback operations.
 type WorkspaceRollbackAuditEntry struct {
-	ID                   string                         `json:"id" gorm:"type:uuid;primaryKey"`
-	RollbackOperationID  string                         `json:"rollback_operation_id" gorm:"type:uuid;not null;index"`
-	AuditAction          WorkspaceRollbackAuditAction   `json:"audit_action" gorm:"size:30;not null"`
-	ResourceType         WorkspaceDeltaResourceType     `json:"resource_type" gorm:"size:20"`
-	ResourceID           string                         `json:"resource_id"`
+	ID                  string                       `json:"id" gorm:"type:uuid;primaryKey"`
+	RollbackOperationID string                       `json:"rollback_operation_id" gorm:"type:uuid;not null;index"`
+	AuditAction         WorkspaceRollbackAuditAction `json:"audit_action" gorm:"size:30;not null"`
+	ResourceType        WorkspaceDeltaResourceType   `json:"resource_type" gorm:"size:20"`
+	ResourceID          string                       `json:"resource_id"`
 
 	// Change tracking
-	ChangeType           WorkspaceDeltaChangeType       `json:"change_type" gorm:"size:20"`
-	PreviousState        string                         `json:"previous_state"`           // JSON snapshot of previous state
-	NewState             string                         `json:"new_state"`                // JSON snapshot of new state
-	ChangeMetadata       string                         `json:"change_metadata"`          // JSON additional metadata
+	ChangeType     WorkspaceDeltaChangeType `json:"change_type" gorm:"size:20"`
+	PreviousState  string                   `json:"previous_state"`  // JSON snapshot of previous state
+	NewState       string                   `json:"new_state"`       // JSON snapshot of new state
+	ChangeMetadata string                   `json:"change_metadata"` // JSON additional metadata
 
 	// Context
-	StepNumber           int                            `json:"step_number"`              // Step in rollback process
-	StepDescription      string                         `json:"step_description"`         // Description of this step
-	PerformedBy          *string                        `json:"performed_by" gorm:"type:uuid"`             // Who performed this action
-	AutomatedAction      bool                           `json:"automated_action" gorm:"default:true"` // Whether action was automated
+	StepNumber      int     `json:"step_number"`                          // Step in rollback process
+	StepDescription string  `json:"step_description"`                     // Description of this step
+	PerformedBy     *string `json:"performed_by" gorm:"type:uuid"`        // Who performed this action
+	AutomatedAction bool    `json:"automated_action" gorm:"default:true"` // Whether action was automated
 
 	// Result tracking
-	ActionResult         WorkspaceRollbackActionResult  `json:"action_result" gorm:"size:20;not null"`
-	ErrorMessage         string                         `json:"error_message"`
-	RetryCount           int                            `json:"retry_count" gorm:"default:0"`
+	ActionResult WorkspaceRollbackActionResult `json:"action_result" gorm:"size:20;not null"`
+	ErrorMessage string                        `json:"error_message"`
+	RetryCount   int                           `json:"retry_count" gorm:"default:0"`
 
 	// Timing
-	Timestamp            time.Time                      `json:"timestamp" gorm:"autoCreateTime"`
-	Duration             time.Duration                  `json:"duration"`
+	Timestamp time.Time     `json:"timestamp" gorm:"autoCreateTime"`
+	Duration  time.Duration `json:"duration"`
 
 	// Associations
-	RollbackOperation    WorkspaceRollbackOperation     `json:"rollback_operation" gorm:"foreignKey:RollbackOperationID"`
-	PerformedByUser      *User                         `json:"performed_by_user,omitempty" gorm:"foreignKey:PerformedBy"`
+	RollbackOperation WorkspaceRollbackOperation `json:"rollback_operation" gorm:"foreignKey:RollbackOperationID"`
+	PerformedByUser   *User                      `json:"performed_by_user,omitempty" gorm:"foreignKey:PerformedBy"`
 }
 
 // WorkspaceRollbackAuditAction represents the type of audit action.
 type WorkspaceRollbackAuditAction string
 
 const (
-	AuditActionRollbackInitiated    WorkspaceRollbackAuditAction = "rollback_initiated"     // Rollback operation started
-	AuditActionSnapshotCreated      WorkspaceRollbackAuditAction = "snapshot_created"       // Snapshot created
-	AuditActionDataRestored         WorkspaceRollbackAuditAction = "data_restored"          // Data restored from snapshot
-	AuditActionConflictResolved     WorkspaceRollbackAuditAction = "conflict_resolved"      // Conflict resolved during rollback
-	AuditActionValidationPerformed  WorkspaceRollbackAuditAction = "validation_performed"   // Validation check performed
-	AuditActionRollbackCompleted    WorkspaceRollbackAuditAction = "rollback_completed"     // Rollback operation completed
-	AuditActionRollbackFailed       WorkspaceRollbackAuditAction = "rollback_failed"        // Rollback operation failed
-	AuditActionManualIntervention   WorkspaceRollbackAuditAction = "manual_intervention"    // Manual intervention required
-	AuditActionApprovalGranted      WorkspaceRollbackAuditAction = "approval_granted"       // Approval granted
-	AuditActionOperationCancelled   WorkspaceRollbackAuditAction = "operation_cancelled"    // Operation cancelled
+	AuditActionRollbackInitiated   WorkspaceRollbackAuditAction = "rollback_initiated"   // Rollback operation started
+	AuditActionSnapshotCreated     WorkspaceRollbackAuditAction = "snapshot_created"     // Snapshot created
+	AuditActionDataRestored        WorkspaceRollbackAuditAction = "data_restored"        // Data restored from snapshot
+	AuditActionConflictResolved    WorkspaceRollbackAuditAction = "conflict_resolved"    // Conflict resolved during rollback
+	AuditActionValidationPerformed WorkspaceRollbackAuditAction = "validation_performed" // Validation check performed
+	AuditActionRollbackCompleted   WorkspaceRollbackAuditAction = "rollback_completed"   // Rollback operation completed
+	AuditActionRollbackFailed      WorkspaceRollbackAuditAction = "rollback_failed"      // Rollback operation failed
+	AuditActionManualIntervention  WorkspaceRollbackAuditAction = "manual_intervention"  // Manual intervention required
+	AuditActionApprovalGranted     WorkspaceRollbackAuditAction = "approval_granted"     // Approval granted
+	AuditActionOperationCancelled  WorkspaceRollbackAuditAction = "operation_cancelled"  // Operation cancelled
 )
 
 // WorkspaceRollbackActionResult represents the result of a rollback action.
 type WorkspaceRollbackActionResult string
 
 const (
-	ActionResultSuccess   WorkspaceRollbackActionResult = "success"    // Action completed successfully
-	ActionResultFailed    WorkspaceRollbackActionResult = "failed"     // Action failed
-	ActionResultSkipped   WorkspaceRollbackActionResult = "skipped"    // Action was skipped
-	ActionResultPending   WorkspaceRollbackActionResult = "pending"    // Action is pending
-	ActionResultRetrying  WorkspaceRollbackActionResult = "retrying"   // Action is being retried
+	ActionResultSuccess  WorkspaceRollbackActionResult = "success"  // Action completed successfully
+	ActionResultFailed   WorkspaceRollbackActionResult = "failed"   // Action failed
+	ActionResultSkipped  WorkspaceRollbackActionResult = "skipped"  // Action was skipped
+	ActionResultPending  WorkspaceRollbackActionResult = "pending"  // Action is pending
+	ActionResultRetrying WorkspaceRollbackActionResult = "retrying" // Action is being retried
 )
 
 // BeforeCreate generates a UUID before creating a new workspace rollback audit entry.

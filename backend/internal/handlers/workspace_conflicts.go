@@ -15,10 +15,10 @@ import (
 
 // WorkspaceConflictHandler handles workspace conflict-related HTTP requests.
 type WorkspaceConflictHandler struct {
-	conflictRepo         repositories.WorkspaceConflictRepository
-	ruleRepo             repositories.WorkspaceConflictRuleRepository
-	notificationRepo     repositories.WorkspaceConflictNotificationRepository
-	resolutionService    *services.WorkspaceConflictResolutionService
+	conflictRepo      repositories.WorkspaceConflictRepository
+	ruleRepo          repositories.WorkspaceConflictRuleRepository
+	notificationRepo  repositories.WorkspaceConflictNotificationRepository
+	resolutionService *services.WorkspaceConflictResolutionService
 }
 
 // NewWorkspaceConflictHandler creates a new WorkspaceConflictHandler.
@@ -157,12 +157,12 @@ func (h *WorkspaceConflictHandler) DetectConflicts(w http.ResponseWriter, r *htt
 
 	// Parse detection request
 	var detectRequest struct {
-		SyncStatusID     string                               `json:"sync_status_id"`
-		ResourceType     models.WorkspaceDeltaResourceType    `json:"resource_type"`
-		CheckHierarchy   bool                                 `json:"check_hierarchy"`
-		CheckDuplicates  bool                                 `json:"check_duplicates"`
-		CheckConstraints bool                                 `json:"check_constraints"`
-		MaxConflicts     int                                  `json:"max_conflicts"`
+		SyncStatusID     string                            `json:"sync_status_id"`
+		ResourceType     models.WorkspaceDeltaResourceType `json:"resource_type"`
+		CheckHierarchy   bool                              `json:"check_hierarchy"`
+		CheckDuplicates  bool                              `json:"check_duplicates"`
+		CheckConstraints bool                              `json:"check_constraints"`
+		MaxConflicts     int                               `json:"max_conflicts"`
 	}
 
 	if err := json.NewDecoder(r.Body).Decode(&detectRequest); err != nil {
@@ -214,12 +214,12 @@ func (h *WorkspaceConflictHandler) ResolveConflicts(w http.ResponseWriter, r *ht
 
 	// Parse resolution request
 	var resolveRequest struct {
-		ConflictIDs      []string                                          `json:"conflict_ids"`
-		Strategy         models.WorkspaceConflictResolutionStrategy        `json:"strategy"`
-		AutoResolve      bool                                              `json:"auto_resolve"`
-		ResolutionData   map[string]interface{}                            `json:"resolution_data"`
-		NotifyOnFailure  bool                                              `json:"notify_on_failure"`
-		MaxRetries       int                                               `json:"max_retries"`
+		ConflictIDs     []string                                   `json:"conflict_ids"`
+		Strategy        models.WorkspaceConflictResolutionStrategy `json:"strategy"`
+		AutoResolve     bool                                       `json:"auto_resolve"`
+		ResolutionData  map[string]interface{}                     `json:"resolution_data"`
+		NotifyOnFailure bool                                       `json:"notify_on_failure"`
+		MaxRetries      int                                        `json:"max_retries"`
 	}
 
 	if err := json.NewDecoder(r.Body).Decode(&resolveRequest); err != nil {
@@ -262,12 +262,12 @@ func (h *WorkspaceConflictHandler) ResolveConflicts(w http.ResponseWriter, r *ht
 	}
 
 	response.Success(w, map[string]interface{}{
-		"message":            "conflict resolution completed",
-		"total_conflicts":    len(resolveRequest.ConflictIDs),
+		"message":                "conflict resolution completed",
+		"total_conflicts":        len(resolveRequest.ConflictIDs),
 		"successful_resolutions": successCount,
-		"failed_resolutions": len(resolveRequest.ConflictIDs) - successCount,
-		"results":           results,
-		"resolved_by":       userID,
+		"failed_resolutions":     len(resolveRequest.ConflictIDs) - successCount,
+		"results":                results,
+		"resolved_by":            userID,
 	})
 }
 
@@ -307,9 +307,9 @@ func (h *WorkspaceConflictHandler) EscalateConflict(w http.ResponseWriter, r *ht
 	}
 
 	response.Success(w, map[string]interface{}{
-		"message":     "conflict escalated successfully",
-		"conflict_id": conflictID,
-		"reason":      escalateRequest.Reason,
+		"message":      "conflict escalated successfully",
+		"conflict_id":  conflictID,
+		"reason":       escalateRequest.Reason,
 		"escalated_by": userID,
 	})
 }
@@ -329,12 +329,12 @@ func (h *WorkspaceConflictHandler) ProcessAutomaticResolution(w http.ResponseWri
 	}
 
 	response.Success(w, map[string]interface{}{
-		"message":             "automatic conflict resolution completed",
-		"total_conflicts":     result.TotalConflicts,
-		"resolved_conflicts":  result.ResolvedConflicts,
-		"failed_conflicts":    result.FailedConflicts,
-		"duration_seconds":    result.Duration.Seconds(),
-		"triggered_by":        userID,
+		"message":            "automatic conflict resolution completed",
+		"total_conflicts":    result.TotalConflicts,
+		"resolved_conflicts": result.ResolvedConflicts,
+		"failed_conflicts":   result.FailedConflicts,
+		"duration_seconds":   result.Duration.Seconds(),
+		"triggered_by":       userID,
 	})
 }
 
@@ -353,12 +353,12 @@ func (h *WorkspaceConflictHandler) RetryFailedConflicts(w http.ResponseWriter, r
 	}
 
 	response.Success(w, map[string]interface{}{
-		"message":             "conflict retry completed",
-		"total_conflicts":     result.TotalConflicts,
-		"resolved_conflicts":  result.ResolvedConflicts,
-		"failed_conflicts":    result.FailedConflicts,
-		"duration_seconds":    result.Duration.Seconds(),
-		"triggered_by":        userID,
+		"message":            "conflict retry completed",
+		"total_conflicts":    result.TotalConflicts,
+		"resolved_conflicts": result.ResolvedConflicts,
+		"failed_conflicts":   result.FailedConflicts,
+		"duration_seconds":   result.Duration.Seconds(),
+		"triggered_by":       userID,
 	})
 }
 
@@ -456,14 +456,14 @@ func (h *WorkspaceConflictHandler) CreateConflictRule(w http.ResponseWriter, r *
 
 	// Parse rule creation request
 	var ruleRequest struct {
-		Name        string                                          `json:"name"`
-		Description string                                          `json:"description"`
-		ResourceType models.WorkspaceDeltaResourceType             `json:"resource_type"`
-		ConflictType models.WorkspaceConflictType                  `json:"conflict_type"`
-		Strategy    models.WorkspaceConflictResolutionStrategy     `json:"strategy"`
-		Priority    int                                             `json:"priority"`
-		MaxSeverity models.WorkspaceConflictSeverity               `json:"max_severity"`
-		RuleConfig  map[string]interface{}                          `json:"rule_config"`
+		Name         string                                     `json:"name"`
+		Description  string                                     `json:"description"`
+		ResourceType models.WorkspaceDeltaResourceType          `json:"resource_type"`
+		ConflictType models.WorkspaceConflictType               `json:"conflict_type"`
+		Strategy     models.WorkspaceConflictResolutionStrategy `json:"strategy"`
+		Priority     int                                        `json:"priority"`
+		MaxSeverity  models.WorkspaceConflictSeverity           `json:"max_severity"`
+		RuleConfig   map[string]interface{}                     `json:"rule_config"`
 	}
 
 	if err := json.NewDecoder(r.Body).Decode(&ruleRequest); err != nil {
@@ -543,12 +543,12 @@ func (h *WorkspaceConflictHandler) UpdateConflictRule(w http.ResponseWriter, r *
 
 	// Parse update request
 	var updateRequest struct {
-		Name        *string                                         `json:"name"`
-		Description *string                                         `json:"description"`
-		Priority    *int                                            `json:"priority"`
-		MaxSeverity *models.WorkspaceConflictSeverity               `json:"max_severity"`
-		IsActive    *bool                                           `json:"is_active"`
-		RuleConfig  map[string]interface{}                          `json:"rule_config"`
+		Name        *string                           `json:"name"`
+		Description *string                           `json:"description"`
+		Priority    *int                              `json:"priority"`
+		MaxSeverity *models.WorkspaceConflictSeverity `json:"max_severity"`
+		IsActive    *bool                             `json:"is_active"`
+		RuleConfig  map[string]interface{}            `json:"rule_config"`
 	}
 
 	if err := json.NewDecoder(r.Body).Decode(&updateRequest); err != nil {

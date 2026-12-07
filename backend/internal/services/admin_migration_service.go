@@ -10,9 +10,9 @@ import (
 
 // AdminMigrationService provides tools for migrating from boolean admin flags to workspace group-based access.
 type AdminMigrationService struct {
-	userRepo                repositories.UserRepository
-	workspaceAuthService   *WorkspaceAuthorizationService
-	adminGroupEmail        string
+	userRepo             repositories.UserRepository
+	workspaceAuthService *WorkspaceAuthorizationService
+	adminGroupEmail      string
 }
 
 // NewAdminMigrationService creates a new admin migration service.
@@ -30,15 +30,15 @@ func NewAdminMigrationService(
 
 // MigrationStatus represents the status of admin migration for a user.
 type MigrationStatus struct {
-	UserID                 string `json:"user_id"`
-	Email                  string `json:"email"`
-	FirstName              string `json:"first_name"`
-	LastName               string `json:"last_name"`
-	LegacyIsAdmin          bool   `json:"legacy_is_admin"`          // Current database is_admin flag
-	WorkspaceHasAccess     bool   `json:"workspace_has_access"`     // Has access via workspace group
-	WorkspaceCheckError    string `json:"workspace_check_error"`    // Error when checking workspace access
-	ConsistencyStatus      string `json:"consistency_status"`       // "consistent", "inconsistent", "error"
-	RecommendedAction      string `json:"recommended_action"`       // "none", "grant_workspace", "revoke_legacy", "investigate"
+	UserID              string `json:"user_id"`
+	Email               string `json:"email"`
+	FirstName           string `json:"first_name"`
+	LastName            string `json:"last_name"`
+	LegacyIsAdmin       bool   `json:"legacy_is_admin"`       // Current database is_admin flag
+	WorkspaceHasAccess  bool   `json:"workspace_has_access"`  // Has access via workspace group
+	WorkspaceCheckError string `json:"workspace_check_error"` // Error when checking workspace access
+	ConsistencyStatus   string `json:"consistency_status"`    // "consistent", "inconsistent", "error"
+	RecommendedAction   string `json:"recommended_action"`    // "none", "grant_workspace", "revoke_legacy", "investigate"
 }
 
 // GetMigrationStatus returns the migration status comparing database admin flags to workspace group membership.
@@ -53,11 +53,11 @@ func (s *AdminMigrationService) GetMigrationStatus(ctx context.Context) ([]Migra
 
 	for _, user := range users {
 		status := MigrationStatus{
-			UserID:            user.ID,
-			Email:             user.Email,
-			FirstName:         user.FirstName,
-			LastName:          user.LastName,
-			LegacyIsAdmin:     user.IsAdmin,
+			UserID:        user.ID,
+			Email:         user.Email,
+			FirstName:     user.FirstName,
+			LastName:      user.LastName,
+			LegacyIsAdmin: user.IsAdmin,
 		}
 
 		// Check workspace group membership if service is available
@@ -106,9 +106,9 @@ func (s *AdminMigrationService) SyncAdminFlagFromGroup(ctx context.Context, dryR
 	}
 
 	result := &AdminMigrationResult{
-		TotalUsers:    len(statuses),
-		StartTime:     time.Now(),
-		DryRun:        dryRun,
+		TotalUsers: len(statuses),
+		StartTime:  time.Now(),
+		DryRun:     dryRun,
 	}
 
 	for _, status := range statuses {

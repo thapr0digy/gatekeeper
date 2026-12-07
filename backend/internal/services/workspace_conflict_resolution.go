@@ -55,30 +55,30 @@ type ConflictDetectionOptions struct {
 
 // ConflictResolutionOptions contains options for conflict resolution.
 type ConflictResolutionOptions struct {
-	Strategy         models.WorkspaceConflictResolutionStrategy
-	AutoResolve      bool
-	UserID           *string // User performing manual resolution
-	ResolutionData   map[string]interface{}
-	NotifyOnFailure  bool
-	MaxRetries       int
+	Strategy        models.WorkspaceConflictResolutionStrategy
+	AutoResolve     bool
+	UserID          *string // User performing manual resolution
+	ResolutionData  map[string]interface{}
+	NotifyOnFailure bool
+	MaxRetries      int
 }
 
 // ConflictResolutionResult contains the results of conflict resolution.
 type ConflictResolutionResult struct {
-	ConflictID       string                                    `json:"conflict_id"`
-	ResolutionStatus models.WorkspaceConflictResolutionStatus  `json:"resolution_status"`
+	ConflictID       string                                     `json:"conflict_id"`
+	ResolutionStatus models.WorkspaceConflictResolutionStatus   `json:"resolution_status"`
 	Strategy         models.WorkspaceConflictResolutionStrategy `json:"strategy"`
-	Success          bool                                      `json:"success"`
-	ErrorMessage     string                                    `json:"error_message,omitempty"`
-	AppliedRuleID    string                                    `json:"applied_rule_id,omitempty"`
-	ResolutionTime   time.Duration                             `json:"resolution_time"`
+	Success          bool                                       `json:"success"`
+	ErrorMessage     string                                     `json:"error_message,omitempty"`
+	AppliedRuleID    string                                     `json:"applied_rule_id,omitempty"`
+	ResolutionTime   time.Duration                              `json:"resolution_time"`
 }
 
 // DetectConflicts detects conflicts in workspace data.
 func (s *WorkspaceConflictResolutionService) DetectConflicts(ctx context.Context, options *ConflictDetectionOptions) ([]*models.WorkspaceConflict, error) {
 	log.Printf("Starting conflict detection for resource type: %s", options.ResourceType)
 
-	var conflicts []*models.WorkspaceConflict
+	conflicts := []*models.WorkspaceConflict{}
 
 	// Detect field-level conflicts
 	fieldConflicts, err := s.detectFieldConflicts(ctx, options)
@@ -762,10 +762,10 @@ func (s *WorkspaceConflictResolutionService) resolvePriorityBased(ctx context.Co
 
 	// Define source priorities (higher number = higher priority)
 	sourcePriorities := map[string]int{
-		"google_api":     3,
-		"admin_console":  2,
-		"manual_update":  4,
-		"sync_import":    1,
+		"google_api":    3,
+		"admin_console": 2,
+		"manual_update": 4,
+		"sync_import":   1,
 	}
 
 	var highestPriority int

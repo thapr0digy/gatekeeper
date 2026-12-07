@@ -5,8 +5,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/yourorg/gatekeeper/internal/models"
 	"github.com/yourorg/gatekeeper/internal/integrations/google"
+	"github.com/yourorg/gatekeeper/internal/models"
 )
 
 // TestDeltaSyncPlanCreation tests the creation of delta sync plans.
@@ -20,9 +20,9 @@ func TestDeltaSyncPlanCreation(t *testing.T) {
 	// service := setupMockWorkspaceSyncService(t)
 
 	options := &SyncOptions{
-		SyncType:    models.SyncTypeDeltaSync,
+		SyncType:     models.SyncTypeDeltaSync,
 		ForceRefresh: false,
-		ForceFull:   false,
+		ForceFull:    false,
 	}
 
 	// Test case 1: First time sync should require full sync
@@ -152,10 +152,10 @@ func TestDeltaSyncEfficiencyCalculation(t *testing.T) {
 func TestDeltaStateMachine(t *testing.T) {
 	t.Run("MarkSyncCompleted", func(t *testing.T) {
 		state := &models.WorkspaceDeltaState{
-			ResourceType:       models.DeltaResourceTypeGroups,
-			SyncState:         models.DeltaSyncStateSyncing,
-			ErrorCount:        2,
-			LastError:         "previous error",
+			ResourceType: models.DeltaResourceTypeGroups,
+			SyncState:    models.DeltaSyncStateSyncing,
+			ErrorCount:   2,
+			LastError:    "previous error",
 		}
 
 		syncToken := "new-sync-token"
@@ -185,8 +185,8 @@ func TestDeltaStateMachine(t *testing.T) {
 	t.Run("MarkSyncFailed", func(t *testing.T) {
 		state := &models.WorkspaceDeltaState{
 			ResourceType: models.DeltaResourceTypeGroups,
-			SyncState:   models.DeltaSyncStateReady,
-			ErrorCount:  0,
+			SyncState:    models.DeltaSyncStateReady,
+			ErrorCount:   0,
 		}
 
 		errorMessage := "sync failed"
@@ -207,10 +207,10 @@ func TestDeltaStateMachine(t *testing.T) {
 
 	t.Run("MultipleFailuresRequireFullSync", func(t *testing.T) {
 		state := &models.WorkspaceDeltaState{
-			ResourceType:    models.DeltaResourceTypeGroups,
-			SyncState:      models.DeltaSyncStateReady,
-			ErrorCount:     2,
-			LastSyncToken:  "existing-token",
+			ResourceType:  models.DeltaResourceTypeGroups,
+			SyncState:     models.DeltaSyncStateReady,
+			ErrorCount:    2,
+			LastSyncToken: "existing-token",
 		}
 
 		state.MarkSyncFailed("third failure")

@@ -27,7 +27,7 @@ const (
 type Claims struct {
 	UserID          string   `json:"user_id"`
 	Email           string   `json:"email"`
-	IsAdmin         bool     `json:"is_admin"`        // Keep for backward compatibility
+	IsAdmin         bool     `json:"is_admin"`         // Keep for backward compatibility
 	WorkspaceGroups []string `json:"workspace_groups"` // NEW: group emails
 	jwt.RegisteredClaims
 }

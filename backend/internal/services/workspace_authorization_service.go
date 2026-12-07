@@ -12,12 +12,12 @@ import (
 
 // WorkspaceAuthorizationService handles Google Workspace group-based authorization.
 type WorkspaceAuthorizationService struct {
-	wsClient                  *googlews.WorkspaceClient
-	workspaceGroupRepo        repositories.WorkspaceGroupRepository
-	workspaceGroupMemberRepo  repositories.WorkspaceGroupMemberRepository
-	userRepo                  repositories.UserRepository
-	adminGroupEmail           string
-	groupDomain               string
+	wsClient                 *googlews.WorkspaceClient
+	workspaceGroupRepo       repositories.WorkspaceGroupRepository
+	workspaceGroupMemberRepo repositories.WorkspaceGroupMemberRepository
+	userRepo                 repositories.UserRepository
+	adminGroupEmail          string
+	groupDomain              string
 }
 
 // NewWorkspaceAuthorizationService creates a new workspace authorization service.

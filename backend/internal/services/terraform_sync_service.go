@@ -300,12 +300,12 @@ func (s *TerraformSyncService) syncGitHubTeam(
 	} else {
 		// Create new resource
 		newResource := &models.TerraformResource{
-			Provider:      "github",
-			ResourceType:  "team",
-			TerraformKey:  terraformKey,
-			ExternalID:    teamID,
-			Name:          teamName,
-			Description:   description,
+			Provider:     "github",
+			ResourceType: "team",
+			TerraformKey: terraformKey,
+			ExternalID:   teamID,
+			Name:         teamName,
+			Description:  description,
 			Metadata: models.JSONMap{
 				"terraform_output": teamData,
 			},

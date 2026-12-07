@@ -23,15 +23,15 @@ type WorkspaceRollbackSnapshotFilter struct {
 
 // WorkspaceRollbackOperationFilter contains filters for listing rollback operations.
 type WorkspaceRollbackOperationFilter struct {
-	InitiatedBy       *string
-	ApprovedBy        *string
-	OperationStatus   models.WorkspaceRollbackOperationStatus
-	OperationType     models.WorkspaceRollbackOperationType
-	TargetSnapshotID  *string
-	CreatedAfter      *time.Time
-	CreatedBefore     *time.Time
-	IsCompleted       *bool
-	RequiresApproval  *bool
+	InitiatedBy      *string
+	ApprovedBy       *string
+	OperationStatus  models.WorkspaceRollbackOperationStatus
+	OperationType    models.WorkspaceRollbackOperationType
+	TargetSnapshotID *string
+	CreatedAfter     *time.Time
+	CreatedBefore    *time.Time
+	IsCompleted      *bool
+	RequiresApproval *bool
 }
 
 // WorkspaceRollbackSnapshotRepository defines the interface for snapshot data access.

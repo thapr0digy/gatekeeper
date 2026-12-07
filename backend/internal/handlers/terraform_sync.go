@@ -123,14 +123,14 @@ func (h *TerraformSyncHandler) GetSyncStatus(w http.ResponseWriter, r *http.Requ
 		}
 
 		byProvider[resource.Provider] = append(byProvider[resource.Provider], map[string]any{
-			"id":             resource.ID,
-			"terraform_key":  resource.TerraformKey,
-			"name":           resource.Name,
-			"resource_type":  resource.ResourceType,
-			"external_id":    resource.ExternalID,
-			"description":    resource.Description,
-			"created_at":     resource.CreatedAt.Format("2006-01-02T15:04:05Z07:00"),
-			"updated_at":     resource.UpdatedAt.Format("2006-01-02T15:04:05Z07:00"),
+			"id":            resource.ID,
+			"terraform_key": resource.TerraformKey,
+			"name":          resource.Name,
+			"resource_type": resource.ResourceType,
+			"external_id":   resource.ExternalID,
+			"description":   resource.Description,
+			"created_at":    resource.CreatedAt.Format("2006-01-02T15:04:05Z07:00"),
+			"updated_at":    resource.UpdatedAt.Format("2006-01-02T15:04:05Z07:00"),
 		})
 	}
 
@@ -161,10 +161,10 @@ func (h *TerraformSyncHandler) GetSyncStatus(w http.ResponseWriter, r *http.Requ
 	}
 
 	responseData := map[string]any{
-		"resources":        byProvider,
-		"total_resources":  len(resources),
+		"resources":         byProvider,
+		"total_resources":   len(resources),
 		"recent_operations": formattedOperations,
-		"worker_status":    workerStatus,
+		"worker_status":     workerStatus,
 	}
 
 	response.JSON(w, http.StatusOK, responseData)
@@ -200,17 +200,17 @@ func (h *TerraformSyncHandler) ListResources(w http.ResponseWriter, r *http.Requ
 	formattedResources := make([]map[string]any, len(resources))
 	for i, resource := range resources {
 		formattedResources[i] = map[string]any{
-			"id":               resource.ID,
-			"provider":         resource.Provider,
-			"resource_type":    resource.ResourceType,
-			"terraform_key":    resource.TerraformKey,
-			"external_id":      resource.ExternalID,
-			"name":             resource.Name,
-			"description":      resource.Description,
+			"id":                 resource.ID,
+			"provider":           resource.Provider,
+			"resource_type":      resource.ResourceType,
+			"terraform_key":      resource.TerraformKey,
+			"external_id":        resource.ExternalID,
+			"name":               resource.Name,
+			"description":        resource.Description,
 			"parent_resource_id": resource.ParentResourceID,
-			"metadata":         resource.Metadata,
-			"created_at":       resource.CreatedAt.Format("2006-01-02T15:04:05Z07:00"),
-			"updated_at":       resource.UpdatedAt.Format("2006-01-02T15:04:05Z07:00"),
+			"metadata":           resource.Metadata,
+			"created_at":         resource.CreatedAt.Format("2006-01-02T15:04:05Z07:00"),
+			"updated_at":         resource.UpdatedAt.Format("2006-01-02T15:04:05Z07:00"),
 		}
 	}
 
@@ -443,7 +443,7 @@ func (h *TerraformSyncHandler) GetIntegrationStatus(w http.ResponseWriter, r *ht
 
 	responseData := map[string]any{
 		"integrations":   integrations,
-		"last_operation":  lastOperation,
+		"last_operation": lastOperation,
 		"worker_running": h.syncWorker != nil && h.syncWorker.IsRunning(),
 	}
 

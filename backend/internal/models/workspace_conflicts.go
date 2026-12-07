@@ -10,50 +10,50 @@ import (
 
 // WorkspaceConflict represents a data conflict detected during workspace synchronization.
 type WorkspaceConflict struct {
-	ID           string                        `json:"id" gorm:"type:uuid;primaryKey"`
-	SyncStatusID string                        `json:"sync_status_id" gorm:"type:uuid;not null;index"`
-	ResourceType WorkspaceDeltaResourceType    `json:"resource_type" gorm:"size:20;not null"`
-	ResourceID   string                        `json:"resource_id" gorm:"not null;index"`        // Google ID of conflicted resource
-	ConflictType WorkspaceConflictType         `json:"conflict_type" gorm:"size:30;not null"`
-	Severity     WorkspaceConflictSeverity     `json:"severity" gorm:"size:20;not null"`
+	ID           string                     `json:"id" gorm:"type:uuid;primaryKey"`
+	SyncStatusID string                     `json:"sync_status_id" gorm:"type:uuid;not null;index"`
+	ResourceType WorkspaceDeltaResourceType `json:"resource_type" gorm:"size:20;not null"`
+	ResourceID   string                     `json:"resource_id" gorm:"not null;index"` // Google ID of conflicted resource
+	ConflictType WorkspaceConflictType      `json:"conflict_type" gorm:"size:30;not null"`
+	Severity     WorkspaceConflictSeverity  `json:"severity" gorm:"size:20;not null"`
 
 	// Conflict sources and data
-	SourceCount     int                           `json:"source_count" gorm:"not null"`                     // Number of conflicting sources
-	ConflictData    string                        `json:"conflict_data"`                                     // JSON representation of conflict details
-	ConflictSources string                        `json:"conflict_sources"`                                  // JSON array of source identifiers
+	SourceCount     int    `json:"source_count" gorm:"not null"` // Number of conflicting sources
+	ConflictData    string `json:"conflict_data"`                // JSON representation of conflict details
+	ConflictSources string `json:"conflict_sources"`             // JSON array of source identifiers
 
 	// Resolution tracking
-	ResolutionStatus   WorkspaceConflictResolutionStatus `json:"resolution_status" gorm:"size:20;default:'pending'"` // Current resolution status
-	ResolutionStrategy WorkspaceConflictResolutionStrategy `json:"resolution_strategy" gorm:"size:30"`               // Applied or planned resolution strategy
-	ResolutionData     string                            `json:"resolution_data"`                                     // JSON representation of resolution details
-	ResolvedAt         *time.Time                        `json:"resolved_at"`                                         // When conflict was resolved
-	ResolvedBy         *string                           `json:"resolved_by" gorm:"type:uuid"`                        // User who resolved conflict
+	ResolutionStatus   WorkspaceConflictResolutionStatus   `json:"resolution_status" gorm:"size:20;default:'pending'"` // Current resolution status
+	ResolutionStrategy WorkspaceConflictResolutionStrategy `json:"resolution_strategy" gorm:"size:30"`                 // Applied or planned resolution strategy
+	ResolutionData     string                              `json:"resolution_data"`                                    // JSON representation of resolution details
+	ResolvedAt         *time.Time                          `json:"resolved_at"`                                        // When conflict was resolved
+	ResolvedBy         *string                             `json:"resolved_by" gorm:"type:uuid"`                       // User who resolved conflict
 
 	// Auto-resolution tracking
-	AutoResolution     bool      `json:"auto_resolution" gorm:"default:false"`     // Whether conflict was auto-resolved
-	AutoResolutionRule string    `json:"auto_resolution_rule"`                     // Rule used for auto-resolution
-	RetryCount         int       `json:"retry_count" gorm:"default:0"`              // Number of resolution attempts
-	NextRetryAt        *time.Time `json:"next_retry_at"`                            // When to retry resolution
+	AutoResolution     bool       `json:"auto_resolution" gorm:"default:false"` // Whether conflict was auto-resolved
+	AutoResolutionRule string     `json:"auto_resolution_rule"`                 // Rule used for auto-resolution
+	RetryCount         int        `json:"retry_count" gorm:"default:0"`         // Number of resolution attempts
+	NextRetryAt        *time.Time `json:"next_retry_at"`                        // When to retry resolution
 
 	// Escalation
-	EscalationLevel    int        `json:"escalation_level" gorm:"default:0"`         // Current escalation level
-	EscalatedAt        *time.Time `json:"escalated_at"`                             // When conflict was escalated
-	EscalatedBy        *string    `json:"escalated_by" gorm:"type:uuid"`            // Who escalated the conflict
-	EscalationReason   string     `json:"escalation_reason"`                        // Reason for escalation
+	EscalationLevel  int        `json:"escalation_level" gorm:"default:0"` // Current escalation level
+	EscalatedAt      *time.Time `json:"escalated_at"`                      // When conflict was escalated
+	EscalatedBy      *string    `json:"escalated_by" gorm:"type:uuid"`     // Who escalated the conflict
+	EscalationReason string     `json:"escalation_reason"`                 // Reason for escalation
 
 	// Error tracking
-	LastError     string     `json:"last_error"`     // Last error encountered during resolution
-	ErrorCount    int        `json:"error_count" gorm:"default:0"`     // Number of consecutive errors
+	LastError  string `json:"last_error"`                   // Last error encountered during resolution
+	ErrorCount int    `json:"error_count" gorm:"default:0"` // Number of consecutive errors
 
 	// Metadata
-	DetectedAt    time.Time  `json:"detected_at" gorm:"autoCreateTime"`
-	CreatedAt     time.Time  `json:"created_at"`
-	UpdatedAt     time.Time  `json:"updated_at"`
+	DetectedAt time.Time `json:"detected_at" gorm:"autoCreateTime"`
+	CreatedAt  time.Time `json:"created_at"`
+	UpdatedAt  time.Time `json:"updated_at"`
 
 	// Associations
 	SyncStatus    WorkspaceSyncStatus `json:"sync_status" gorm:"foreignKey:SyncStatusID"`
-	ResolverUser  *User              `json:"resolver_user,omitempty" gorm:"foreignKey:ResolvedBy"`
-	EscalatorUser *User              `json:"escalator_user,omitempty" gorm:"foreignKey:EscalatedBy"`
+	ResolverUser  *User               `json:"resolver_user,omitempty" gorm:"foreignKey:ResolvedBy"`
+	EscalatorUser *User               `json:"escalator_user,omitempty" gorm:"foreignKey:EscalatedBy"`
 }
 
 // WorkspaceConflictType represents the type of conflict detected.
@@ -86,20 +86,20 @@ const (
 type WorkspaceConflictResolutionStatus string
 
 const (
-	ConflictResolutionStatusPending    WorkspaceConflictResolutionStatus = "pending"     // Awaiting resolution
-	ConflictResolutionStatusProcessing WorkspaceConflictResolutionStatus = "processing"  // Currently being resolved
-	ConflictResolutionStatusResolved   WorkspaceConflictResolutionStatus = "resolved"    // Successfully resolved
-	ConflictResolutionStatusFailed     WorkspaceConflictResolutionStatus = "failed"      // Resolution failed
-	ConflictResolutionStatusSkipped    WorkspaceConflictResolutionStatus = "skipped"     // Resolution skipped
-	ConflictResolutionStatusEscalated  WorkspaceConflictResolutionStatus = "escalated"   // Escalated for manual resolution
-	ConflictResolutionStatusIgnored    WorkspaceConflictResolutionStatus = "ignored"     // Marked as ignore
+	ConflictResolutionStatusPending    WorkspaceConflictResolutionStatus = "pending"    // Awaiting resolution
+	ConflictResolutionStatusProcessing WorkspaceConflictResolutionStatus = "processing" // Currently being resolved
+	ConflictResolutionStatusResolved   WorkspaceConflictResolutionStatus = "resolved"   // Successfully resolved
+	ConflictResolutionStatusFailed     WorkspaceConflictResolutionStatus = "failed"     // Resolution failed
+	ConflictResolutionStatusSkipped    WorkspaceConflictResolutionStatus = "skipped"    // Resolution skipped
+	ConflictResolutionStatusEscalated  WorkspaceConflictResolutionStatus = "escalated"  // Escalated for manual resolution
+	ConflictResolutionStatusIgnored    WorkspaceConflictResolutionStatus = "ignored"    // Marked as ignore
 )
 
 // WorkspaceConflictResolutionStrategy represents different conflict resolution strategies.
 type WorkspaceConflictResolutionStrategy string
 
 const (
-	ResolutionStrategyLastWriteWins    WorkspaceConflictResolutionStrategy = "last_write_wins"    // Use most recent data
+	ResolutionStrategyLastWriteWins    WorkspaceConflictResolutionStrategy = "last_write_wins"   // Use most recent data
 	ResolutionStrategyPriorityBased    WorkspaceConflictResolutionStrategy = "priority_based"    // Use data from highest priority source
 	ResolutionStrategyManualReview     WorkspaceConflictResolutionStrategy = "manual_review"     // Require manual intervention
 	ResolutionStrategyMerge            WorkspaceConflictResolutionStrategy = "merge"             // Attempt to merge conflicting data
@@ -246,29 +246,29 @@ func (wc *WorkspaceConflict) GetResolutionDataAsMap() (map[string]any, error) {
 
 // WorkspaceConflictRule represents a rule for automated conflict resolution.
 type WorkspaceConflictRule struct {
-	ID               string                              `json:"id" gorm:"type:uuid;primaryKey"`
-	Name             string                              `json:"name" gorm:"not null;size:100"`
-	Description      string                              `json:"description"`
-	ResourceType     WorkspaceDeltaResourceType          `json:"resource_type" gorm:"size:20"`
-	ConflictType     WorkspaceConflictType               `json:"conflict_type" gorm:"size:30;not null"`
-	Strategy         WorkspaceConflictResolutionStrategy `json:"strategy" gorm:"size:30;not null"`
-	Priority         int                                 `json:"priority" gorm:"default:0"`        // Higher priority rules are applied first
-	IsActive         bool                                `json:"is_active" gorm:"default:true"`
-	MaxSeverity      WorkspaceConflictSeverity           `json:"max_severity" gorm:"size:20"`      // Maximum severity this rule applies to
+	ID           string                              `json:"id" gorm:"type:uuid;primaryKey"`
+	Name         string                              `json:"name" gorm:"not null;size:100"`
+	Description  string                              `json:"description"`
+	ResourceType WorkspaceDeltaResourceType          `json:"resource_type" gorm:"size:20"`
+	ConflictType WorkspaceConflictType               `json:"conflict_type" gorm:"size:30;not null"`
+	Strategy     WorkspaceConflictResolutionStrategy `json:"strategy" gorm:"size:30;not null"`
+	Priority     int                                 `json:"priority" gorm:"default:0"` // Higher priority rules are applied first
+	IsActive     bool                                `json:"is_active" gorm:"default:true"`
+	MaxSeverity  WorkspaceConflictSeverity           `json:"max_severity" gorm:"size:20"` // Maximum severity this rule applies to
 
 	// Rule configuration
-	RuleConfig       string                              `json:"rule_config"`                      // JSON configuration for the rule
-	SuccessCount     int                                 `json:"success_count" gorm:"default:0"`   // Number of successful applications
-	FailureCount     int                                 `json:"failure_count" gorm:"default:0"`   // Number of failed applications
-	LastAppliedAt    *time.Time                          `json:"last_applied_at"`                  // When rule was last applied
+	RuleConfig    string     `json:"rule_config"`                    // JSON configuration for the rule
+	SuccessCount  int        `json:"success_count" gorm:"default:0"` // Number of successful applications
+	FailureCount  int        `json:"failure_count" gorm:"default:0"` // Number of failed applications
+	LastAppliedAt *time.Time `json:"last_applied_at"`                // When rule was last applied
 
 	// Metadata
-	CreatedBy        string                              `json:"created_by" gorm:"type:uuid;not null"`
-	CreatedAt        time.Time                           `json:"created_at"`
-	UpdatedAt        time.Time                           `json:"updated_at"`
+	CreatedBy string    `json:"created_by" gorm:"type:uuid;not null"`
+	CreatedAt time.Time `json:"created_at"`
+	UpdatedAt time.Time `json:"updated_at"`
 
 	// Associations
-	Creator          User                                `json:"creator" gorm:"foreignKey:CreatedBy"`
+	Creator User `json:"creator" gorm:"foreignKey:CreatedBy"`
 }
 
 // BeforeCreate generates a UUID before creating a new workspace conflict rule.
@@ -359,35 +359,35 @@ type WorkspaceConflictNotification struct {
 	Status           WorkspaceConflictNotificationStatus `json:"status" gorm:"size:20;default:'pending'"`
 
 	// Notification content
-	Subject          string                              `json:"subject" gorm:"size:200"`
-	Message          string                              `json:"message"`
-	NotificationData string                              `json:"notification_data"`              // JSON additional data
+	Subject          string `json:"subject" gorm:"size:200"`
+	Message          string `json:"message"`
+	NotificationData string `json:"notification_data"` // JSON additional data
 
 	// Delivery tracking
-	SentAt           *time.Time                          `json:"sent_at"`
-	ReadAt           *time.Time                          `json:"read_at"`
-	RespondedAt      *time.Time                          `json:"responded_at"`
-	DeliveryAttempts int                                 `json:"delivery_attempts" gorm:"default:0"`
-	LastError        string                              `json:"last_error"`
+	SentAt           *time.Time `json:"sent_at"`
+	ReadAt           *time.Time `json:"read_at"`
+	RespondedAt      *time.Time `json:"responded_at"`
+	DeliveryAttempts int        `json:"delivery_attempts" gorm:"default:0"`
+	LastError        string     `json:"last_error"`
 
 	// Metadata
-	CreatedAt        time.Time                           `json:"created_at"`
-	UpdatedAt        time.Time                           `json:"updated_at"`
+	CreatedAt time.Time `json:"created_at"`
+	UpdatedAt time.Time `json:"updated_at"`
 
 	// Associations
-	Conflict         WorkspaceConflict                   `json:"conflict" gorm:"foreignKey:ConflictID"`
-	Recipient        User                                `json:"recipient" gorm:"foreignKey:RecipientID"`
+	Conflict  WorkspaceConflict `json:"conflict" gorm:"foreignKey:ConflictID"`
+	Recipient User              `json:"recipient" gorm:"foreignKey:RecipientID"`
 }
 
 // WorkspaceConflictNotificationType represents the type of conflict notification.
 type WorkspaceConflictNotificationType string
 
 const (
-	NotificationTypeEscalation    WorkspaceConflictNotificationType = "escalation"     // Conflict escalated for review
-	NotificationTypeCritical      WorkspaceConflictNotificationType = "critical"       // Critical conflict detected
-	NotificationTypeResolved      WorkspaceConflictNotificationType = "resolved"       // Conflict resolved notification
-	NotificationTypeRetryFailed   WorkspaceConflictNotificationType = "retry_failed"   // Auto-resolution retry failed
-	NotificationTypeManualAction  WorkspaceConflictNotificationType = "manual_action"  // Manual action required
+	NotificationTypeEscalation   WorkspaceConflictNotificationType = "escalation"    // Conflict escalated for review
+	NotificationTypeCritical     WorkspaceConflictNotificationType = "critical"      // Critical conflict detected
+	NotificationTypeResolved     WorkspaceConflictNotificationType = "resolved"      // Conflict resolved notification
+	NotificationTypeRetryFailed  WorkspaceConflictNotificationType = "retry_failed"  // Auto-resolution retry failed
+	NotificationTypeManualAction WorkspaceConflictNotificationType = "manual_action" // Manual action required
 )
 
 // WorkspaceConflictNotificationStatus represents the status of a notification.

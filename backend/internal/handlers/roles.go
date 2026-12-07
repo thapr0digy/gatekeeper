@@ -244,10 +244,10 @@ func (h *RoleHandler) handleGroupMappingChange(r *http.Request, role *models.Rol
 	// Audit log
 	auditLog := models.NewAuditLog(&userID, models.AuditAction("role.group_mapping_changed"), models.ResourceType("role"), &role.ID)
 	auditLog.WithMetadata(map[string]any{
-		"role_name":        role.Name,
-		"application_id":   role.ApplicationID,
-		"previous_group":   currentEmail,
-		"new_group":        newEmail,
+		"role_name":      role.Name,
+		"application_id": role.ApplicationID,
+		"previous_group": currentEmail,
+		"new_group":      newEmail,
 	})
 	if err := h.auditLogRepo.Create(ctx, auditLog); err != nil {
 		log.Printf("Failed to create audit log for group mapping change: %v", err)

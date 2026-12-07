@@ -165,7 +165,7 @@ func (r *approvalWorkflowsRepository) FindApplicableWorkflows(ctx context.Contex
 		Where("is_active = true").
 		Where(
 			r.db.Where("application_id IS NULL OR application_id = ?", accessRequest.Role.ApplicationID).
-			Where("role_id IS NULL OR role_id = ?", accessRequest.RoleID),
+				Where("role_id IS NULL OR role_id = ?", accessRequest.RoleID),
 		)
 
 	// Add workspace group condition
