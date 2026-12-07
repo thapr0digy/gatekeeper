@@ -209,7 +209,7 @@ func (s *SeedService) seedGoogleWorkspace(ctx context.Context) error {
 			changed := setIfDifferent(&role.Description, g.Description)
 			changed = setIfDifferent(&role.ApplicationID, app.ID) || changed
 			if changed {
-				if err := s.roleRepo.Update(ctx, role); err != nil {
+				if err := s.saveSeededRole(ctx, role); err != nil {
 					return err
 				}
 			}
@@ -306,8 +306,10 @@ func (s *SeedService) seedGatekeeperApplication(ctx context.Context) error {
 			changed := setIfDifferent(&role.Description, sr.Description)
 			changed = setIfDifferent(&role.ApplicationID, app.ID) || changed
 			changed = setIfDifferent(&role.Permission, sr.Permission) || changed
-			if err := s.saveSeededRole(ctx, role, changed); err != nil {
-				return err
+			if changed {
+				if err := s.saveSeededRole(ctx, role); err != nil {
+					return err
+				}
 			}
 		}
 		if sr.Name == "Gatekeeper User" {
@@ -401,8 +403,10 @@ func (s *SeedService) seedGitHubApplication(ctx context.Context) error {
 			changed = setIfDifferent(&role.TerraformResource, sr.TerraformResource) || changed
 			changed = setIfDifferent(&role.ApplicationID, app.ID) || changed
 			changed = setIfDifferent(&role.Permission, sr.Permission) || changed
-			if err := s.saveSeededRole(ctx, role, changed); err != nil {
-				return err
+			if changed {
+				if err := s.saveSeededRole(ctx, role); err != nil {
+					return err
+				}
 			}
 		}
 		if sr.GroupPrefix != "" && s.domain != "" {
@@ -456,12 +460,8 @@ func (s *SeedService) getOrCreateRole(ctx context.Context, template *models.Role
 	return template, true, nil
 }
 
-// saveSeededRole persists an existing seeded role when reconciling changed it.
-func (s *SeedService) saveSeededRole(ctx context.Context, role *models.Role, changed bool) error {
-	if !changed {
-		log.Printf("Seed: role %q already up to date (id=%s)", role.Name, role.ID)
-		return nil
-	}
+// saveSeededRole persists an existing role whose seeded fields were reconciled.
+func (s *SeedService) saveSeededRole(ctx context.Context, role *models.Role) error {
 	if err := s.roleRepo.Update(ctx, role); err != nil {
 		return err
 	}
