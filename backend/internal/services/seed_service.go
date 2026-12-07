@@ -2,6 +2,7 @@ package services
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"log"
 	"strings"
@@ -10,6 +11,7 @@ import (
 	"github.com/yourorg/gatekeeper/internal/models"
 	"github.com/yourorg/gatekeeper/internal/repositories"
 	admin "google.golang.org/api/admin/directory/v1"
+	"gorm.io/gorm"
 )
 
 // SeedService handles seeding default data into the database.
@@ -176,20 +178,16 @@ func (s *SeedService) seedGoogleWorkspace(ctx context.Context) error {
 	}
 
 	// --- Sync groups as application + roles ---
-	app, err := s.appRepo.GetByExternalID(ctx, "google_workspace")
+	app, err := s.getOrCreateApp(ctx, &models.Application{
+		Name:             "Google Workspace",
+		Description:      "Google Workspace groups and access",
+		AppType:          models.AppTypeGoogleWorkspace,
+		ExternalID:       "google_workspace",
+		RequiresApproval: true,
+		IsActive:         true,
+	})
 	if err != nil {
-		app = &models.Application{
-			Name:             "Google Workspace",
-			Description:      "Google Workspace groups and access",
-			AppType:          models.AppTypeGoogleWorkspace,
-			ExternalID:       "google_workspace",
-			RequiresApproval: true,
-			IsActive:         true,
-		}
-		if err := s.appRepo.Create(ctx, app); err != nil {
-			return err
-		}
-		log.Printf("Seed: created application %q (%s)", app.Name, app.ID)
+		return err
 	}
 
 	groups, err := s.workspaceClient.ListGroups(ctx)
@@ -198,29 +196,19 @@ func (s *SeedService) seedGoogleWorkspace(ctx context.Context) error {
 	}
 
 	for _, g := range groups {
-		role, getErr := s.roleRepo.GetByName(ctx, g.Name)
-		if getErr != nil {
-			role = &models.Role{
-				ApplicationID: app.ID,
-				Name:          g.Name,
-				Description:   g.Description,
-				IsActive:      true,
-			}
-			if err := s.roleRepo.Create(ctx, role); err != nil {
-				return err
-			}
-			log.Printf("Seed: created role %q for group %s", role.Name, g.Email)
-		} else {
-			updated := false
-			if role.Description != g.Description {
-				role.Description = g.Description
-				updated = true
-			}
-			if role.ApplicationID != app.ID {
-				role.ApplicationID = app.ID
-				updated = true
-			}
-			if updated {
+		role, created, err := s.getOrCreateRole(ctx, &models.Role{
+			ApplicationID: app.ID,
+			Name:          g.Name,
+			Description:   g.Description,
+			IsActive:      true,
+		})
+		if err != nil {
+			return err
+		}
+		if !created {
+			changed := setIfDifferent(&role.Description, g.Description)
+			changed = setIfDifferent(&role.ApplicationID, app.ID) || changed
+			if changed {
 				if err := s.roleRepo.Update(ctx, role); err != nil {
 					return err
 				}
@@ -285,22 +273,16 @@ func extractManagerEmail(u *admin.User) string {
 }
 
 func (s *SeedService) seedGatekeeperApplication(ctx context.Context) error {
-	app, err := s.appRepo.GetByExternalID(ctx, "gatekeeper")
+	app, err := s.getOrCreateApp(ctx, &models.Application{
+		Name:             "Gatekeeper",
+		Description:      "Gatekeeper access control platform",
+		AppType:          models.AppTypeCustom,
+		ExternalID:       "gatekeeper",
+		RequiresApproval: false,
+		IsActive:         true,
+	})
 	if err != nil {
-		app = &models.Application{
-			Name:             "Gatekeeper",
-			Description:      "Gatekeeper access control platform",
-			AppType:          models.AppTypeCustom,
-			ExternalID:       "gatekeeper",
-			RequiresApproval: false,
-			IsActive:         true,
-		}
-		if err := s.appRepo.Create(ctx, app); err != nil {
-			return err
-		}
-		log.Printf("Seed: created application %q (id=%s)", app.Name, app.ID)
-	} else {
-		log.Printf("Seed: application %q already exists (id=%s)", app.Name, app.ID)
+		return err
 	}
 
 	roles := []seedRole{
@@ -310,47 +292,26 @@ func (s *SeedService) seedGatekeeperApplication(ctx context.Context) error {
 
 	var gatekeeperUserRole *models.Role
 	for _, sr := range roles {
-		existing, err := s.roleRepo.GetByName(ctx, sr.Name)
+		role, created, err := s.getOrCreateRole(ctx, &models.Role{
+			ApplicationID: app.ID,
+			Name:          sr.Name,
+			Description:   sr.Description,
+			Permission:    sr.Permission,
+			IsActive:      true,
+		})
 		if err != nil {
-			role := &models.Role{
-				ApplicationID: app.ID,
-				Name:          sr.Name,
-				Description:   sr.Description,
-				Permission:    sr.Permission,
-				IsActive:      true,
-			}
-			if err := s.roleRepo.Create(ctx, role); err != nil {
+			return err
+		}
+		if !created {
+			changed := setIfDifferent(&role.Description, sr.Description)
+			changed = setIfDifferent(&role.ApplicationID, app.ID) || changed
+			changed = setIfDifferent(&role.Permission, sr.Permission) || changed
+			if err := s.saveSeededRole(ctx, role, changed); err != nil {
 				return err
 			}
-			log.Printf("Seed: created role %q (id=%s)", role.Name, role.ID)
-			if sr.Name == "Gatekeeper User" {
-				gatekeeperUserRole = role
-			}
-		} else {
-			updated := false
-			if existing.Description != sr.Description {
-				existing.Description = sr.Description
-				updated = true
-			}
-			if existing.ApplicationID != app.ID {
-				existing.ApplicationID = app.ID
-				updated = true
-			}
-			if existing.Permission != sr.Permission {
-				existing.Permission = sr.Permission
-				updated = true
-			}
-			if updated {
-				if err := s.roleRepo.Update(ctx, existing); err != nil {
-					return err
-				}
-				log.Printf("Seed: updated role %q (id=%s)", existing.Name, existing.ID)
-			} else {
-				log.Printf("Seed: role %q already up to date (id=%s)", existing.Name, existing.ID)
-			}
-			if sr.Name == "Gatekeeper User" {
-				gatekeeperUserRole = existing
-			}
+		}
+		if sr.Name == "Gatekeeper User" {
+			gatekeeperUserRole = role
 		}
 	}
 
@@ -399,24 +360,16 @@ func (s *SeedService) assignGatekeeperUserToAll(ctx context.Context, roleID stri
 }
 
 func (s *SeedService) seedGitHubApplication(ctx context.Context) error {
-	// Check if the GitHub application already exists
-	app, err := s.appRepo.GetByExternalID(ctx, s.githubOrg)
+	app, err := s.getOrCreateApp(ctx, &models.Application{
+		Name:             "GitHub",
+		Description:      "GitHub organization access for " + s.githubOrg,
+		AppType:          models.AppTypeGitHub,
+		ExternalID:       s.githubOrg,
+		RequiresApproval: true,
+		IsActive:         true,
+	})
 	if err != nil {
-		// Application doesn't exist, create it
-		app = &models.Application{
-			Name:             "GitHub",
-			Description:      "GitHub organization access for " + s.githubOrg,
-			AppType:          models.AppTypeGitHub,
-			ExternalID:       s.githubOrg,
-			RequiresApproval: true,
-			IsActive:         true,
-		}
-		if err := s.appRepo.Create(ctx, app); err != nil {
-			return err
-		}
-		log.Printf("Seed: created application %q (id=%s)", app.Name, app.ID)
-	} else {
-		log.Printf("Seed: application %q already exists (id=%s)", app.Name, app.ID)
+		return err
 	}
 
 	// Define the known GitHub team roles
@@ -432,62 +385,97 @@ func (s *SeedService) seedGitHubApplication(ctx context.Context) error {
 	}
 
 	for _, sr := range roles {
-		existing, err := s.roleRepo.GetByName(ctx, sr.Name)
+		role, created, err := s.getOrCreateRole(ctx, &models.Role{
+			ApplicationID:     app.ID,
+			Name:              sr.Name,
+			Description:       sr.Description,
+			TerraformResource: sr.TerraformResource,
+			Permission:        sr.Permission,
+			IsActive:          true,
+		})
 		if err != nil {
-			// Role doesn't exist, create it
-			role := &models.Role{
-				ApplicationID:     app.ID,
-				Name:              sr.Name,
-				Description:       sr.Description,
-				TerraformResource: sr.TerraformResource,
-				Permission:        sr.Permission,
-				IsActive:          true,
-			}
-			if err := s.roleRepo.Create(ctx, role); err != nil {
+			return err
+		}
+		if !created {
+			changed := setIfDifferent(&role.Description, sr.Description)
+			changed = setIfDifferent(&role.TerraformResource, sr.TerraformResource) || changed
+			changed = setIfDifferent(&role.ApplicationID, app.ID) || changed
+			changed = setIfDifferent(&role.Permission, sr.Permission) || changed
+			if err := s.saveSeededRole(ctx, role, changed); err != nil {
 				return err
 			}
-			log.Printf("Seed: created role %q (id=%s)", role.Name, role.ID)
-
-			// Seed group mapping for this role
-			if sr.GroupPrefix != "" && s.domain != "" {
-				s.seedGroupMapping(ctx, app.ID, role.ID, sr.GroupPrefix)
-			}
-		} else {
-			// Update description and terraform resource if changed
-			updated := false
-			if existing.Description != sr.Description {
-				existing.Description = sr.Description
-				updated = true
-			}
-			if existing.TerraformResource != sr.TerraformResource {
-				existing.TerraformResource = sr.TerraformResource
-				updated = true
-			}
-			if existing.ApplicationID != app.ID {
-				existing.ApplicationID = app.ID
-				updated = true
-			}
-			if existing.Permission != sr.Permission {
-				existing.Permission = sr.Permission
-				updated = true
-			}
-			if updated {
-				if err := s.roleRepo.Update(ctx, existing); err != nil {
-					return err
-				}
-				log.Printf("Seed: updated role %q (id=%s)", existing.Name, existing.ID)
-			} else {
-				log.Printf("Seed: role %q already up to date (id=%s)", existing.Name, existing.ID)
-			}
-
-			// Ensure group mapping exists for existing roles
-			if sr.GroupPrefix != "" && s.domain != "" {
-				s.seedGroupMapping(ctx, app.ID, existing.ID, sr.GroupPrefix)
-			}
+		}
+		if sr.GroupPrefix != "" && s.domain != "" {
+			s.seedGroupMapping(ctx, app.ID, role.ID, sr.GroupPrefix)
 		}
 	}
 
 	return nil
+}
+
+// isNotFound reports whether a repository lookup failed only because the record
+// does not exist. Any other error (timeout, lost connection) is not "not found".
+func isNotFound(err error) bool {
+	return errors.Is(err, gorm.ErrRecordNotFound)
+}
+
+// getOrCreateApp returns the application whose ExternalID matches template's,
+// creating template when there is none. A lookup error other than not-found is
+// returned, so a transient failure never seeds a duplicate application.
+func (s *SeedService) getOrCreateApp(ctx context.Context, template *models.Application) (*models.Application, error) {
+	app, err := s.appRepo.GetByExternalID(ctx, template.ExternalID)
+	if err == nil {
+		log.Printf("Seed: application %q already exists (id=%s)", app.Name, app.ID)
+		return app, nil
+	}
+	if !isNotFound(err) {
+		return nil, fmt.Errorf("seed: look up application %q: %w", template.ExternalID, err)
+	}
+	if err := s.appRepo.Create(ctx, template); err != nil {
+		return nil, err
+	}
+	log.Printf("Seed: created application %q (id=%s)", template.Name, template.ID)
+	return template, nil
+}
+
+// getOrCreateRole returns the role named template.Name, creating template when
+// there is none; created reports which happened so the caller can reconcile an
+// existing role. A lookup error other than not-found is returned.
+func (s *SeedService) getOrCreateRole(ctx context.Context, template *models.Role) (role *models.Role, created bool, err error) {
+	existing, err := s.roleRepo.GetByName(ctx, template.Name)
+	if err == nil {
+		return existing, false, nil
+	}
+	if !isNotFound(err) {
+		return nil, false, fmt.Errorf("seed: look up role %q: %w", template.Name, err)
+	}
+	if err := s.roleRepo.Create(ctx, template); err != nil {
+		return nil, false, err
+	}
+	log.Printf("Seed: created role %q (id=%s)", template.Name, template.ID)
+	return template, true, nil
+}
+
+// saveSeededRole persists an existing seeded role when reconciling changed it.
+func (s *SeedService) saveSeededRole(ctx context.Context, role *models.Role, changed bool) error {
+	if !changed {
+		log.Printf("Seed: role %q already up to date (id=%s)", role.Name, role.ID)
+		return nil
+	}
+	if err := s.roleRepo.Update(ctx, role); err != nil {
+		return err
+	}
+	log.Printf("Seed: updated role %q (id=%s)", role.Name, role.ID)
+	return nil
+}
+
+// setIfDifferent sets *field to want and reports whether that changed it.
+func setIfDifferent(field *string, want string) bool {
+	if *field == want {
+		return false
+	}
+	*field = want
+	return true
 }
 
 // seedGroupMapping creates a group mapping if one doesn't already exist.
