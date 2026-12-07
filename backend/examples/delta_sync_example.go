@@ -218,13 +218,13 @@ func viewPerformanceMetricsExample(ctx context.Context, syncService *services.Wo
 		for i, metric := range metrics {
 			totalEfficiency += metric.PercentageSaved
 			totalAPISaved += metric.ApiCallsSaved
-			totalTimeMs += metric.TotalDuration / int64(time.Millisecond)
+			totalTimeMs += metric.TotalDuration.Milliseconds()
 
 			if i < 3 { // Show details for last 3 syncs
 				fmt.Printf("  Sync %d:\n", i+1)
 				fmt.Printf("    Percentage Saved: %.2f%%\n", metric.PercentageSaved)
 				fmt.Printf("    API Calls Saved: %d\n", metric.ApiCallsSaved)
-				fmt.Printf("    Duration: %dms\n", metric.TotalDuration/int64(time.Millisecond))
+				fmt.Printf("    Duration: %dms\n", metric.TotalDuration.Milliseconds())
 				fmt.Printf("    Changes: %d detected, %d processed\n", metric.ChangesDetected, metric.ChangesCreated+metric.ChangesUpdated+metric.ChangesDeleted)
 			}
 		}
