@@ -38,7 +38,7 @@ func NewWorkspaceConflictHandler(
 
 // ListConflicts handles GET /api/v1/workspace/conflicts
 func (h *WorkspaceConflictHandler) ListConflicts(w http.ResponseWriter, r *http.Request) {
-	page, perPage := h.getPagination(r)
+	page, perPage := parsePageParams(r)
 
 	// Parse filters
 	filter := &repositories.WorkspaceConflictFilter{}
@@ -84,7 +84,7 @@ func (h *WorkspaceConflictHandler) ListConflicts(w http.ResponseWriter, r *http.
 
 	response.Success(w, map[string]interface{}{
 		"conflicts":  conflicts,
-		"pagination": h.createPagination(page, perPage, total),
+		"pagination": paginationMeta(page, perPage, total),
 	})
 }
 
@@ -398,7 +398,7 @@ func (h *WorkspaceConflictHandler) GetConflictAnalytics(w http.ResponseWriter, r
 
 // ListConflictRules handles GET /api/v1/workspace/conflicts/rules
 func (h *WorkspaceConflictHandler) ListConflictRules(w http.ResponseWriter, r *http.Request) {
-	page, perPage := h.getPagination(r)
+	page, perPage := parsePageParams(r)
 
 	// Parse filters
 	filter := &repositories.WorkspaceConflictRuleFilter{}
@@ -425,7 +425,7 @@ func (h *WorkspaceConflictHandler) ListConflictRules(w http.ResponseWriter, r *h
 
 	response.Success(w, map[string]interface{}{
 		"rules":      rules,
-		"pagination": h.createPagination(page, perPage, total),
+		"pagination": paginationMeta(page, perPage, total),
 	})
 }
 
@@ -629,7 +629,7 @@ func (h *WorkspaceConflictHandler) ListConflictNotifications(w http.ResponseWrit
 		return
 	}
 
-	page, perPage := h.getPagination(r)
+	page, perPage := parsePageParams(r)
 
 	// Parse filters
 	filter := &repositories.WorkspaceConflictNotificationFilter{
@@ -659,7 +659,7 @@ func (h *WorkspaceConflictHandler) ListConflictNotifications(w http.ResponseWrit
 
 	response.Success(w, map[string]interface{}{
 		"notifications": notifications,
-		"pagination":    h.createPagination(page, perPage, total),
+		"pagination":    paginationMeta(page, perPage, total),
 	})
 }
 
@@ -699,40 +699,4 @@ func (h *WorkspaceConflictHandler) MarkNotificationAsRead(w http.ResponseWriter,
 		"message":         "notification marked as read",
 		"notification_id": notificationID,
 	})
-}
-
-// Helper functions
-
-// getPagination extracts page and per_page from request query parameters.
-func (h *WorkspaceConflictHandler) getPagination(r *http.Request) (int, int) {
-	page := 1
-	perPage := 20
-
-	if pageStr := r.URL.Query().Get("page"); pageStr != "" {
-		if p, err := strconv.Atoi(pageStr); err == nil && p > 0 {
-			page = p
-		}
-	}
-
-	if perPageStr := r.URL.Query().Get("per_page"); perPageStr != "" {
-		if pp, err := strconv.Atoi(perPageStr); err == nil && pp > 0 && pp <= 100 {
-			perPage = pp
-		}
-	}
-
-	return page, perPage
-}
-
-// createPagination creates pagination metadata.
-func (h *WorkspaceConflictHandler) createPagination(page, perPage int, total int64) map[string]interface{} {
-	totalPages := (int(total) + perPage - 1) / perPage
-
-	return map[string]interface{}{
-		"current_page": page,
-		"per_page":     perPage,
-		"total_count":  total,
-		"total_pages":  totalPages,
-		"has_next":     page < totalPages,
-		"has_prev":     page > 1,
-	}
 }
