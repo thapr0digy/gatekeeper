@@ -107,7 +107,7 @@ func (h *WorkspaceRollbackHandler) CreateSnapshot(w http.ResponseWriter, r *http
 
 // ListSnapshots handles GET /api/v1/workspace/rollback/snapshots
 func (h *WorkspaceRollbackHandler) ListSnapshots(w http.ResponseWriter, r *http.Request) {
-	page, perPage := h.getPagination(r)
+	page, perPage := parsePageParams(r)
 
 	// Parse filters
 	filter := &repositories.WorkspaceRollbackSnapshotFilter{}
@@ -142,7 +142,7 @@ func (h *WorkspaceRollbackHandler) ListSnapshots(w http.ResponseWriter, r *http.
 
 	response.Success(w, map[string]interface{}{
 		"snapshots":  snapshots,
-		"pagination": h.createPagination(page, perPage, total),
+		"pagination": paginationMeta(page, perPage, total),
 	})
 }
 
@@ -260,7 +260,7 @@ func (h *WorkspaceRollbackHandler) InitiateRollback(w http.ResponseWriter, r *ht
 
 // ListRollbackOperations handles GET /api/v1/workspace/rollback/operations
 func (h *WorkspaceRollbackHandler) ListRollbackOperations(w http.ResponseWriter, r *http.Request) {
-	page, perPage := h.getPagination(r)
+	page, perPage := parsePageParams(r)
 
 	// Parse filters
 	filter := &repositories.WorkspaceRollbackOperationFilter{}
@@ -293,7 +293,7 @@ func (h *WorkspaceRollbackHandler) ListRollbackOperations(w http.ResponseWriter,
 
 	response.Success(w, map[string]interface{}{
 		"operations": operations,
-		"pagination": h.createPagination(page, perPage, total),
+		"pagination": paginationMeta(page, perPage, total),
 	})
 }
 
@@ -581,40 +581,6 @@ func (h *WorkspaceRollbackHandler) CleanupExpiredSnapshots(w http.ResponseWriter
 }
 
 // Helper functions
-
-// getPagination extracts page and per_page from request query parameters.
-func (h *WorkspaceRollbackHandler) getPagination(r *http.Request) (int, int) {
-	page := 1
-	perPage := 20
-
-	if pageStr := r.URL.Query().Get("page"); pageStr != "" {
-		if p, err := strconv.Atoi(pageStr); err == nil && p > 0 {
-			page = p
-		}
-	}
-
-	if perPageStr := r.URL.Query().Get("per_page"); perPageStr != "" {
-		if pp, err := strconv.Atoi(perPageStr); err == nil && pp > 0 && pp <= 100 {
-			perPage = pp
-		}
-	}
-
-	return page, perPage
-}
-
-// createPagination creates pagination metadata.
-func (h *WorkspaceRollbackHandler) createPagination(page, perPage int, total int64) map[string]interface{} {
-	totalPages := (int(total) + perPage - 1) / perPage
-
-	return map[string]interface{}{
-		"current_page": page,
-		"per_page":     perPage,
-		"total_count":  total,
-		"total_pages":  totalPages,
-		"has_next":     page < totalPages,
-		"has_prev":     page > 1,
-	}
-}
 
 // calculateRollbackMetrics calculates rollback operation metrics.
 func calculateRollbackMetrics(operations []*models.WorkspaceRollbackOperation, since time.Time) map[string]interface{} {

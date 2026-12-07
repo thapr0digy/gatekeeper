@@ -45,7 +45,7 @@ func NewWorkspaceHandler(
 
 // ListGroups handles GET /api/v1/workspace/groups
 func (h *WorkspaceHandler) ListGroups(w http.ResponseWriter, r *http.Request) {
-	page, perPage := h.getPagination(r)
+	page, perPage := parsePageParams(r)
 
 	// Parse filters
 	filter := &repositories.WorkspaceGroupFilter{}
@@ -69,7 +69,7 @@ func (h *WorkspaceHandler) ListGroups(w http.ResponseWriter, r *http.Request) {
 
 	response.Success(w, map[string]interface{}{
 		"groups":     groups,
-		"pagination": h.createPagination(page, perPage, total),
+		"pagination": paginationMeta(page, perPage, total),
 	})
 }
 
@@ -146,7 +146,7 @@ func (h *WorkspaceHandler) GetUserGroups(w http.ResponseWriter, r *http.Request)
 
 // ListOrgUnits handles GET /api/v1/workspace/org-units
 func (h *WorkspaceHandler) ListOrgUnits(w http.ResponseWriter, r *http.Request) {
-	page, perPage := h.getPagination(r)
+	page, perPage := parsePageParams(r)
 
 	// Parse filters
 	filter := &repositories.WorkspaceOrgUnitFilter{}
@@ -170,7 +170,7 @@ func (h *WorkspaceHandler) ListOrgUnits(w http.ResponseWriter, r *http.Request) 
 
 	response.Success(w, map[string]interface{}{
 		"org_units":  orgUnits,
-		"pagination": h.createPagination(page, perPage, total),
+		"pagination": paginationMeta(page, perPage, total),
 	})
 }
 
@@ -354,7 +354,7 @@ func (h *WorkspaceHandler) GetSyncStatus(w http.ResponseWriter, r *http.Request)
 	}
 
 	// Get paginated sync history (default 10 per page)
-	page, perPage := h.getPagination(r)
+	page, perPage := parsePageParams(r)
 	if perPage > 10 {
 		perPage = 10
 	}
@@ -372,44 +372,8 @@ func (h *WorkspaceHandler) GetSyncStatus(w http.ResponseWriter, r *http.Request)
 		"active_syncs":        activeSyncs,
 		"recent_history":      syncHistory,
 		"history_count":       total,
-		"pagination":          h.createPagination(page, perPage, total),
+		"pagination":          paginationMeta(page, perPage, total),
 		"latest_full_sync":    latestFullSync,
 		"latest_group_sync":   latestGroupSync,
 	})
-}
-
-// Helper functions
-
-// getPagination extracts page and per_page from request query parameters.
-func (h *WorkspaceHandler) getPagination(r *http.Request) (int, int) {
-	page := 1
-	perPage := 20
-
-	if pageStr := r.URL.Query().Get("page"); pageStr != "" {
-		if p, err := strconv.Atoi(pageStr); err == nil && p > 0 {
-			page = p
-		}
-	}
-
-	if perPageStr := r.URL.Query().Get("per_page"); perPageStr != "" {
-		if pp, err := strconv.Atoi(perPageStr); err == nil && pp > 0 && pp <= 100 {
-			perPage = pp
-		}
-	}
-
-	return page, perPage
-}
-
-// createPagination creates pagination metadata.
-func (h *WorkspaceHandler) createPagination(page, perPage int, total int64) map[string]interface{} {
-	totalPages := (int(total) + perPage - 1) / perPage
-
-	return map[string]interface{}{
-		"current_page": page,
-		"per_page":     perPage,
-		"total_count":  total,
-		"total_pages":  totalPages,
-		"has_next":     page < totalPages,
-		"has_prev":     page > 1,
-	}
 }
