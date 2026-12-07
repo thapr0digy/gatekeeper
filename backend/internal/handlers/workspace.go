@@ -316,12 +316,12 @@ func (h *WorkspaceHandler) TriggerSync(w http.ResponseWriter, r *http.Request) {
 	}
 
 	response.Success(w, map[string]interface{}{
-		"message":    "sync operation completed",
-		"sync_id":    result.SyncStatus.ID,
-		"status":     result.SyncStatus.Status,
-		"processed":  result.SyncStatus.ProcessedRecords,
-		"failed":     result.SyncStatus.FailedRecords,
-		"errors":     result.ErrorsEncountered,
+		"message":   "sync operation completed",
+		"sync_id":   result.SyncStatus.ID,
+		"status":    result.SyncStatus.Status,
+		"processed": result.SyncStatus.ProcessedRecords,
+		"failed":    result.SyncStatus.FailedRecords,
+		"errors":    result.ErrorsEncountered,
 	})
 }
 
@@ -369,12 +369,12 @@ func (h *WorkspaceHandler) GetSyncStatus(w http.ResponseWriter, r *http.Request)
 	latestGroupSync, _ := h.syncService.GetLatestSyncByType(r.Context(), models.SyncTypeGroupsOnly)
 
 	response.Success(w, map[string]interface{}{
-		"active_syncs":        activeSyncs,
-		"recent_history":      syncHistory,
-		"history_count":       total,
-		"pagination":          h.createPagination(page, perPage, total),
-		"latest_full_sync":    latestFullSync,
-		"latest_group_sync":   latestGroupSync,
+		"active_syncs":      activeSyncs,
+		"recent_history":    syncHistory,
+		"history_count":     total,
+		"pagination":        h.createPagination(page, perPage, total),
+		"latest_full_sync":  latestFullSync,
+		"latest_group_sync": latestGroupSync,
 	})
 }
 

@@ -469,15 +469,15 @@ func (r *autoProvisioningRepository) GetJobStats(ctx context.Context, days int) 
 
 	// Sum provisioned users
 	var result struct {
-		TotalProvisioned int64
-		TotalRemoved     int64
+		TotalProvisioned  int64
+		TotalRemoved      int64
 		TotalRolesCreated int64
 	}
 
 	err = baseQuery.Select(
 		"COALESCE(SUM(assigned_users), 0) as total_provisioned, " +
-		"COALESCE(SUM(removed_users), 0) as total_removed, " +
-		"COALESCE(SUM(created_roles), 0) as total_roles_created",
+			"COALESCE(SUM(removed_users), 0) as total_removed, " +
+			"COALESCE(SUM(created_roles), 0) as total_roles_created",
 	).Scan(&result).Error
 	if err != nil {
 		return nil, err

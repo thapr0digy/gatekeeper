@@ -26,10 +26,10 @@ type TerraformConfig struct {
 
 // TerraformService manages Terraform operations for role provisioning.
 type TerraformService struct {
-	config      *TerraformConfig
-	userRepo    repositories.UserRepository
-	roleRepo    repositories.RoleRepository
-	auditRepo   repositories.AuditLogRepository
+	config    *TerraformConfig
+	userRepo  repositories.UserRepository
+	roleRepo  repositories.RoleRepository
+	auditRepo repositories.AuditLogRepository
 }
 
 // NewTerraformService creates a new TerraformService.
@@ -224,9 +224,9 @@ func (s *TerraformService) SyncGitHubRoles(ctx context.Context, triggeredBy *str
 			"",
 			nil,
 		).WithMetadata(map[string]interface{}{
-			"environment":    s.config.Environment,
-			"user_count":     len(assignments.UserRoleAssignments),
-			"github_org":     s.config.GitHubOrg,
+			"environment": s.config.Environment,
+			"user_count":  len(assignments.UserRoleAssignments),
+			"github_org":  s.config.GitHubOrg,
 		})
 
 		if err := s.auditRepo.Create(ctx, auditLog); err != nil {
@@ -290,4 +290,3 @@ func (s *TerraformService) RevokeUserAccess(ctx context.Context, githubUsername 
 
 	return nil
 }
-

@@ -78,15 +78,15 @@ func (h *ApplicationHandler) GetByID(w http.ResponseWriter, r *http.Request) {
 }
 
 type createApplicationRequest struct {
-	Name                string                         `json:"name"`
-	Description         string                         `json:"description"`
-	AppType             models.AppType                 `json:"app_type"`
-	ExternalID          string                         `json:"external_id"`
-	OwnerIDs            []string                       `json:"owner_ids"`
-	RequiresApproval    *bool                          `json:"requires_approval"`
-	DataSensitivity     models.DataSensitivity         `json:"data_sensitivity"`
-	ToolType            models.ToolType                `json:"tool_type"`
-	BusinessCriticality models.BusinessCriticality     `json:"business_criticality"`
+	Name                string                     `json:"name"`
+	Description         string                     `json:"description"`
+	AppType             models.AppType             `json:"app_type"`
+	ExternalID          string                     `json:"external_id"`
+	OwnerIDs            []string                   `json:"owner_ids"`
+	RequiresApproval    *bool                      `json:"requires_approval"`
+	DataSensitivity     models.DataSensitivity     `json:"data_sensitivity"`
+	ToolType            models.ToolType            `json:"tool_type"`
+	BusinessCriticality models.BusinessCriticality `json:"business_criticality"`
 }
 
 // Create handles POST /api/v1/applications.
@@ -145,13 +145,13 @@ func (h *ApplicationHandler) Create(w http.ResponseWriter, r *http.Request) {
 	criticalityConfig := models.GetCriticalityConfig(criticalityLevel)
 
 	app := &models.Application{
-		Name:                req.Name,
-		Description:         req.Description,
-		AppType:             req.AppType,
-		ExternalID:          req.ExternalID,
-		OwnerIDs:            req.OwnerIDs,
-		RequiresApproval:    true,
-		IsActive:            true,
+		Name:             req.Name,
+		Description:      req.Description,
+		AppType:          req.AppType,
+		ExternalID:       req.ExternalID,
+		OwnerIDs:         req.OwnerIDs,
+		RequiresApproval: true,
+		IsActive:         true,
 		// Three-factor classification fields
 		DataSensitivity:     dataSensitivity,
 		ToolType:            toolType,
@@ -181,15 +181,15 @@ func (h *ApplicationHandler) Create(w http.ResponseWriter, r *http.Request) {
 }
 
 type updateApplicationRequest struct {
-	Name                *string                         `json:"name"`
-	Description         *string                         `json:"description"`
-	ExternalID          *string                         `json:"external_id"`
-	OwnerIDs            []string                        `json:"owner_ids"`
-	RequiresApproval    *bool                           `json:"requires_approval"`
-	IsActive            *bool                           `json:"is_active"`
-	DataSensitivity     *models.DataSensitivity         `json:"data_sensitivity"`
-	ToolType            *models.ToolType                `json:"tool_type"`
-	BusinessCriticality *models.BusinessCriticality     `json:"business_criticality"`
+	Name                *string                     `json:"name"`
+	Description         *string                     `json:"description"`
+	ExternalID          *string                     `json:"external_id"`
+	OwnerIDs            []string                    `json:"owner_ids"`
+	RequiresApproval    *bool                       `json:"requires_approval"`
+	IsActive            *bool                       `json:"is_active"`
+	DataSensitivity     *models.DataSensitivity     `json:"data_sensitivity"`
+	ToolType            *models.ToolType            `json:"tool_type"`
+	BusinessCriticality *models.BusinessCriticality `json:"business_criticality"`
 }
 
 // Update handles PATCH /api/v1/applications/{id}.
@@ -339,7 +339,7 @@ func (h *ApplicationHandler) Delete(w http.ResponseWriter, r *http.Request) {
 	}
 
 	response.Success(w, map[string]string{
-		"message": "Application deleted successfully",
+		"message":             "Application deleted successfully",
 		"deleted_application": app.Name,
 	})
 }

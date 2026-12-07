@@ -220,11 +220,11 @@ func (c *WorkspaceClient) HasGroupMembership(ctx context.Context, groupKey, memb
 
 // DeltaSyncResult represents the result of a delta synchronization operation.
 type DeltaSyncResult struct {
-	Changes           []DeltaChange `json:"changes"`
-	NextSyncToken     string        `json:"next_sync_token"`
-	HasMoreChanges    bool          `json:"has_more_changes"`
-	TotalChanges      int           `json:"total_changes"`
-	QueryDuration     time.Duration `json:"query_duration"`
+	Changes        []DeltaChange `json:"changes"`
+	NextSyncToken  string        `json:"next_sync_token"`
+	HasMoreChanges bool          `json:"has_more_changes"`
+	TotalChanges   int           `json:"total_changes"`
+	QueryDuration  time.Duration `json:"query_duration"`
 }
 
 // DeltaChange represents a single change detected during delta synchronization.
@@ -239,10 +239,10 @@ type DeltaChange struct {
 
 // DeltaQueryOptions contains options for delta synchronization queries.
 type DeltaQueryOptions struct {
-	SyncToken    string        `json:"sync_token"`     // Token from previous sync
-	MaxResults   int64         `json:"max_results"`    // Maximum number of changes to return
-	Timeout      time.Duration `json:"timeout"`        // Query timeout
-	IncludeBody  bool          `json:"include_body"`   // Whether to include full resource data
+	SyncToken   string        `json:"sync_token"`   // Token from previous sync
+	MaxResults  int64         `json:"max_results"`  // Maximum number of changes to return
+	Timeout     time.Duration `json:"timeout"`      // Query timeout
+	IncludeBody bool          `json:"include_body"` // Whether to include full resource data
 }
 
 // ListUsersDelta performs incremental synchronization of users using Google's delta query API.
@@ -512,25 +512,25 @@ func (c *WorkspaceClient) ValidateSyncToken(syncToken string) (bool, error) {
 func (c *WorkspaceClient) GetDeltaSyncCapabilities() map[string]interface{} {
 	return map[string]interface{}{
 		"users": map[string]interface{}{
-			"supported":           true,
+			"supported":          true,
 			"true_delta":         false, // Google Admin API doesn't support true delta for users
 			"timestamp_based":    true,
 			"max_token_age_days": 30,
 		},
 		"groups": map[string]interface{}{
-			"supported":           true,
+			"supported":          true,
 			"true_delta":         false,
 			"timestamp_based":    true,
 			"max_token_age_days": 30,
 		},
 		"org_units": map[string]interface{}{
-			"supported":           true,
+			"supported":          true,
 			"true_delta":         false,
 			"timestamp_based":    true,
 			"max_token_age_days": 30,
 		},
 		"memberships": map[string]interface{}{
-			"supported":           true,
+			"supported":          true,
 			"true_delta":         false,
 			"group_based":        true,
 			"max_token_age_days": 30,
@@ -549,10 +549,10 @@ func (c *WorkspaceClient) EstimateDeltaSyncEfficiency(lastSyncTime time.Time, re
 
 	// Estimated daily change rates (percentage of resources that change per day)
 	changeRates := map[string]float64{
-		"users":       0.02, // 2% of users change daily
-		"groups":      0.01, // 1% of groups change daily
+		"users":       0.02,  // 2% of users change daily
+		"groups":      0.01,  // 1% of groups change daily
 		"org_units":   0.001, // 0.1% of org units change daily
-		"memberships": 0.05, // 5% of memberships change daily
+		"memberships": 0.05,  // 5% of memberships change daily
 	}
 
 	dailyChangeRate, exists := changeRates[resourceType]
@@ -584,6 +584,6 @@ func isNotFoundError(err error) bool {
 	}
 	errStr := err.Error()
 	return strings.Contains(errStr, "404") ||
-		   strings.Contains(errStr, "notFound") ||
-		   strings.Contains(errStr, "not found")
+		strings.Contains(errStr, "notFound") ||
+		strings.Contains(errStr, "not found")
 }

@@ -18,20 +18,20 @@ import (
 
 // WorkspaceSyncService handles synchronization of Google Workspace data.
 type WorkspaceSyncService struct {
-	workspaceClient        *google.WorkspaceClient
-	groupRepo              repositories.WorkspaceGroupRepository
-	groupMemberRepo        repositories.WorkspaceGroupMemberRepository
-	orgUnitRepo            repositories.WorkspaceOrgUnitRepository
-	syncStatusRepo         repositories.WorkspaceSyncStatusRepository
-	userRepo               repositories.UserRepository
+	workspaceClient *google.WorkspaceClient
+	groupRepo       repositories.WorkspaceGroupRepository
+	groupMemberRepo repositories.WorkspaceGroupMemberRepository
+	orgUnitRepo     repositories.WorkspaceOrgUnitRepository
+	syncStatusRepo  repositories.WorkspaceSyncStatusRepository
+	userRepo        repositories.UserRepository
 
 	// Delta sync repositories
-	deltaStateRepo         repositories.WorkspaceDeltaStateRepository
-	deltaChangeRepo        repositories.WorkspaceDeltaChangeRepository
-	deltaMetricsRepo       repositories.WorkspaceDeltaSyncMetricsRepository
+	deltaStateRepo   repositories.WorkspaceDeltaStateRepository
+	deltaChangeRepo  repositories.WorkspaceDeltaChangeRepository
+	deltaMetricsRepo repositories.WorkspaceDeltaSyncMetricsRepository
 
 	// Rollback service for automatic snapshot creation
-	rollbackService        *WorkspaceRollbackService
+	rollbackService *WorkspaceRollbackService
 }
 
 // NewWorkspaceSyncService creates a new workspace sync service.
@@ -100,17 +100,17 @@ type WorkspaceSyncResult struct {
 	ErrorsEncountered []string
 
 	// Per-resource details for sync summary
-	GroupNames        []string                               // names of groups synced
-	MembersByGroup    map[string]int                         // group name → member count
-	OrgUnitNames      []string                               // names of org units synced
-	Changes           []SyncChange                           // individual mutations
+	GroupNames     []string       // names of groups synced
+	MembersByGroup map[string]int // group name → member count
+	OrgUnitNames   []string       // names of org units synced
+	Changes        []SyncChange   // individual mutations
 
 	// Delta sync specific results
-	IsDeltaSync       bool                                   `json:"is_delta_sync"`
-	DeltaMetrics      []*models.WorkspaceDeltaSyncMetrics   `json:"delta_metrics,omitempty"`
-	EfficiencyGained  float64                               `json:"efficiency_gained,omitempty"`
-	ChangesDetected   int                                   `json:"changes_detected,omitempty"`
-	FallbackReason    string                                `json:"fallback_reason,omitempty"` // Reason for fallback to full sync
+	IsDeltaSync      bool                                `json:"is_delta_sync"`
+	DeltaMetrics     []*models.WorkspaceDeltaSyncMetrics `json:"delta_metrics,omitempty"`
+	EfficiencyGained float64                             `json:"efficiency_gained,omitempty"`
+	ChangesDetected  int                                 `json:"changes_detected,omitempty"`
+	FallbackReason   string                              `json:"fallback_reason,omitempty"` // Reason for fallback to full sync
 }
 
 // PerformFullSync performs a complete synchronization of all workspace data.
@@ -812,7 +812,7 @@ func (s *WorkspaceSyncService) PerformDeltaSync(ctx context.Context, options *Sy
 type DeltaSyncPlan struct {
 	ResourceType     models.WorkspaceDeltaResourceType
 	RequiresFullSync bool
-	Reason           string                         // Reason for full sync requirement
+	Reason           string // Reason for full sync requirement
 	DeltaState       *models.WorkspaceDeltaState
 }
 

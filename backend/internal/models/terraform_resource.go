@@ -14,13 +14,13 @@ import (
 type TerraformResource struct {
 	ID               string    `json:"id" gorm:"type:uuid;primaryKey"`
 	Provider         string    `json:"provider" gorm:"not null;index;uniqueIndex:idx_provider_terraform_key,priority:1;uniqueIndex:idx_provider_external_id,priority:1"` // 'github', 'google_workspace'
-	ResourceType     string    `json:"resource_type" gorm:"not null"`            // 'team', 'group', 'repository'
+	ResourceType     string    `json:"resource_type" gorm:"not null"`                                                                                                    // 'team', 'group', 'repository'
 	TerraformKey     string    `json:"terraform_key" gorm:"not null;uniqueIndex:idx_provider_terraform_key,priority:2"`
 	ExternalID       string    `json:"external_id" gorm:"not null;uniqueIndex:idx_provider_external_id,priority:2"`
 	Name             string    `json:"name" gorm:"not null"`
 	Description      string    `json:"description"`
 	ParentResourceID *string   `json:"parent_resource_id" gorm:"type:uuid;index"`
-	Metadata         JSONMap   `json:"metadata" gorm:"type:json"`                // Provider-specific metadata
+	Metadata         JSONMap   `json:"metadata" gorm:"type:json"` // Provider-specific metadata
 	CreatedAt        time.Time `json:"created_at"`
 	UpdatedAt        time.Time `json:"updated_at"`
 
@@ -39,21 +39,21 @@ func (tr *TerraformResource) BeforeCreate(tx *gorm.DB) error {
 
 // TerraformSyncOperation represents a sync operation between Terraform and Gatekeeper.
 type TerraformSyncOperation struct {
-	ID               string    `json:"id" gorm:"type:uuid;primaryKey"`
-	OperationType    string    `json:"operation_type" gorm:"not null"`           // 'sync_all', 'sync_provider'
-	Provider         *string   `json:"provider"`                                 // specific provider or NULL for all
-	Status           string    `json:"status" gorm:"default:'running'"`          // 'running', 'completed', 'failed'
-	StartedAt        time.Time `json:"started_at"`
+	ID               string     `json:"id" gorm:"type:uuid;primaryKey"`
+	OperationType    string     `json:"operation_type" gorm:"not null"`  // 'sync_all', 'sync_provider'
+	Provider         *string    `json:"provider"`                        // specific provider or NULL for all
+	Status           string     `json:"status" gorm:"default:'running'"` // 'running', 'completed', 'failed'
+	StartedAt        time.Time  `json:"started_at"`
 	CompletedAt      *time.Time `json:"completed_at"`
-	DurationMs       *int      `json:"duration_ms"`                              // operation duration in milliseconds
-	ResourcesCreated int       `json:"resources_created" gorm:"default:0"`
-	ResourcesUpdated int       `json:"resources_updated" gorm:"default:0"`
-	ResourcesDeleted int       `json:"resources_deleted" gorm:"default:0"`
-	RolesCreated     int       `json:"roles_created" gorm:"default:0"`
-	RolesUpdated     int       `json:"roles_updated" gorm:"default:0"`
-	ErrorMessage     string    `json:"error_message" gorm:"type:text"`
-	TriggeredBy      string    `json:"triggered_by" gorm:"default:'scheduled'"` // 'manual', 'scheduled', 'startup'
-	Metadata         JSONMap   `json:"metadata" gorm:"type:json"`
+	DurationMs       *int       `json:"duration_ms"` // operation duration in milliseconds
+	ResourcesCreated int        `json:"resources_created" gorm:"default:0"`
+	ResourcesUpdated int        `json:"resources_updated" gorm:"default:0"`
+	ResourcesDeleted int        `json:"resources_deleted" gorm:"default:0"`
+	RolesCreated     int        `json:"roles_created" gorm:"default:0"`
+	RolesUpdated     int        `json:"roles_updated" gorm:"default:0"`
+	ErrorMessage     string     `json:"error_message" gorm:"type:text"`
+	TriggeredBy      string     `json:"triggered_by" gorm:"default:'scheduled'"` // 'manual', 'scheduled', 'startup'
+	Metadata         JSONMap    `json:"metadata" gorm:"type:json"`
 }
 
 // BeforeCreate generates a UUID before creating a new sync operation.

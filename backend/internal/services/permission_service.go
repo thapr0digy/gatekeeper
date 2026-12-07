@@ -34,11 +34,11 @@ func NewPermissionService(
 
 // PermissionCheckResult contains the result of a permission check.
 type PermissionCheckResult struct {
-	HasPermission   bool                          `json:"has_permission"`
-	DirectGrants    []*models.UserPermission      `json:"direct_grants,omitempty"`
-	GroupGrants     []*models.UserPermissionGroup `json:"group_grants,omitempty"`
-	LegacyAdmin     bool                          `json:"legacy_admin,omitempty"`
-	CheckedAt       time.Time                     `json:"checked_at"`
+	HasPermission bool                          `json:"has_permission"`
+	DirectGrants  []*models.UserPermission      `json:"direct_grants,omitempty"`
+	GroupGrants   []*models.UserPermissionGroup `json:"group_grants,omitempty"`
+	LegacyAdmin   bool                          `json:"legacy_admin,omitempty"`
+	CheckedAt     time.Time                     `json:"checked_at"`
 }
 
 // HasPermission checks if a user has a specific permission.

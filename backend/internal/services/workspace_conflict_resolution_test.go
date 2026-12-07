@@ -5,10 +5,10 @@ import (
 	"testing"
 	"time"
 
-	"github.com/yourorg/gatekeeper/internal/models"
-	"github.com/yourorg/gatekeeper/internal/repositories"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/mock"
+	"github.com/yourorg/gatekeeper/internal/models"
+	"github.com/yourorg/gatekeeper/internal/repositories"
 )
 
 // Mock repositories for testing
@@ -396,11 +396,11 @@ func TestWorkspaceConflictResolutionService_DetectConflicts(t *testing.T) {
 
 	// Test data
 	options := &ConflictDetectionOptions{
-		SyncStatusID: "test-sync-status-id",
-		ResourceType: models.DeltaResourceTypeGroups,
-		CheckHierarchy: true,
+		SyncStatusID:    "test-sync-status-id",
+		ResourceType:    models.DeltaResourceTypeGroups,
+		CheckHierarchy:  true,
 		CheckDuplicates: true,
-		MaxConflicts: 10,
+		MaxConflicts:    10,
 	}
 
 	// Group field detection lists every group; an empty workspace has none.

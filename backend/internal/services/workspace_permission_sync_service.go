@@ -299,10 +299,10 @@ func (s *WorkspacePermissionSyncService) hasSystemAdminPermissionGroup(ctx conte
 // GetSyncStatus returns the current status of the sync service.
 func (s *WorkspacePermissionSyncService) GetSyncStatus() map[string]interface{} {
 	return map[string]interface{}{
-		"is_running":                  s.isRunning,
-		"sync_interval":              s.syncInterval.String(),
-		"workspace_admin_group":       s.workspaceAdminGroupEmail,
-		"system_admin_group":          s.systemAdminGroupName,
-		"workspace_auth_configured":   s.workspaceAuthService != nil,
+		"is_running":                s.isRunning,
+		"sync_interval":             s.syncInterval.String(),
+		"workspace_admin_group":     s.workspaceAdminGroupEmail,
+		"system_admin_group":        s.systemAdminGroupName,
+		"workspace_auth_configured": s.workspaceAuthService != nil,
 	}
 }

@@ -25,20 +25,20 @@ type User struct {
 	IsAdmin          bool       `json:"is_admin" gorm:"default:false"`
 
 	// Google Workspace attributes
-	EmployeeID       *string    `json:"employee_id"`
-	Location         *string    `json:"location"`
-	PhoneNumber      *string    `json:"phone_number"`
-	OrgUnitID        *string    `json:"org_unit_id" gorm:"type:uuid"`
-	OrgUnit          *WorkspaceOrgUnit `json:"org_unit,omitempty" gorm:"foreignKey:OrgUnitID"`
-	LastWorkspaceSync *time.Time `json:"last_workspace_sync"`
-	CreatedAt        time.Time  `json:"created_at"`
-	UpdatedAt        time.Time  `json:"updated_at"`
+	EmployeeID        *string           `json:"employee_id"`
+	Location          *string           `json:"location"`
+	PhoneNumber       *string           `json:"phone_number"`
+	OrgUnitID         *string           `json:"org_unit_id" gorm:"type:uuid"`
+	OrgUnit           *WorkspaceOrgUnit `json:"org_unit,omitempty" gorm:"foreignKey:OrgUnitID"`
+	LastWorkspaceSync *time.Time        `json:"last_workspace_sync"`
+	CreatedAt         time.Time         `json:"created_at"`
+	UpdatedAt         time.Time         `json:"updated_at"`
 
 	// Associations
-	Roles              []Role                   `json:"roles,omitempty" gorm:"many2many:user_roles;"`
-	DirectReports      []User                   `json:"direct_reports,omitempty" gorm:"foreignKey:ManagerID"`
-	AccessRequests     []AccessRequest          `json:"-" gorm:"foreignKey:RequesterID"`
-	WorkspaceGroups    []WorkspaceGroupMember   `json:"workspace_groups,omitempty" gorm:"foreignKey:UserID"`
+	Roles           []Role                 `json:"roles,omitempty" gorm:"many2many:user_roles;"`
+	DirectReports   []User                 `json:"direct_reports,omitempty" gorm:"foreignKey:ManagerID"`
+	AccessRequests  []AccessRequest        `json:"-" gorm:"foreignKey:RequesterID"`
+	WorkspaceGroups []WorkspaceGroupMember `json:"workspace_groups,omitempty" gorm:"foreignKey:UserID"`
 }
 
 // BeforeCreate generates a UUID before creating a new user.

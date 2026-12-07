@@ -100,21 +100,21 @@ type WorkspaceConflictNotificationRepository interface {
 
 // ConflictTrend represents conflict trend data for analytics.
 type ConflictTrend struct {
-	Date         time.Time                     `json:"date"`
-	ConflictType models.WorkspaceConflictType  `json:"conflict_type"`
-	Count        int                           `json:"count"`
+	Date         time.Time                        `json:"date"`
+	ConflictType models.WorkspaceConflictType     `json:"conflict_type"`
+	Count        int                              `json:"count"`
 	Severity     models.WorkspaceConflictSeverity `json:"severity"`
 }
 
 // ConflictResolutionMetrics represents resolution performance metrics.
 type ConflictResolutionMetrics struct {
-	TotalConflicts     int64                                               `json:"total_conflicts"`
-	ResolvedConflicts  int64                                               `json:"resolved_conflicts"`
-	PendingConflicts   int64                                               `json:"pending_conflicts"`
-	EscalatedConflicts int64                                               `json:"escalated_conflicts"`
-	AutoResolutionRate float64                                             `json:"auto_resolution_rate"`
-	ResolutionTimes    map[models.WorkspaceConflictSeverity]time.Duration  `json:"resolution_times"`
-	FailureRate        float64                                             `json:"failure_rate"`
+	TotalConflicts     int64                                              `json:"total_conflicts"`
+	ResolvedConflicts  int64                                              `json:"resolved_conflicts"`
+	PendingConflicts   int64                                              `json:"pending_conflicts"`
+	EscalatedConflicts int64                                              `json:"escalated_conflicts"`
+	AutoResolutionRate float64                                            `json:"auto_resolution_rate"`
+	ResolutionTimes    map[models.WorkspaceConflictSeverity]time.Duration `json:"resolution_times"`
+	FailureRate        float64                                            `json:"failure_rate"`
 }
 
 // workspaceConflictRepository implements WorkspaceConflictRepository using GORM.

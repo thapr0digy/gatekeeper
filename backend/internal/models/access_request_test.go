@@ -48,8 +48,8 @@ func TestAccessRequest_CanBeReviewedBy_WithMultipleOwners(t *testing.T) {
 	}
 	role := Role{Application: app}
 	request := &AccessRequest{
-		Role: role,
-		Status: "pending",
+		Role:        role,
+		Status:      "pending",
 		OwnerStatus: "pending",
 	}
 

@@ -111,7 +111,7 @@ func (m *mockApplicationRepo) GetByExternalID(_ context.Context, externalID stri
 	return nil, nil
 }
 func (m *mockApplicationRepo) Update(_ context.Context, app *models.Application) error { return nil }
-func (m *mockApplicationRepo) Delete(_ context.Context, id string) error              { return nil }
+func (m *mockApplicationRepo) Delete(_ context.Context, id string) error               { return nil }
 func (m *mockApplicationRepo) List(_ context.Context, filter *repositories.ApplicationFilter) ([]*models.Application, error) {
 	return nil, nil
 }

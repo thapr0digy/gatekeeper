@@ -19,15 +19,15 @@ type WorkspaceDeltaState struct {
 	LastFullSyncTime *time.Time `json:"last_full_sync_time"` // Timestamp of last full sync
 
 	// State management
-	IsFullSyncRequired bool                      `json:"is_full_sync_required" gorm:"default:true"` // Whether a full sync is needed
-	SyncState          WorkspaceDeltaSyncState   `json:"sync_state" gorm:"size:20;default:'ready'"` // Current state
-	ErrorCount         int                       `json:"error_count" gorm:"default:0"`              // Consecutive error count
-	LastError          string                    `json:"last_error"`                                 // Last error message
+	IsFullSyncRequired bool                    `json:"is_full_sync_required" gorm:"default:true"` // Whether a full sync is needed
+	SyncState          WorkspaceDeltaSyncState `json:"sync_state" gorm:"size:20;default:'ready'"` // Current state
+	ErrorCount         int                     `json:"error_count" gorm:"default:0"`              // Consecutive error count
+	LastError          string                  `json:"last_error"`                                // Last error message
 
 	// Metadata
-	SyncDetails  string    `json:"sync_details"`              // JSON metadata about sync configuration
-	CreatedAt    time.Time `json:"created_at"`
-	UpdatedAt    time.Time `json:"updated_at"`
+	SyncDetails string    `json:"sync_details"` // JSON metadata about sync configuration
+	CreatedAt   time.Time `json:"created_at"`
+	UpdatedAt   time.Time `json:"updated_at"`
 }
 
 // WorkspaceDeltaResourceType represents the type of workspace resource being synchronized.
@@ -115,14 +115,14 @@ type WorkspaceDeltaChange struct {
 	ID           string                     `json:"id" gorm:"type:uuid;primaryKey"`
 	SyncStatusID string                     `json:"sync_status_id" gorm:"type:uuid;not null;index"`
 	ResourceType WorkspaceDeltaResourceType `json:"resource_type" gorm:"size:20;not null"`
-	ResourceID   string                     `json:"resource_id" gorm:"not null"`        // Google ID of the changed resource
+	ResourceID   string                     `json:"resource_id" gorm:"not null"` // Google ID of the changed resource
 	ChangeType   WorkspaceDeltaChangeType   `json:"change_type" gorm:"size:20;not null"`
 
 	// Change details
-	ChangeData    string                     `json:"change_data"`    // JSON representation of the change
-	ProcessedAt   *time.Time                 `json:"processed_at"`   // When the change was processed
+	ChangeData    string                      `json:"change_data"`                                     // JSON representation of the change
+	ProcessedAt   *time.Time                  `json:"processed_at"`                                    // When the change was processed
 	ProcessStatus WorkspaceDeltaProcessStatus `json:"process_status" gorm:"size:20;default:'pending'"` // Processing status
-	ErrorMessage  string                     `json:"error_message"`  // Error message if processing failed
+	ErrorMessage  string                      `json:"error_message"`                                   // Error message if processing failed
 
 	// Metadata
 	DetectedAt time.Time `json:"detected_at" gorm:"autoCreateTime"`
@@ -195,9 +195,9 @@ type WorkspaceDeltaSyncMetrics struct {
 	ResourceType WorkspaceDeltaResourceType `json:"resource_type" gorm:"size:20;not null"`
 
 	// Performance metrics
-	DeltaQueryDuration   time.Duration `json:"delta_query_duration"`   // Time to query Google API
-	ProcessingDuration   time.Duration `json:"processing_duration"`    // Time to process changes
-	TotalDuration        time.Duration `json:"total_duration"`         // Total sync time
+	DeltaQueryDuration time.Duration `json:"delta_query_duration"` // Time to query Google API
+	ProcessingDuration time.Duration `json:"processing_duration"`  // Time to process changes
+	TotalDuration      time.Duration `json:"total_duration"`       // Total sync time
 
 	// Change counts
 	ChangesDetected int `json:"changes_detected"` // Total changes detected
@@ -208,9 +208,9 @@ type WorkspaceDeltaSyncMetrics struct {
 	ChangesFailed   int `json:"changes_failed"`   // Changes that failed to process
 
 	// Efficiency metrics
-	PercentageSaved     float64 `json:"percentage_saved"`      // Percentage of work saved vs full sync
-	ResourcesProcessed  int     `json:"resources_processed"`   // Total resources that would be in full sync
-	ApiCallsSaved       int     `json:"api_calls_saved"`       // API calls saved vs full sync
+	PercentageSaved    float64 `json:"percentage_saved"`    // Percentage of work saved vs full sync
+	ResourcesProcessed int     `json:"resources_processed"` // Total resources that would be in full sync
+	ApiCallsSaved      int     `json:"api_calls_saved"`     // API calls saved vs full sync
 
 	CreatedAt time.Time `json:"created_at"`
 

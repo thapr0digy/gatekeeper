@@ -33,10 +33,10 @@ func NewBaseAssignmentHandler(
 
 // CreateBaseAssignmentRequest represents the request body for creating a base assignment.
 type CreateBaseAssignmentRequest struct {
-	ApplicationID   string                 `json:"application_id"`
-	AssignmentType  models.AssignmentType  `json:"assignment_type"`
-	AssignmentValue string                 `json:"assignment_value"`
-	AccessLevel     string                 `json:"access_level"`
+	ApplicationID   string                `json:"application_id"`
+	AssignmentType  models.AssignmentType `json:"assignment_type"`
+	AssignmentValue string                `json:"assignment_value"`
+	AccessLevel     string                `json:"access_level"`
 }
 
 // BaseAssignmentResponse extends the base assignment with affected users count.

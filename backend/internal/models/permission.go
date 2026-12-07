@@ -42,11 +42,11 @@ const (
 	PermissionAccessRequestAdmin   Permission = "access_request:admin"
 
 	// Workspace permissions
-	PermissionWorkspaceView         Permission = "workspace:view"
-	PermissionWorkspaceSync         Permission = "workspace:sync"
-	PermissionWorkspaceGroupManage  Permission = "workspace:group:manage"
-	PermissionWorkspaceOrgUnitView  Permission = "workspace:orgunit:view"
-	PermissionWorkspaceAdmin        Permission = "workspace:admin"
+	PermissionWorkspaceView        Permission = "workspace:view"
+	PermissionWorkspaceSync        Permission = "workspace:sync"
+	PermissionWorkspaceGroupManage Permission = "workspace:group:manage"
+	PermissionWorkspaceOrgUnitView Permission = "workspace:orgunit:view"
+	PermissionWorkspaceAdmin       Permission = "workspace:admin"
 
 	// Audit and compliance permissions
 	PermissionAuditLogView Permission = "audit:view"
@@ -57,8 +57,8 @@ const (
 	PermissionSystemAdmin  Permission = "system:admin" // Super admin - all permissions
 
 	// Terraform permissions
-	PermissionTerraformView Permission = "terraform:view"
-	PermissionTerraformSync Permission = "terraform:sync"
+	PermissionTerraformView  Permission = "terraform:view"
+	PermissionTerraformSync  Permission = "terraform:sync"
 	PermissionTerraformAdmin Permission = "terraform:admin"
 )
 
@@ -130,31 +130,31 @@ func (ps *PermissionSlice) parseArray(s string) error {
 type PermissionScope string
 
 const (
-	ScopeGlobal       PermissionScope = "global"       // System-wide permission
-	ScopeApplication  PermissionScope = "application"  // Specific application
-	ScopeRole         PermissionScope = "role"         // Specific role
-	ScopeGroup        PermissionScope = "group"        // Specific workspace group
-	ScopeOrgUnit      PermissionScope = "orgunit"      // Specific organizational unit
-	ScopeUser         PermissionScope = "user"         // Specific user
+	ScopeGlobal      PermissionScope = "global"      // System-wide permission
+	ScopeApplication PermissionScope = "application" // Specific application
+	ScopeRole        PermissionScope = "role"        // Specific role
+	ScopeGroup       PermissionScope = "group"       // Specific workspace group
+	ScopeOrgUnit     PermissionScope = "orgunit"     // Specific organizational unit
+	ScopeUser        PermissionScope = "user"        // Specific user
 )
 
 // UserPermission represents a permission granted to a user.
 type UserPermission struct {
-	ID           string          `json:"id" gorm:"type:uuid;primaryKey"`
-	UserID       string          `json:"user_id" gorm:"type:uuid;not null;index"`
-	Permission   Permission      `json:"permission" gorm:"size:100;not null"`
-	Scope        PermissionScope `json:"scope" gorm:"size:20;not null;default:'global'"`
-	ResourceID   *string         `json:"resource_id" gorm:"type:uuid;index"` // ID of the specific resource (app, role, etc.)
-	GrantedBy    *string         `json:"granted_by" gorm:"type:uuid"`
-	GrantedAt    time.Time       `json:"granted_at" gorm:"autoCreateTime"`
-	ExpiresAt    *time.Time      `json:"expires_at"`
-	IsActive     bool            `json:"is_active" gorm:"default:true"`
-	CreatedAt    time.Time       `json:"created_at"`
-	UpdatedAt    time.Time       `json:"updated_at"`
+	ID         string          `json:"id" gorm:"type:uuid;primaryKey"`
+	UserID     string          `json:"user_id" gorm:"type:uuid;not null;index"`
+	Permission Permission      `json:"permission" gorm:"size:100;not null"`
+	Scope      PermissionScope `json:"scope" gorm:"size:20;not null;default:'global'"`
+	ResourceID *string         `json:"resource_id" gorm:"type:uuid;index"` // ID of the specific resource (app, role, etc.)
+	GrantedBy  *string         `json:"granted_by" gorm:"type:uuid"`
+	GrantedAt  time.Time       `json:"granted_at" gorm:"autoCreateTime"`
+	ExpiresAt  *time.Time      `json:"expires_at"`
+	IsActive   bool            `json:"is_active" gorm:"default:true"`
+	CreatedAt  time.Time       `json:"created_at"`
+	UpdatedAt  time.Time       `json:"updated_at"`
 
 	// Associations
-	User     User  `json:"user,omitempty" gorm:"foreignKey:UserID"`
-	Granter  *User `json:"granter,omitempty" gorm:"foreignKey:GrantedBy"`
+	User    User  `json:"user,omitempty" gorm:"foreignKey:UserID"`
+	Granter *User `json:"granter,omitempty" gorm:"foreignKey:GrantedBy"`
 }
 
 // BeforeCreate generates a UUID before creating a new user permission.

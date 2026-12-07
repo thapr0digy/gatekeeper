@@ -16,20 +16,20 @@ import (
 
 // WorkspaceRollbackService handles rollback operations and snapshot management.
 type WorkspaceRollbackService struct {
-	snapshotRepo         repositories.WorkspaceRollbackSnapshotRepository
-	operationRepo        repositories.WorkspaceRollbackOperationRepository
-	validationRepo       repositories.WorkspaceRollbackValidationRepository
-	auditRepo            repositories.WorkspaceRollbackAuditRepository
-	auditLogRepo         repositories.AuditLogRepository
+	snapshotRepo   repositories.WorkspaceRollbackSnapshotRepository
+	operationRepo  repositories.WorkspaceRollbackOperationRepository
+	validationRepo repositories.WorkspaceRollbackValidationRepository
+	auditRepo      repositories.WorkspaceRollbackAuditRepository
+	auditLogRepo   repositories.AuditLogRepository
 
 	// Workspace repositories for rollback operations
-	groupRepo            repositories.WorkspaceGroupRepository
-	groupMemberRepo      repositories.WorkspaceGroupMemberRepository
-	orgUnitRepo          repositories.WorkspaceOrgUnitRepository
-	userRepo             repositories.UserRepository
+	groupRepo       repositories.WorkspaceGroupRepository
+	groupMemberRepo repositories.WorkspaceGroupMemberRepository
+	orgUnitRepo     repositories.WorkspaceOrgUnitRepository
+	userRepo        repositories.UserRepository
 
 	// Conflict resolution service
-	conflictService      *WorkspaceConflictResolutionService
+	conflictService *WorkspaceConflictResolutionService
 }
 
 // NewWorkspaceRollbackService creates a new workspace rollback service.
@@ -82,9 +82,9 @@ type RollbackOptions struct {
 	RollbackStrategy   models.WorkspaceRollbackStrategy
 	ConflictResolution models.WorkspaceConflictResolutionStrategy
 	ResourcesAffected  []string
-	DryRun            bool
-	ForceRollback     bool
-	RequiresApproval  bool
+	DryRun             bool
+	ForceRollback      bool
+	RequiresApproval   bool
 }
 
 // CreateSnapshot creates a state snapshot for rollback purposes.
@@ -146,11 +146,11 @@ func (s *WorkspaceRollbackService) CreateSnapshot(ctx context.Context, syncStatu
 	// Log snapshot creation in audit system
 	auditLog := models.NewAuditLog(nil, models.AuditAction("workspace.snapshot_created"), models.ResourceType("workspace_snapshot"), &snapshot.ID)
 	auditLog.WithMetadata(map[string]interface{}{
-		"resource_type":    options.ResourceType,
-		"snapshot_type":    options.SnapshotType,
-		"trigger_type":     options.TriggerType,
-		"record_count":     recordCount,
-		"compressed_size":  compressedSize,
+		"resource_type":     options.ResourceType,
+		"snapshot_type":     options.SnapshotType,
+		"trigger_type":      options.TriggerType,
+		"record_count":      recordCount,
+		"compressed_size":   compressedSize,
 		"compression_ratio": snapshot.CompressionRatio,
 	})
 	if err := s.auditLogRepo.Create(ctx, auditLog); err != nil {
@@ -196,9 +196,9 @@ func (s *WorkspaceRollbackService) InitiateRollback(ctx context.Context, snapsho
 		RollbackStrategy:   options.RollbackStrategy,
 		ConflictResolution: options.ConflictResolution,
 		ResourcesAffected:  options.ResourcesAffected,
-		DryRun:            options.DryRun,
-		ForceRollback:     options.ForceRollback,
-		InitiatedAt:       time.Now(),
+		DryRun:             options.DryRun,
+		ForceRollback:      options.ForceRollback,
+		InitiatedAt:        time.Now(),
 	}
 
 	// If approval not required, mark as approved
@@ -232,8 +232,8 @@ func (s *WorkspaceRollbackService) InitiateRollback(ctx context.Context, snapsho
 		"operation_id":      operation.ID,
 		"operation_type":    options.OperationType,
 		"rollback_strategy": options.RollbackStrategy,
-		"dry_run":          options.DryRun,
-		"force_rollback":   options.ForceRollback,
+		"dry_run":           options.DryRun,
+		"force_rollback":    options.ForceRollback,
 	})
 	if err := s.auditLogRepo.Create(ctx, auditLog); err != nil {
 		log.Printf("Failed to create system audit log: %v", err)
@@ -803,17 +803,17 @@ func (s *WorkspaceRollbackService) runPostRollbackValidation(ctx context.Context
 			RollbackOperationID: operation.ID,
 			ValidationType:      models.ValidationTypeIntegrity,
 			ValidationStatus:    models.ValidationStatusRunning,
-			CheckName:          "Data Integrity Check",
-			CheckDescription:   "Verify data integrity after rollback",
-			StartedAt:          time.Now(),
+			CheckName:           "Data Integrity Check",
+			CheckDescription:    "Verify data integrity after rollback",
+			StartedAt:           time.Now(),
 		},
 		{
 			RollbackOperationID: operation.ID,
 			ValidationType:      models.ValidationTypeConsistency,
 			ValidationStatus:    models.ValidationStatusRunning,
-			CheckName:          "Consistency Check",
-			CheckDescription:   "Verify data consistency after rollback",
-			StartedAt:          time.Now(),
+			CheckName:           "Consistency Check",
+			CheckDescription:    "Verify data consistency after rollback",
+			StartedAt:           time.Now(),
 		},
 	}
 

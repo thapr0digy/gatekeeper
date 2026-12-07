@@ -40,16 +40,16 @@ func (h *WorkspaceRollbackHandler) CreateSnapshot(w http.ResponseWriter, r *http
 
 	// Parse create snapshot request
 	var req struct {
-		SyncStatusID        string                                  `json:"sync_status_id"`
-		SnapshotType        models.WorkspaceSnapshotType            `json:"snapshot_type"`
-		ResourceType        models.WorkspaceDeltaResourceType       `json:"resource_type"`
-		TriggerType         models.WorkspaceSnapshotTriggerType     `json:"trigger_type"`
-		IsRollbackTarget    bool                                    `json:"is_rollback_target"`
-		RollbackRequirement models.WorkspaceRollbackRequirement     `json:"rollback_requirement"`
-		StateDescription    string                                  `json:"state_description"`
-		ExpirationHours     *int                                    `json:"expiration_hours"`
-		DeltaToken          string                                  `json:"delta_token"`
-		PreviousSnapshotID  *string                                 `json:"previous_snapshot_id"`
+		SyncStatusID        string                              `json:"sync_status_id"`
+		SnapshotType        models.WorkspaceSnapshotType        `json:"snapshot_type"`
+		ResourceType        models.WorkspaceDeltaResourceType   `json:"resource_type"`
+		TriggerType         models.WorkspaceSnapshotTriggerType `json:"trigger_type"`
+		IsRollbackTarget    bool                                `json:"is_rollback_target"`
+		RollbackRequirement models.WorkspaceRollbackRequirement `json:"rollback_requirement"`
+		StateDescription    string                              `json:"state_description"`
+		ExpirationHours     *int                                `json:"expiration_hours"`
+		DeltaToken          string                              `json:"delta_token"`
+		PreviousSnapshotID  *string                             `json:"previous_snapshot_id"`
 	}
 
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
@@ -89,10 +89,10 @@ func (h *WorkspaceRollbackHandler) CreateSnapshot(w http.ResponseWriter, r *http
 	// Log the operation
 	auditLog := models.NewAuditLog(&userID, models.AuditAction("workspace.snapshot_created"), models.ResourceType("workspace_snapshot"), &snapshot.ID)
 	auditLog.WithMetadata(map[string]interface{}{
-		"resource_type":   req.ResourceType,
-		"snapshot_type":   req.SnapshotType,
-		"trigger_type":    req.TriggerType,
-		"is_manual":       true,
+		"resource_type": req.ResourceType,
+		"snapshot_type": req.SnapshotType,
+		"trigger_type":  req.TriggerType,
+		"is_manual":     true,
 	}).WithRequest(r.RemoteAddr, r.UserAgent())
 	if err := h.auditLogRepo.Create(r.Context(), auditLog); err != nil {
 		// Log error but don't fail the request
@@ -188,14 +188,14 @@ func (h *WorkspaceRollbackHandler) InitiateRollback(w http.ResponseWriter, r *ht
 
 	// Parse rollback request
 	var req struct {
-		SnapshotID         string                                          `json:"snapshot_id"`
-		OperationType      models.WorkspaceRollbackOperationType           `json:"operation_type"`
-		RollbackStrategy   models.WorkspaceRollbackStrategy                `json:"rollback_strategy"`
-		ConflictResolution models.WorkspaceConflictResolutionStrategy      `json:"conflict_resolution"`
-		ResourcesAffected  []string                                        `json:"resources_affected"`
-		DryRun            bool                                             `json:"dry_run"`
-		ForceRollback     bool                                             `json:"force_rollback"`
-		RequiresApproval  bool                                             `json:"requires_approval"`
+		SnapshotID         string                                     `json:"snapshot_id"`
+		OperationType      models.WorkspaceRollbackOperationType      `json:"operation_type"`
+		RollbackStrategy   models.WorkspaceRollbackStrategy           `json:"rollback_strategy"`
+		ConflictResolution models.WorkspaceConflictResolutionStrategy `json:"conflict_resolution"`
+		ResourcesAffected  []string                                   `json:"resources_affected"`
+		DryRun             bool                                       `json:"dry_run"`
+		ForceRollback      bool                                       `json:"force_rollback"`
+		RequiresApproval   bool                                       `json:"requires_approval"`
 	}
 
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
@@ -226,9 +226,9 @@ func (h *WorkspaceRollbackHandler) InitiateRollback(w http.ResponseWriter, r *ht
 		RollbackStrategy:   req.RollbackStrategy,
 		ConflictResolution: req.ConflictResolution,
 		ResourcesAffected:  req.ResourcesAffected,
-		DryRun:            req.DryRun,
-		ForceRollback:     req.ForceRollback,
-		RequiresApproval:  req.RequiresApproval,
+		DryRun:             req.DryRun,
+		ForceRollback:      req.ForceRollback,
+		RequiresApproval:   req.RequiresApproval,
 	}
 
 	// Initiate rollback
@@ -241,9 +241,9 @@ func (h *WorkspaceRollbackHandler) InitiateRollback(w http.ResponseWriter, r *ht
 	// Log the operation
 	auditLog := models.NewAuditLog(&userID, models.AuditAction("workspace.rollback_initiated"), models.ResourceType("workspace_snapshot"), &req.SnapshotID)
 	auditLog.WithMetadata(map[string]interface{}{
-		"operation_id":       operation.ID,
-		"operation_type":     req.OperationType,
-		"rollback_strategy":  req.RollbackStrategy,
+		"operation_id":      operation.ID,
+		"operation_type":    req.OperationType,
+		"rollback_strategy": req.RollbackStrategy,
 		"dry_run":           req.DryRun,
 		"force_rollback":    req.ForceRollback,
 		"requires_approval": req.RequiresApproval,
@@ -454,7 +454,7 @@ func (h *WorkspaceRollbackHandler) GetActiveRollbacks(w http.ResponseWriter, r *
 
 	response.Success(w, map[string]interface{}{
 		"active_operations": operations,
-		"count":            len(operations),
+		"count":             len(operations),
 	})
 }
 
@@ -468,7 +468,7 @@ func (h *WorkspaceRollbackHandler) GetPendingApprovals(w http.ResponseWriter, r 
 
 	response.Success(w, map[string]interface{}{
 		"pending_operations": operations,
-		"count":             len(operations),
+		"count":              len(operations),
 	})
 }
 
@@ -505,17 +505,17 @@ func (h *WorkspaceRollbackHandler) GetRollbackStatus(w http.ResponseWriter, r *h
 	}
 
 	response.Success(w, map[string]interface{}{
-		"active_operations":   activeOperations,
-		"pending_approvals":   pendingApprovals,
-		"recent_operations":   recentOperations,
-		"recent_snapshots":    recentSnapshots,
-		"total_operations":    totalOperations,
-		"total_snapshots":     totalSnapshots,
+		"active_operations": activeOperations,
+		"pending_approvals": pendingApprovals,
+		"recent_operations": recentOperations,
+		"recent_snapshots":  recentSnapshots,
+		"total_operations":  totalOperations,
+		"total_snapshots":   totalSnapshots,
 		"system_health": map[string]interface{}{
-			"active_count":   len(activeOperations),
-			"pending_count":  len(pendingApprovals),
-			"total_ops":      totalOperations,
-			"total_snaps":    totalSnapshots,
+			"active_count":  len(activeOperations),
+			"pending_count": len(pendingApprovals),
+			"total_ops":     totalOperations,
+			"total_snaps":   totalSnapshots,
 		},
 	})
 }
@@ -632,8 +632,8 @@ func calculateRollbackMetrics(operations []*models.WorkspaceRollbackOperation, s
 			"pending":   0,
 		},
 		"performance": map[string]interface{}{
-			"avg_duration_minutes":  0.0,
-			"success_rate_percent":  0.0,
+			"avg_duration_minutes":     0.0,
+			"success_rate_percent":     0.0,
 			"fastest_duration_minutes": 0.0,
 			"slowest_duration_minutes": 0.0,
 		},

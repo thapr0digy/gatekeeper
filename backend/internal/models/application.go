@@ -31,15 +31,15 @@ const (
 type DataSensitivity string
 
 const (
-	DataSensitivityPII            DataSensitivity = "pii"
-	DataSensitivityPHI            DataSensitivity = "phi"
-	DataSensitivityFinancial      DataSensitivity = "financial"
-	DataSensitivityCredentials    DataSensitivity = "credentials"
-	DataSensitivitySourceCode     DataSensitivity = "source_code"
-	DataSensitivityInternalBiz    DataSensitivity = "internal_business"
-	DataSensitivityInfraConfig    DataSensitivity = "infrastructure"
-	DataSensitivityPublic         DataSensitivity = "public"
-	DataSensitivityNone           DataSensitivity = "none"
+	DataSensitivityPII         DataSensitivity = "pii"
+	DataSensitivityPHI         DataSensitivity = "phi"
+	DataSensitivityFinancial   DataSensitivity = "financial"
+	DataSensitivityCredentials DataSensitivity = "credentials"
+	DataSensitivitySourceCode  DataSensitivity = "source_code"
+	DataSensitivityInternalBiz DataSensitivity = "internal_business"
+	DataSensitivityInfraConfig DataSensitivity = "infrastructure"
+	DataSensitivityPublic      DataSensitivity = "public"
+	DataSensitivityNone        DataSensitivity = "none"
 )
 
 // ToolType represents whether the application is internal or external.
@@ -172,23 +172,23 @@ func isRegulatoryData(dataSensitivity DataSensitivity) bool {
 
 // Application represents a third-party application that users can request access to.
 type Application struct {
-	ID                string          `json:"id" gorm:"type:uuid;primaryKey"`
-	Name              string          `json:"name" gorm:"not null"`
-	Description       string          `json:"description"`
-	AppType           AppType         `json:"app_type"`
-	ExternalID        string          `json:"external_id"`
+	ID          string  `json:"id" gorm:"type:uuid;primaryKey"`
+	Name        string  `json:"name" gorm:"not null"`
+	Description string  `json:"description"`
+	AppType     AppType `json:"app_type"`
+	ExternalID  string  `json:"external_id"`
 
 	// Multiple owners replace single owner
-	OwnerIDs          pq.StringArray  `json:"owner_ids" gorm:"type:text[]"`
-	Owners            []*User         `json:"owners,omitempty" gorm:"many2many:application_owners;"`
+	OwnerIDs pq.StringArray `json:"owner_ids" gorm:"type:text[]"`
+	Owners   []*User        `json:"owners,omitempty" gorm:"many2many:application_owners;"`
 
-	RequiresApproval  bool            `json:"requires_approval" gorm:"default:true"`
-	AutoApprovalRules JSONText        `json:"auto_approval_rules" gorm:"type:text"`
-	IsActive          bool            `json:"is_active" gorm:"default:true"`
+	RequiresApproval  bool     `json:"requires_approval" gorm:"default:true"`
+	AutoApprovalRules JSONText `json:"auto_approval_rules" gorm:"type:text"`
+	IsActive          bool     `json:"is_active" gorm:"default:true"`
 
 	// Three-factor criticality classification
-	DataSensitivity    DataSensitivity    `json:"data_sensitivity" gorm:"default:'none'"`
-	ToolType           ToolType           `json:"tool_type" gorm:"default:'external'"`
+	DataSensitivity     DataSensitivity     `json:"data_sensitivity" gorm:"default:'none'"`
+	ToolType            ToolType            `json:"tool_type" gorm:"default:'external'"`
 	BusinessCriticality BusinessCriticality `json:"business_criticality" gorm:"default:'important'"`
 
 	// Derived criticality (calculated from three factors above)
@@ -303,7 +303,6 @@ func formatDuration(hours int) string {
 	}
 	return fmt.Sprintf("%d days", days)
 }
-
 
 // SetCriticalityDefaults sets the max and default duration based on criticality level.
 func (a *Application) SetCriticalityDefaults() {

@@ -329,11 +329,11 @@ func demonstrateSyncTokenValidation(workspaceClient *google.WorkspaceClient) {
 
 	// Test various sync token scenarios
 	tokens := map[string]string{
-		"Valid recent token":  time.Now().Add(-time.Hour).Format(time.RFC3339),
-		"Valid old token":     time.Now().Add(-7 * 24 * time.Hour).Format(time.RFC3339),
-		"Expired token":       time.Now().Add(-31 * 24 * time.Hour).Format(time.RFC3339),
-		"Invalid format":      "invalid-token-format",
-		"Empty token":         "",
+		"Valid recent token": time.Now().Add(-time.Hour).Format(time.RFC3339),
+		"Valid old token":    time.Now().Add(-7 * 24 * time.Hour).Format(time.RFC3339),
+		"Expired token":      time.Now().Add(-31 * 24 * time.Hour).Format(time.RFC3339),
+		"Invalid format":     "invalid-token-format",
+		"Empty token":        "",
 	}
 
 	for description, token := range tokens {

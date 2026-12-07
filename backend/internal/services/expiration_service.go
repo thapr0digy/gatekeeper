@@ -291,14 +291,14 @@ func (s *ExpirationService) SetInterval(d time.Duration) {
 
 // ExpirationNotification represents a notification about expiring access.
 type ExpirationNotification struct {
-	UserID        string    `json:"user_id"`
-	UserEmail     string    `json:"user_email"`
-	RoleID        string    `json:"role_id"`
-	RoleName      string    `json:"role_name"`
-	ApplicationID string    `json:"application_id"`
-	AppName       string    `json:"app_name"`
-	ExpiresAt     time.Time `json:"expires_at"`
-	HoursRemaining float64  `json:"hours_remaining"`
+	UserID         string    `json:"user_id"`
+	UserEmail      string    `json:"user_email"`
+	RoleID         string    `json:"role_id"`
+	RoleName       string    `json:"role_name"`
+	ApplicationID  string    `json:"application_id"`
+	AppName        string    `json:"app_name"`
+	ExpiresAt      time.Time `json:"expires_at"`
+	HoursRemaining float64   `json:"hours_remaining"`
 }
 
 // GetUpcomingExpirations returns access grants expiring within the given duration.

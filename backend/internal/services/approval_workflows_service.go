@@ -43,12 +43,12 @@ type ApprovalWorkflowsService interface {
 }
 
 type approvalWorkflowsService struct {
-	workflowRepo       repositories.ApprovalWorkflowsRepository
-	accessRequestRepo  repositories.AccessRequestRepository
-	groupRepo          repositories.WorkspaceGroupRepository
-	groupMemberRepo    repositories.WorkspaceGroupMemberRepository
-	orgUnitRepo        repositories.WorkspaceOrgUnitRepository
-	userRepo           repositories.UserRepository
+	workflowRepo      repositories.ApprovalWorkflowsRepository
+	accessRequestRepo repositories.AccessRequestRepository
+	groupRepo         repositories.WorkspaceGroupRepository
+	groupMemberRepo   repositories.WorkspaceGroupMemberRepository
+	orgUnitRepo       repositories.WorkspaceOrgUnitRepository
+	userRepo          repositories.UserRepository
 }
 
 func NewApprovalWorkflowsService(

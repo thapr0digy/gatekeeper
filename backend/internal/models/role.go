@@ -9,23 +9,23 @@ import (
 
 // Role represents an access role in the system.
 type Role struct {
-	ID                  string     `json:"id" gorm:"type:uuid;primaryKey"`
-	ApplicationID       string     `json:"application_id" gorm:"type:uuid;index"`
-	Name                string     `json:"name" gorm:"not null"`
-	Description         string     `json:"description"`
-	TerraformResource   string     `json:"terraform_resource"`
-	Permission          string     `json:"permission" gorm:"default:pull"`
-	IsActive            bool       `json:"is_active" gorm:"default:true"`
+	ID                string `json:"id" gorm:"type:uuid;primaryKey"`
+	ApplicationID     string `json:"application_id" gorm:"type:uuid;index"`
+	Name              string `json:"name" gorm:"not null"`
+	Description       string `json:"description"`
+	TerraformResource string `json:"terraform_resource"`
+	Permission        string `json:"permission" gorm:"default:pull"`
+	IsActive          bool   `json:"is_active" gorm:"default:true"`
 
 	// Terraform sync fields
-	TerraformKey        *string    `json:"terraform_key" gorm:"index"`           // Key from terraform outputs
-	ExternalResourceID  *string    `json:"external_resource_id" gorm:"index"`    // Provider's external ID
-	ParentRoleID        *string    `json:"parent_role_id" gorm:"type:uuid;index"`          // Parent role reference
-	SyncStatus          string     `json:"sync_status" gorm:"default:'pending'"` // 'pending', 'synced', 'error'
-	LastSyncedAt        *time.Time `json:"last_synced_at"`
+	TerraformKey       *string    `json:"terraform_key" gorm:"index"`            // Key from terraform outputs
+	ExternalResourceID *string    `json:"external_resource_id" gorm:"index"`     // Provider's external ID
+	ParentRoleID       *string    `json:"parent_role_id" gorm:"type:uuid;index"` // Parent role reference
+	SyncStatus         string     `json:"sync_status" gorm:"default:'pending'"`  // 'pending', 'synced', 'error'
+	LastSyncedAt       *time.Time `json:"last_synced_at"`
 
-	CreatedAt           time.Time  `json:"created_at"`
-	UpdatedAt           time.Time  `json:"updated_at"`
+	CreatedAt time.Time `json:"created_at"`
+	UpdatedAt time.Time `json:"updated_at"`
 
 	// Associations
 	Application *Application `json:"application,omitempty" gorm:"foreignKey:ApplicationID"`

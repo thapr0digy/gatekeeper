@@ -159,7 +159,7 @@ func (w *TerraformSyncWorker) runScheduledSync(ctx context.Context) {
 	// Log summary for operations that made changes
 	if result.ResourcesCreated > 0 || result.ResourcesUpdated > 0 || result.RolesCreated > 0 || result.RolesUpdated > 0 {
 		w.logger.Info("Terraform sync made changes",
-			"total_resources", result.ResourcesCreated + result.ResourcesUpdated,
-			"total_roles", result.RolesCreated + result.RolesUpdated)
+			"total_resources", result.ResourcesCreated+result.ResourcesUpdated,
+			"total_roles", result.RolesCreated+result.RolesUpdated)
 	}
 }

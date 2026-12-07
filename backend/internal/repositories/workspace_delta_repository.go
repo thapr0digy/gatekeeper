@@ -10,11 +10,11 @@ import (
 
 // WorkspaceDeltaStateFilter contains filters for listing workspace delta states.
 type WorkspaceDeltaStateFilter struct {
-	ResourceType      models.WorkspaceDeltaResourceType
-	SyncState         models.WorkspaceDeltaSyncState
-	RequiresFullSync  *bool
-	LastSyncAfter     *time.Time
-	LastSyncBefore    *time.Time
+	ResourceType     models.WorkspaceDeltaResourceType
+	SyncState        models.WorkspaceDeltaSyncState
+	RequiresFullSync *bool
+	LastSyncAfter    *time.Time
+	LastSyncBefore   *time.Time
 }
 
 // WorkspaceDeltaChangeFilter contains filters for listing workspace delta changes.
@@ -158,8 +158,8 @@ func (r *workspaceDeltaStateRepository) InitializeResourceType(ctx context.Conte
 	state := &models.WorkspaceDeltaState{
 		ResourceType:       resourceType,
 		IsFullSyncRequired: true,
-		SyncState:         models.DeltaSyncStateReady,
-		ErrorCount:        0,
+		SyncState:          models.DeltaSyncStateReady,
+		ErrorCount:         0,
 	}
 
 	err := r.db.WithContext(ctx).FirstOrCreate(state, models.WorkspaceDeltaState{ResourceType: resourceType}).Error
@@ -171,11 +171,11 @@ func (r *workspaceDeltaStateRepository) ResetSyncToken(ctx context.Context, reso
 		Model(&models.WorkspaceDeltaState{}).
 		Where("resource_type = ?", resourceType).
 		Updates(map[string]interface{}{
-			"last_sync_token":      "",
+			"last_sync_token":       "",
 			"is_full_sync_required": true,
-			"sync_state":           models.DeltaSyncStateReady,
-			"error_count":          0,
-			"last_error":           "",
+			"sync_state":            models.DeltaSyncStateReady,
+			"error_count":           0,
+			"last_error":            "",
 		}).Error
 }
 

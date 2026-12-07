@@ -8,13 +8,13 @@ import (
 	"strings"
 
 	"github.com/google/go-github/v57/github"
+	"github.com/nats-io/nats.go/jetstream"
 	"github.com/yourorg/gatekeeper/internal/database"
 	"github.com/yourorg/gatekeeper/internal/handlers"
 	ghintegrations "github.com/yourorg/gatekeeper/internal/integrations/github"
 	googlews "github.com/yourorg/gatekeeper/internal/integrations/google"
 	"github.com/yourorg/gatekeeper/internal/middleware"
 	"github.com/yourorg/gatekeeper/internal/models"
-	"github.com/nats-io/nats.go/jetstream"
 	"github.com/yourorg/gatekeeper/internal/natsconn"
 	"github.com/yourorg/gatekeeper/internal/repositories"
 	"github.com/yourorg/gatekeeper/internal/services"
@@ -646,7 +646,6 @@ func main() {
 		log.Fatalf("Server failed: %v", err)
 	}
 }
-
 
 func notImplemented(w http.ResponseWriter, r *http.Request) {
 	http.Error(w, "Not implemented", http.StatusNotImplemented)
