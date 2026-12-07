@@ -403,21 +403,21 @@ func TestWorkspaceConflictResolutionService_DetectConflicts(t *testing.T) {
 		MaxConflicts: 10,
 	}
 
-	// Mock expectations
-	mockConflictRepo.On("BulkCreate", ctx, mock.MatchedBy(func(conflicts []*models.WorkspaceConflict) bool {
-		return len(conflicts) == 0 // No conflicts detected in this test
-	})).Return(nil)
+	// Group field detection lists every group; an empty workspace has none.
+	mockGroupRepo.On("List", ctx, &repositories.WorkspaceGroupFilter{}, 0, 0).
+		Return([]*models.WorkspaceGroup{}, int64(0), nil)
 
 	// Execute
 	conflicts, err := service.DetectConflicts(ctx, options)
 
 	// Assert
 	assert.NoError(t, err)
-	assert.NotNil(t, conflicts)
-	assert.Len(t, conflicts, 0) // No conflicts should be detected without actual data
+	assert.NotNil(t, conflicts, "no conflicts must be an empty list, not nil, so the API returns [] rather than null")
+	assert.Len(t, conflicts, 0)
 
-	// Verify mock expectations
-	mockConflictRepo.AssertExpectations(t)
+	// Nothing detected means nothing is saved.
+	mockGroupRepo.AssertExpectations(t)
+	mockConflictRepo.AssertNotCalled(t, "BulkCreate", mock.Anything, mock.Anything)
 }
 
 func TestWorkspaceConflictResolutionService_ProcessAutomaticConflictResolution(t *testing.T) {
@@ -588,7 +588,13 @@ func TestWorkspaceConflictResolutionService_ResolveConflicts(t *testing.T) {
 		return c.ResolutionStatus == models.ConflictResolutionStatusProcessing
 	})).Return(nil)
 	mockConflictRepo.On("Update", ctx, mock.MatchedBy(func(c *models.WorkspaceConflict) bool {
-		return c.ResolutionStatus == models.ConflictResolutionStatusFailed
+		return c.ResolutionStatus == models.ConflictResolutionStatusResolved
+	})).Return(nil)
+	// Last write wins applies the newer source (source2) to the stored group.
+	mockGroupRepo.On("GetByGoogleGroupID", ctx, "group-1").
+		Return(&models.WorkspaceGroup{GoogleGroupID: "group-1", Name: "Group A"}, nil)
+	mockGroupRepo.On("Update", ctx, mock.MatchedBy(func(g *models.WorkspaceGroup) bool {
+		return g.Name == "Group B"
 	})).Return(nil)
 
 	// Execute
@@ -600,9 +606,12 @@ func TestWorkspaceConflictResolutionService_ResolveConflicts(t *testing.T) {
 	assert.Len(t, results, 1)
 	assert.Equal(t, conflictID, results[0].ConflictID)
 	assert.Equal(t, models.ResolutionStrategyLastWriteWins, results[0].Strategy)
+	assert.True(t, results[0].Success, results[0].ErrorMessage)
+	assert.Equal(t, models.ConflictResolutionStatusResolved, results[0].ResolutionStatus)
 
 	// Verify mock expectations
 	mockConflictRepo.AssertExpectations(t)
+	mockGroupRepo.AssertExpectations(t)
 }
 
 func TestWorkspaceConflict_ShouldAutoResolve(t *testing.T) {

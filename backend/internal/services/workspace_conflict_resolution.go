@@ -78,7 +78,7 @@ type ConflictResolutionResult struct {
 func (s *WorkspaceConflictResolutionService) DetectConflicts(ctx context.Context, options *ConflictDetectionOptions) ([]*models.WorkspaceConflict, error) {
 	log.Printf("Starting conflict detection for resource type: %s", options.ResourceType)
 
-	var conflicts []*models.WorkspaceConflict
+	conflicts := []*models.WorkspaceConflict{}
 
 	// Detect field-level conflicts
 	fieldConflicts, err := s.detectFieldConflicts(ctx, options)
