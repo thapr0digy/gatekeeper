@@ -162,7 +162,7 @@ func (h *DriftHandler) Remediate(w http.ResponseWriter, r *http.Request) {
 			"github_team":   event.ExternalResource,
 			"notes":         req.Notes,
 		})
-	_ = h.auditLogRepo.Create(ctx, auditLog)
+	recordAudit(ctx, h.auditLogRepo, auditLog)
 
 	response.JSON(w, http.StatusOK, event)
 }

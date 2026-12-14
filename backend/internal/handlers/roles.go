@@ -249,9 +249,7 @@ func (h *RoleHandler) handleGroupMappingChange(r *http.Request, role *models.Rol
 		"previous_group": currentEmail,
 		"new_group":      newEmail,
 	})
-	if err := h.auditLogRepo.Create(ctx, auditLog); err != nil {
-		log.Printf("Failed to create audit log for group mapping change: %v", err)
-	}
+	recordAudit(ctx, h.auditLogRepo, auditLog)
 }
 
 // GetMapping handles GET /api/v1/roles/{id}/group-mapping.

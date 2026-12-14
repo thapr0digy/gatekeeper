@@ -2,6 +2,7 @@ package handlers
 
 import (
 	"encoding/json"
+	"log"
 	"net/http"
 	"strconv"
 	"time"
@@ -94,10 +95,7 @@ func (h *WorkspaceRollbackHandler) CreateSnapshot(w http.ResponseWriter, r *http
 		"trigger_type":  req.TriggerType,
 		"is_manual":     true,
 	}).WithRequest(r.RemoteAddr, r.UserAgent())
-	if err := h.auditLogRepo.Create(r.Context(), auditLog); err != nil {
-		// Log error but don't fail the request
-		// Log error and continue - audit logging failure shouldn't stop the operation
-	}
+	recordAudit(r.Context(), h.auditLogRepo, auditLog)
 
 	response.Success(w, map[string]interface{}{
 		"snapshot": snapshot,
@@ -248,9 +246,7 @@ func (h *WorkspaceRollbackHandler) InitiateRollback(w http.ResponseWriter, r *ht
 		"force_rollback":    req.ForceRollback,
 		"requires_approval": req.RequiresApproval,
 	}).WithRequest(r.RemoteAddr, r.UserAgent())
-	if err := h.auditLogRepo.Create(r.Context(), auditLog); err != nil {
-		// Log error and continue - audit logging failure shouldn't stop the operation
-	}
+	recordAudit(r.Context(), h.auditLogRepo, auditLog)
 
 	response.Success(w, map[string]interface{}{
 		"operation": operation,
@@ -329,7 +325,8 @@ func (h *WorkspaceRollbackHandler) GetRollbackOperation(w http.ResponseWriter, r
 	// Get audit trail for this operation
 	auditTrail, err := h.rollbackService.GetRollbackAuditTrail(r.Context(), operationID)
 	if err != nil {
-		// Log error and continue - audit trail fetching is non-critical
+		// The audit trail is optional detail: return the operation without it.
+		log.Printf("Failed to load audit trail for rollback operation %s: %v", operationID, err)
 	}
 
 	response.Success(w, map[string]interface{}{
@@ -361,9 +358,7 @@ func (h *WorkspaceRollbackHandler) ApproveRollback(w http.ResponseWriter, r *htt
 	// Log the approval
 	auditLog := models.NewAuditLog(&userID, models.AuditAction("workspace.rollback_approved"), models.ResourceType("workspace_rollback"), &operationID)
 	auditLog.WithRequest(r.RemoteAddr, r.UserAgent())
-	if err := h.auditLogRepo.Create(r.Context(), auditLog); err != nil {
-		// Log error and continue - audit logging failure shouldn't stop the operation
-	}
+	recordAudit(r.Context(), h.auditLogRepo, auditLog)
 
 	response.Success(w, map[string]interface{}{
 		"message": "Rollback operation approved",
@@ -393,9 +388,7 @@ func (h *WorkspaceRollbackHandler) ExecuteRollback(w http.ResponseWriter, r *htt
 	// Log the execution
 	auditLog := models.NewAuditLog(&userID, models.AuditAction("workspace.rollback_executed"), models.ResourceType("workspace_rollback"), &operationID)
 	auditLog.WithRequest(r.RemoteAddr, r.UserAgent())
-	if err := h.auditLogRepo.Create(r.Context(), auditLog); err != nil {
-		// Log error and continue - audit logging failure shouldn't stop the operation
-	}
+	recordAudit(r.Context(), h.auditLogRepo, auditLog)
 
 	response.Success(w, map[string]interface{}{
 		"message": "Rollback operation started",
@@ -435,9 +428,7 @@ func (h *WorkspaceRollbackHandler) CancelRollback(w http.ResponseWriter, r *http
 	auditLog.WithMetadata(map[string]interface{}{
 		"reason": req.Reason,
 	}).WithRequest(r.RemoteAddr, r.UserAgent())
-	if err := h.auditLogRepo.Create(r.Context(), auditLog); err != nil {
-		// Log error and continue - audit logging failure shouldn't stop the operation
-	}
+	recordAudit(r.Context(), h.auditLogRepo, auditLog)
 
 	response.Success(w, map[string]interface{}{
 		"message": "Rollback operation cancelled",
@@ -570,9 +561,7 @@ func (h *WorkspaceRollbackHandler) CleanupExpiredSnapshots(w http.ResponseWriter
 	auditLog.WithMetadata(map[string]interface{}{
 		"snapshots_deleted": deleted,
 	}).WithRequest(r.RemoteAddr, r.UserAgent())
-	if err := h.auditLogRepo.Create(r.Context(), auditLog); err != nil {
-		// Log error and continue - audit logging failure shouldn't stop the operation
-	}
+	recordAudit(r.Context(), h.auditLogRepo, auditLog)
 
 	response.Success(w, map[string]interface{}{
 		"message":           "Cleanup completed",
