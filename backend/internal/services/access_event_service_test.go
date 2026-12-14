@@ -5,6 +5,7 @@ import (
 	"testing"
 
 	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/mock"
 	"github.com/stretchr/testify/require"
 	"github.com/yourorg/gatekeeper/internal/models"
 	"github.com/yourorg/gatekeeper/internal/repositories"
@@ -39,19 +40,6 @@ func (fakeEventUserRoleRepo) UpdateProvisioningStatus(context.Context, string, s
 	return nil
 }
 
-// recordingGroupService counts the group changes it is asked to make.
-type recordingGroupService struct{ adds, removes int }
-
-func (g *recordingGroupService) AddUserToGroup(context.Context, string, string) error {
-	g.adds++
-	return nil
-}
-
-func (g *recordingGroupService) RemoveUserFromGroup(context.Context, string, string) error {
-	g.removes++
-	return nil
-}
-
 func TestAccessEventService_MappingLookup(t *testing.T) {
 	publishers := map[string]func(AccessEventService, context.Context, string, string, string) error{
 		"granted": AccessEventService.PublishGranted,
@@ -79,7 +67,9 @@ func TestAccessEventService_MappingLookup(t *testing.T) {
 	for pubName, publish := range publishers {
 		for caseName, tc := range cases {
 			t.Run(pubName+"/"+caseName, func(t *testing.T) {
-				groups := &recordingGroupService{}
+				groups := &mockGroupSvc{}
+				groups.On("AddUserToGroup", mock.Anything, mock.Anything, mock.Anything).Return(nil).Maybe()
+				groups.On("RemoveUserFromGroup", mock.Anything, mock.Anything, mock.Anything).Return(nil).Maybe()
 				svc := NewDirectAccessEventService(fakeEventUserRepo{}, tc.repo, groups, nil, fakeEventUserRoleRepo{})
 
 				err := publish(svc, context.Background(), "user-1", "role-1", "app-1")
@@ -89,7 +79,7 @@ func TestAccessEventService_MappingLookup(t *testing.T) {
 				} else {
 					require.NoError(t, err)
 				}
-				assert.Equal(t, tc.wantGroupCall, groups.adds+groups.removes == 1)
+				assert.Equal(t, tc.wantGroupCall, len(groups.Calls) == 1)
 			})
 		}
 	}
