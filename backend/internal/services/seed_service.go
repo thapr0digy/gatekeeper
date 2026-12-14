@@ -2,7 +2,6 @@ package services
 
 import (
 	"context"
-	"errors"
 	"fmt"
 	"log"
 	"strings"
@@ -11,7 +10,6 @@ import (
 	"github.com/yourorg/gatekeeper/internal/models"
 	"github.com/yourorg/gatekeeper/internal/repositories"
 	admin "google.golang.org/api/admin/directory/v1"
-	"gorm.io/gorm"
 )
 
 // SeedService handles seeding default data into the database.
@@ -115,6 +113,9 @@ func (s *SeedService) seedGoogleWorkspace(ctx context.Context) error {
 		}
 
 		existing, getErr := s.userRepo.GetByEmail(ctx, gu.PrimaryEmail)
+		if getErr != nil && !repositories.IsNotFound(getErr) {
+			return fmt.Errorf("seed: look up user %q: %w", gu.PrimaryEmail, getErr)
+		}
 		if getErr != nil {
 			// Create new user
 			u := &models.User{
@@ -417,12 +418,6 @@ func (s *SeedService) seedGitHubApplication(ctx context.Context) error {
 	return nil
 }
 
-// isNotFound reports whether a repository lookup failed only because the record
-// does not exist. Any other error (timeout, lost connection) is not "not found".
-func isNotFound(err error) bool {
-	return errors.Is(err, gorm.ErrRecordNotFound)
-}
-
 // getOrCreateApp returns the application whose ExternalID matches template's,
 // creating template when there is none. A lookup error other than not-found is
 // returned, so a transient failure never seeds a duplicate application.
@@ -432,7 +427,7 @@ func (s *SeedService) getOrCreateApp(ctx context.Context, template *models.Appli
 		log.Printf("Seed: application %q already exists (id=%s)", app.Name, app.ID)
 		return app, nil
 	}
-	if !isNotFound(err) {
+	if !repositories.IsNotFound(err) {
 		return nil, fmt.Errorf("seed: look up application %q: %w", template.ExternalID, err)
 	}
 	if err := s.appRepo.Create(ctx, template); err != nil {
@@ -450,7 +445,7 @@ func (s *SeedService) getOrCreateRole(ctx context.Context, template *models.Role
 	if err == nil {
 		return existing, false, nil
 	}
-	if !isNotFound(err) {
+	if !repositories.IsNotFound(err) {
 		return nil, false, fmt.Errorf("seed: look up role %q: %w", template.Name, err)
 	}
 	if err := s.roleRepo.Create(ctx, template); err != nil {
@@ -488,6 +483,10 @@ func (s *SeedService) seedGroupMapping(ctx context.Context, appID, roleID, group
 
 	// Check if mapping already exists
 	existing, err := s.mappingRepo.GetByApplicationRole(ctx, appID, roleID)
+	if err != nil && !repositories.IsNotFound(err) {
+		log.Printf("Seed: failed to look up group mapping for role %s: %v", roleID, err)
+		return
+	}
 	if err == nil && existing != nil {
 		if existing.GoogleGroupEmail != groupEmail {
 			existing.GoogleGroupEmail = groupEmail

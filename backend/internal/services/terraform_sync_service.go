@@ -653,7 +653,11 @@ func (s *TerraformSyncService) ensureGroupMapping(ctx context.Context, roleName,
 	}
 
 	// Check if mapping already exists
-	existing, _ := s.appGroupMappingRepo.GetByApplicationRole(ctx, app.ID, role.ID)
+	existing, err := s.appGroupMappingRepo.GetByApplicationRole(ctx, app.ID, role.ID)
+	if err != nil && !repositories.IsNotFound(err) {
+		s.logger.Warn("Cannot ensure group mapping: failed to look up existing mapping", "role_name", roleName, "error", err)
+		return
+	}
 	if existing != nil {
 		if existing.GoogleGroupEmail != groupEmail {
 			existing.GoogleGroupEmail = groupEmail

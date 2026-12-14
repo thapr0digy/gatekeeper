@@ -92,12 +92,26 @@ func NewDirectAccessEventService(
 	}
 }
 
-func (s *directAccessEventService) PublishGranted(ctx context.Context, userID, roleID, applicationID string) error {
-	mapping, err := s.mappingRepo.GetByApplicationRole(ctx, applicationID, roleID)
+// mappingFor returns the group mapping for an application role. found is false
+// when the role has no mapping, which is expected: not every application is
+// group-backed. Any other lookup failure is returned, so a database error never
+// silently skips a group change (a skipped revoke would leave the user in the group).
+func (s *directAccessEventService) mappingFor(ctx context.Context, applicationID, roleID string) (mapping *models.ApplicationGroupMapping, found bool, err error) {
+	mapping, err = s.mappingRepo.GetByApplicationRole(ctx, applicationID, roleID)
+	if repositories.IsNotFound(err) {
+		log.Printf("No group mapping for application %s role %s, skipping group change", applicationID, roleID)
+		return nil, false, nil
+	}
 	if err != nil {
-		// Not all applications have group mappings — this is expected
-		log.Printf("No group mapping for application %s role %s, skipping provisioning", applicationID, roleID)
-		return nil
+		return nil, false, fmt.Errorf("failed to look up group mapping for application %s role %s: %w", applicationID, roleID, err)
+	}
+	return mapping, true, nil
+}
+
+func (s *directAccessEventService) PublishGranted(ctx context.Context, userID, roleID, applicationID string) error {
+	mapping, found, err := s.mappingFor(ctx, applicationID, roleID)
+	if err != nil || !found {
+		return err
 	}
 
 	user, err := s.userRepo.GetByID(ctx, userID)
@@ -118,10 +132,9 @@ func (s *directAccessEventService) PublishGranted(ctx context.Context, userID, r
 }
 
 func (s *directAccessEventService) PublishRevoked(ctx context.Context, userID, roleID, applicationID string) error {
-	mapping, err := s.mappingRepo.GetByApplicationRole(ctx, applicationID, roleID)
-	if err != nil {
-		log.Printf("No group mapping for application %s role %s, skipping revocation", applicationID, roleID)
-		return nil
+	mapping, found, err := s.mappingFor(ctx, applicationID, roleID)
+	if err != nil || !found {
+		return err
 	}
 
 	user, err := s.userRepo.GetByID(ctx, userID)
@@ -142,10 +155,9 @@ func (s *directAccessEventService) PublishRevoked(ctx context.Context, userID, r
 }
 
 func (s *directAccessEventService) PublishExpired(ctx context.Context, userID, roleID, applicationID string) error {
-	mapping, err := s.mappingRepo.GetByApplicationRole(ctx, applicationID, roleID)
-	if err != nil {
-		log.Printf("No group mapping for application %s role %s, skipping expiration", applicationID, roleID)
-		return nil
+	mapping, found, err := s.mappingFor(ctx, applicationID, roleID)
+	if err != nil || !found {
+		return err
 	}
 
 	user, err := s.userRepo.GetByID(ctx, userID)
