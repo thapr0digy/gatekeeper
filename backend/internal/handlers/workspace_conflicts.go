@@ -38,7 +38,7 @@ func NewWorkspaceConflictHandler(
 
 // ListConflicts handles GET /api/v1/workspace/conflicts
 func (h *WorkspaceConflictHandler) ListConflicts(w http.ResponseWriter, r *http.Request) {
-	page, perPage := parsePageParams(r)
+	page, perPage := parsePageParams(r, defaultPerPage)
 
 	// Parse filters
 	filter := &repositories.WorkspaceConflictFilter{}
@@ -398,7 +398,7 @@ func (h *WorkspaceConflictHandler) GetConflictAnalytics(w http.ResponseWriter, r
 
 // ListConflictRules handles GET /api/v1/workspace/conflicts/rules
 func (h *WorkspaceConflictHandler) ListConflictRules(w http.ResponseWriter, r *http.Request) {
-	page, perPage := parsePageParams(r)
+	page, perPage := parsePageParams(r, defaultPerPage)
 
 	// Parse filters
 	filter := &repositories.WorkspaceConflictRuleFilter{}
@@ -629,7 +629,7 @@ func (h *WorkspaceConflictHandler) ListConflictNotifications(w http.ResponseWrit
 		return
 	}
 
-	page, perPage := parsePageParams(r)
+	page, perPage := parsePageParams(r, defaultPerPage)
 
 	// Parse filters
 	filter := &repositories.WorkspaceConflictNotificationFilter{

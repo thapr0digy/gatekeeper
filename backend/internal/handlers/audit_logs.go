@@ -5,7 +5,6 @@ import (
 	"encoding/json"
 	"fmt"
 	"net/http"
-	"strconv"
 	"time"
 
 	"github.com/yourorg/gatekeeper/internal/middleware"
@@ -14,7 +13,10 @@ import (
 	"github.com/yourorg/gatekeeper/pkg/response"
 )
 
-const maxExportRows = 10000
+const (
+	maxExportRows    = 10000
+	auditLogsPerPage = 50
+)
 
 // AuditLogHandler handles audit log HTTP endpoints.
 type AuditLogHandler struct {
@@ -67,16 +69,7 @@ func (h *AuditLogHandler) List(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	query := r.URL.Query()
-	page, _ := strconv.Atoi(query.Get("page"))
-	perPage, _ := strconv.Atoi(query.Get("per_page"))
-	if page < 1 {
-		page = 1
-	}
-	if perPage < 1 || perPage > 100 {
-		perPage = 50
-	}
-
+	page, perPage := parsePageParams(r, auditLogsPerPage)
 	offset := (page - 1) * perPage
 	filter := h.parseFilter(r, userID, middleware.IsAdmin(r.Context()))
 
@@ -86,12 +79,11 @@ func (h *AuditLogHandler) List(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	totalPages := (int(total) + perPage - 1) / perPage
 	response.SuccessWithMeta(w, logs, &response.Meta{
 		Page:       page,
 		PerPage:    perPage,
 		Total:      int(total),
-		TotalPages: totalPages,
+		TotalPages: totalPages(perPage, total),
 	})
 }
 

@@ -107,7 +107,7 @@ func (h *WorkspaceRollbackHandler) CreateSnapshot(w http.ResponseWriter, r *http
 
 // ListSnapshots handles GET /api/v1/workspace/rollback/snapshots
 func (h *WorkspaceRollbackHandler) ListSnapshots(w http.ResponseWriter, r *http.Request) {
-	page, perPage := parsePageParams(r)
+	page, perPage := parsePageParams(r, defaultPerPage)
 
 	// Parse filters
 	filter := &repositories.WorkspaceRollbackSnapshotFilter{}
@@ -260,7 +260,7 @@ func (h *WorkspaceRollbackHandler) InitiateRollback(w http.ResponseWriter, r *ht
 
 // ListRollbackOperations handles GET /api/v1/workspace/rollback/operations
 func (h *WorkspaceRollbackHandler) ListRollbackOperations(w http.ResponseWriter, r *http.Request) {
-	page, perPage := parsePageParams(r)
+	page, perPage := parsePageParams(r, defaultPerPage)
 
 	// Parse filters
 	filter := &repositories.WorkspaceRollbackOperationFilter{}
