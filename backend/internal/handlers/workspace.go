@@ -45,7 +45,7 @@ func NewWorkspaceHandler(
 
 // ListGroups handles GET /api/v1/workspace/groups
 func (h *WorkspaceHandler) ListGroups(w http.ResponseWriter, r *http.Request) {
-	page, perPage := parsePageParams(r)
+	page, perPage := parsePageParams(r, defaultPerPage)
 
 	// Parse filters
 	filter := &repositories.WorkspaceGroupFilter{}
@@ -146,7 +146,7 @@ func (h *WorkspaceHandler) GetUserGroups(w http.ResponseWriter, r *http.Request)
 
 // ListOrgUnits handles GET /api/v1/workspace/org-units
 func (h *WorkspaceHandler) ListOrgUnits(w http.ResponseWriter, r *http.Request) {
-	page, perPage := parsePageParams(r)
+	page, perPage := parsePageParams(r, defaultPerPage)
 
 	// Parse filters
 	filter := &repositories.WorkspaceOrgUnitFilter{}
@@ -361,7 +361,7 @@ func (h *WorkspaceHandler) GetSyncStatus(w http.ResponseWriter, r *http.Request)
 	}
 
 	// Get paginated sync history (default 10 per page)
-	page, perPage := parsePageParams(r)
+	page, perPage := parsePageParams(r, defaultPerPage)
 	if perPage > 10 {
 		perPage = 10
 	}
