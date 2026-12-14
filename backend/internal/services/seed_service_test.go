@@ -95,13 +95,6 @@ func newTestSeedService(apps *seedAppRepo, roles *seedRoleRepo) *SeedService {
 	return NewSeedService(apps, roles, seedUserRepo{}, nil, nil, "", "acme")
 }
 
-func TestIsNotFound_OnlyRecordNotFoundMeansMissing(t *testing.T) {
-	assert.True(t, isNotFound(gorm.ErrRecordNotFound))
-	assert.True(t, isNotFound(fmt.Errorf("wrapped: %w", gorm.ErrRecordNotFound)))
-	assert.False(t, isNotFound(errTransient))
-	assert.False(t, isNotFound(nil))
-}
-
 func TestSeed_TransientAppLookupErrorNeverCreatesApplication(t *testing.T) {
 	seeders := map[string]func(*SeedService, context.Context) error{
 		"github":     (*SeedService).seedGitHubApplication,

@@ -10,7 +10,6 @@ import (
 	"github.com/yourorg/gatekeeper/internal/repositories"
 	"github.com/yourorg/gatekeeper/internal/services"
 	"github.com/yourorg/gatekeeper/pkg/response"
-	"gorm.io/gorm"
 )
 
 // RoleHandler handles role HTTP endpoints.
@@ -270,7 +269,7 @@ func (h *RoleHandler) GetMapping(w http.ResponseWriter, r *http.Request) {
 
 	mapping, err := h.mappingRepo.GetByApplicationRole(r.Context(), role.ApplicationID, role.ID)
 	if err != nil {
-		if err == gorm.ErrRecordNotFound {
+		if repositories.IsNotFound(err) {
 			response.NotFound(w, "no group mapping for this role")
 			return
 		}
