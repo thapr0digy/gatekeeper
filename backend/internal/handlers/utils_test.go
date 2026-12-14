@@ -1,10 +1,17 @@
 package handlers
 
 import (
+	"bytes"
+	"context"
+	"errors"
+	"log"
 	"net/http/httptest"
+	"os"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
+
+	"github.com/yourorg/gatekeeper/internal/models"
 )
 
 func TestParsePageParams(t *testing.T) {
@@ -78,6 +85,34 @@ func TestPaginationMeta(t *testing.T) {
 				"has_next":     tt.wantNext,
 				"has_prev":     tt.wantPrev,
 			}, meta)
+		})
+	}
+}
+
+func TestRecordAudit(t *testing.T) {
+	tests := []struct {
+		name    string
+		repoErr error
+		wantLog string
+	}{
+		{"successful write logs nothing", nil, ""},
+		{"failed write is logged", errors.New("db down"), "Failed to record audit log access_request.create on access_request: db down"},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			var logged bytes.Buffer
+			log.SetOutput(&logged)
+			t.Cleanup(func() { log.SetOutput(os.Stderr) })
+
+			entry := models.NewAuditLog(nil, models.AuditActionAccessRequestCreate, models.ResourceTypeAccessRequest, nil)
+			recordAudit(context.Background(), &stubAuditRepo{err: tt.repoErr}, entry)
+
+			if tt.wantLog == "" {
+				assert.Empty(t, logged.String())
+			} else {
+				assert.Contains(t, logged.String(), tt.wantLog)
+			}
 		})
 	}
 }

@@ -1,9 +1,12 @@
 package handlers
 
 import (
+	"context"
+	"log"
 	"net/http"
 	"strconv"
 
+	"github.com/yourorg/gatekeeper/internal/models"
 	"github.com/yourorg/gatekeeper/internal/repositories"
 )
 
@@ -61,5 +64,13 @@ func paginationMeta(page, perPage int, total int64) map[string]interface{} {
 		"total_pages":  pages,
 		"has_next":     page < pages,
 		"has_prev":     page > 1,
+	}
+}
+
+// recordAudit writes an audit log entry. A failed write is logged, not
+// returned: losing the audit trail must not fail the request it describes.
+func recordAudit(ctx context.Context, repo repositories.AuditLogRepository, entry *models.AuditLog) {
+	if err := repo.Create(ctx, entry); err != nil {
+		log.Printf("Failed to record audit log %s on %s: %v", entry.Action, entry.ResourceType, err)
 	}
 }

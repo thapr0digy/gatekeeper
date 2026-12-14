@@ -172,7 +172,7 @@ func (h *AccessRequestHandler) Create(w http.ResponseWriter, r *http.Request) {
 			"application":   app.Name,
 			"justification": req.Justification,
 		})
-	_ = h.auditLogRepo.Create(r.Context(), auditLog)
+	recordAudit(r.Context(), h.auditLogRepo, auditLog)
 
 	// Return response with application context
 	resp := &AccessRequestResponse{
@@ -408,7 +408,7 @@ func (h *AccessRequestHandler) Review(w http.ResponseWriter, r *http.Request) {
 			"overall_status":    string(request.Status),
 			"rejection_message": request.RejectionMessage,
 		})
-	_ = h.auditLogRepo.Create(r.Context(), auditLog)
+	recordAudit(r.Context(), h.auditLogRepo, auditLog)
 
 	response.Success(w, request)
 }
@@ -474,7 +474,7 @@ func (h *AccessRequestHandler) Cancel(w http.ResponseWriter, r *http.Request) {
 		WithMetadata(map[string]any{
 			"role_id": request.RoleID,
 		})
-	_ = h.auditLogRepo.Create(r.Context(), auditLog)
+	recordAudit(r.Context(), h.auditLogRepo, auditLog)
 
 	response.NoContent(w)
 }
