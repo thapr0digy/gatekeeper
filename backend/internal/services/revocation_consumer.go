@@ -22,17 +22,12 @@ type RevocationConsumerUserRoleRepo interface {
 	UpdateProvisioningStatus(ctx context.Context, userID, roleID, status string) error
 }
 
-// RevocationConsumerAuditRepo provides audit log creation for revocation processing.
-type RevocationConsumerAuditRepo interface {
-	Create(ctx context.Context, log *models.AuditLog) error
-}
-
 // RevocationConsumer processes revocation events from the NATS JetStream
 // revocation stream and removes users from Google Workspace groups.
 type RevocationConsumer struct {
 	groupSvc     TerraformGroupService
 	mappingRepo  RevocationConsumerMappingRepo
-	auditRepo    RevocationConsumerAuditRepo
+	auditRepo    AuditLogWriter
 	userRoleRepo RevocationConsumerUserRoleRepo
 
 	consumerCtx jetstream.ConsumeContext
@@ -43,7 +38,7 @@ type RevocationConsumer struct {
 func NewRevocationConsumer(
 	groupSvc TerraformGroupService,
 	mappingRepo RevocationConsumerMappingRepo,
-	auditRepo RevocationConsumerAuditRepo,
+	auditRepo AuditLogWriter,
 	userRoleRepo RevocationConsumerUserRoleRepo,
 ) *RevocationConsumer {
 	return &RevocationConsumer{

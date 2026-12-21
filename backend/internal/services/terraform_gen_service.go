@@ -134,9 +134,7 @@ func (s *TerraformGenService) GenerateAndPR(ctx context.Context, applicationID, 
 		"pr_url":         prURL,
 		"provider":       providerName,
 	})
-	if err := s.auditRepo.Create(ctx, auditLog); err != nil {
-		log.Printf("Failed to create audit log for terraform generation: %v", err)
-	}
+	recordAudit(ctx, s.auditRepo, auditLog)
 
 	return prURL, nil
 }
