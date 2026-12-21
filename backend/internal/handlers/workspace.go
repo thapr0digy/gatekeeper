@@ -83,7 +83,7 @@ func (h *WorkspaceHandler) GetGroup(w http.ResponseWriter, r *http.Request) {
 
 	group, err := h.groupRepo.GetByID(r.Context(), groupID)
 	if err != nil {
-		response.NotFound(w, "group not found")
+		writeLookupError(w, err, "group")
 		return
 	}
 
@@ -101,7 +101,7 @@ func (h *WorkspaceHandler) GetGroupMembers(w http.ResponseWriter, r *http.Reques
 	// Verify group exists
 	_, err := h.groupRepo.GetByID(r.Context(), groupID)
 	if err != nil {
-		response.NotFound(w, "group not found")
+		writeLookupError(w, err, "group")
 		return
 	}
 
@@ -128,7 +128,7 @@ func (h *WorkspaceHandler) GetUserGroups(w http.ResponseWriter, r *http.Request)
 	// Verify user exists
 	_, err := h.userRepo.GetByID(r.Context(), userID)
 	if err != nil {
-		response.NotFound(w, "user not found")
+		writeLookupError(w, err, "user")
 		return
 	}
 
@@ -184,7 +184,7 @@ func (h *WorkspaceHandler) GetOrgUnit(w http.ResponseWriter, r *http.Request) {
 
 	orgUnit, err := h.orgUnitRepo.GetByID(r.Context(), orgUnitID)
 	if err != nil {
-		response.NotFound(w, "organizational unit not found")
+		writeLookupError(w, err, "organizational unit")
 		return
 	}
 
@@ -342,7 +342,7 @@ func (h *WorkspaceHandler) GetSyncDetail(w http.ResponseWriter, r *http.Request)
 
 	syncStatus, err := h.syncStatusRepo.GetByID(r.Context(), syncID)
 	if err != nil {
-		response.NotFound(w, "sync record not found")
+		writeLookupError(w, err, "sync record")
 		return
 	}
 

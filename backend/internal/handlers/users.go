@@ -31,7 +31,7 @@ func (h *UserHandler) GetCurrentUser(w http.ResponseWriter, r *http.Request) {
 
 	user, err := h.userRepo.GetByID(r.Context(), userID)
 	if err != nil {
-		response.NotFound(w, "user not found")
+		writeLookupError(w, err, "user")
 		return
 	}
 
@@ -48,7 +48,7 @@ func (h *UserHandler) GetUser(w http.ResponseWriter, r *http.Request) {
 
 	user, err := h.userRepo.GetByID(r.Context(), id)
 	if err != nil {
-		response.NotFound(w, "user not found")
+		writeLookupError(w, err, "user")
 		return
 	}
 
@@ -117,7 +117,7 @@ func (h *UserHandler) UpdateUser(w http.ResponseWriter, r *http.Request) {
 
 	user, err := h.userRepo.GetByID(r.Context(), id)
 	if err != nil {
-		response.NotFound(w, "user not found")
+		writeLookupError(w, err, "user")
 		return
 	}
 

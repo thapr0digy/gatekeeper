@@ -64,7 +64,7 @@ func (h *RoleHandler) GetByID(w http.ResponseWriter, r *http.Request) {
 
 	role, err := h.roleRepo.GetByID(r.Context(), id)
 	if err != nil {
-		response.NotFound(w, "role not found")
+		writeLookupError(w, err, "role")
 		return
 	}
 
@@ -146,7 +146,7 @@ func (h *RoleHandler) Update(w http.ResponseWriter, r *http.Request) {
 
 	role, err := h.roleRepo.GetByID(r.Context(), id)
 	if err != nil {
-		response.NotFound(w, "role not found")
+		writeLookupError(w, err, "role")
 		return
 	}
 
@@ -261,7 +261,7 @@ func (h *RoleHandler) GetMapping(w http.ResponseWriter, r *http.Request) {
 
 	role, err := h.roleRepo.GetByID(r.Context(), id)
 	if err != nil {
-		response.NotFound(w, "role not found")
+		writeLookupError(w, err, "role")
 		return
 	}
 

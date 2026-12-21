@@ -13,6 +13,7 @@ import (
 	"github.com/yourorg/gatekeeper/internal/models"
 	"github.com/yourorg/gatekeeper/internal/repositories"
 	"github.com/yourorg/gatekeeper/pkg/response"
+	"gorm.io/gorm"
 )
 
 // compile-time interface checks
@@ -38,7 +39,7 @@ func (s *stubDriftRepo) Create(_ context.Context, _ *models.DriftEvent) error { 
 
 func (s *stubDriftRepo) GetByID(_ context.Context, _ string) (*models.DriftEvent, error) {
 	if s.event == nil {
-		return nil, errors.New("record not found")
+		return nil, gorm.ErrRecordNotFound
 	}
 	return s.event, s.err
 }
@@ -407,6 +408,29 @@ func TestDriftHandler_Remediate_EventNotFound(t *testing.T) {
 	}
 	if resp.Success {
 		t.Error("expected success=false for not found")
+	}
+	if resp.Error == nil || resp.Error.Message != "Drift event not found" {
+		t.Errorf("expected message %q, got %+v", "Drift event not found", resp.Error)
+	}
+}
+
+func TestDriftHandler_Remediate_LookupFailureIsServerError(t *testing.T) {
+	stub := &stubDriftRepo{
+		event: &models.DriftEvent{ID: "evt-1"},
+		err:   errors.New("database connection lost"),
+	}
+	handler := newDriftHandler(stub, &stubAuditRepo{})
+
+	mux := http.NewServeMux()
+	mux.HandleFunc("POST /drift/{id}/remediate", handler.Remediate)
+
+	body := `{"action":"ignore","notes":"not needed"}`
+	req := httptest.NewRequest(http.MethodPost, "/drift/evt-1/remediate", bytes.NewBufferString(body))
+	rr := httptest.NewRecorder()
+	mux.ServeHTTP(rr, req)
+
+	if rr.Code != http.StatusInternalServerError {
+		t.Fatalf("expected status 500 for a failed lookup, got %d", rr.Code)
 	}
 }
 

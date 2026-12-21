@@ -288,7 +288,7 @@ func (h *TerraformSyncHandler) GetOperation(w http.ResponseWriter, r *http.Reque
 
 	operation, err := h.syncOperationRepo.GetByID(ctx, operationID)
 	if err != nil {
-		if err.Error() == "record not found" {
+		if repositories.IsNotFound(err) {
 			response.NotFound(w, "Operation not found")
 		} else {
 			h.logger.Error("Failed to get sync operation", "operation_id", operationID, "error", err)

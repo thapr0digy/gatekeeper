@@ -92,7 +92,7 @@ func (h *AccessRequestHandler) Create(w http.ResponseWriter, r *http.Request) {
 	// Verify role exists and is active
 	role, err := h.roleRepo.GetByID(r.Context(), req.RoleID)
 	if err != nil {
-		response.NotFound(w, "role not found")
+		writeLookupError(w, err, "role")
 		return
 	}
 	if !role.IsActive {
@@ -204,7 +204,7 @@ func (h *AccessRequestHandler) GetByID(w http.ResponseWriter, r *http.Request) {
 
 	request, err := h.requestRepo.GetByID(r.Context(), id)
 	if err != nil {
-		response.NotFound(w, "access request not found")
+		writeLookupError(w, err, "access request")
 		return
 	}
 
@@ -297,7 +297,7 @@ func (h *AccessRequestHandler) Review(w http.ResponseWriter, r *http.Request) {
 
 	request, err := h.requestRepo.GetByID(r.Context(), id)
 	if err != nil {
-		response.NotFound(w, "access request not found")
+		writeLookupError(w, err, "access request")
 		return
 	}
 
@@ -447,7 +447,7 @@ func (h *AccessRequestHandler) Cancel(w http.ResponseWriter, r *http.Request) {
 
 	request, err := h.requestRepo.GetByID(r.Context(), id)
 	if err != nil {
-		response.NotFound(w, "access request not found")
+		writeLookupError(w, err, "access request")
 		return
 	}
 
