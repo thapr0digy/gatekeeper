@@ -3,7 +3,6 @@ package handlers
 import (
 	"encoding/json"
 	"net/http"
-	"strconv"
 	"time"
 
 	"log"
@@ -225,14 +224,7 @@ func (h *AccessRequestHandler) List(w http.ResponseWriter, r *http.Request) {
 	query := r.URL.Query()
 	status := query.Get("status")
 
-	page, _ := strconv.Atoi(query.Get("page"))
-	perPage, _ := strconv.Atoi(query.Get("per_page"))
-	if page < 1 {
-		page = 1
-	}
-	if perPage < 1 || perPage > 100 {
-		perPage = 20
-	}
+	page, perPage := parsePageParams(r, defaultPerPage)
 
 	var filter *repositories.AccessRequestFilter
 	if status != "" {

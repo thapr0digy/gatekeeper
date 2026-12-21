@@ -3,7 +3,6 @@ package handlers
 import (
 	"encoding/json"
 	"net/http"
-	"strconv"
 	"time"
 
 	ghclient "github.com/yourorg/gatekeeper/internal/integrations/github"
@@ -48,14 +47,7 @@ func (h *DriftHandler) GetSummary(w http.ResponseWriter, r *http.Request) {
 
 func (h *DriftHandler) GetEvents(w http.ResponseWriter, r *http.Request) {
 	q := r.URL.Query()
-	page, _ := strconv.Atoi(q.Get("page"))
-	if page < 1 {
-		page = 1
-	}
-	perPage, _ := strconv.Atoi(q.Get("per_page"))
-	if perPage < 1 || perPage > 100 {
-		perPage = 20
-	}
+	page, perPage := parsePageParams(r, defaultPerPage)
 
 	filter := &models.DriftEventFilter{
 		Status:    q.Get("status"),
