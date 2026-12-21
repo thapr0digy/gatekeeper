@@ -153,9 +153,7 @@ func (s *WorkspaceRollbackService) CreateSnapshot(ctx context.Context, syncStatu
 		"compressed_size":   compressedSize,
 		"compression_ratio": snapshot.CompressionRatio,
 	})
-	if err := s.auditLogRepo.Create(ctx, auditLog); err != nil {
-		log.Printf("Failed to create audit log for snapshot: %v", err)
-	}
+	recordAudit(ctx, s.auditLogRepo, auditLog)
 
 	log.Printf("Snapshot created successfully: %s (records: %d, compression: %.2f%%)",
 		snapshot.ID, recordCount, snapshot.CompressionRatio*100)
@@ -222,9 +220,7 @@ func (s *WorkspaceRollbackService) InitiateRollback(ctx context.Context, snapsho
 		ActionResult:        models.ActionResultSuccess,
 		Timestamp:           time.Now(),
 	}
-	if err := s.auditRepo.Create(ctx, auditEntry); err != nil {
-		log.Printf("Failed to create audit entry: %v", err)
-	}
+	s.recordRollbackAudit(ctx, auditEntry)
 
 	// Log in system audit
 	auditLog := models.NewAuditLog(&initiatedBy, models.AuditAction("workspace.rollback_initiated"), models.ResourceType("workspace_snapshot"), &snapshotID)
@@ -235,9 +231,7 @@ func (s *WorkspaceRollbackService) InitiateRollback(ctx context.Context, snapsho
 		"dry_run":           options.DryRun,
 		"force_rollback":    options.ForceRollback,
 	})
-	if err := s.auditLogRepo.Create(ctx, auditLog); err != nil {
-		log.Printf("Failed to create system audit log: %v", err)
-	}
+	recordAudit(ctx, s.auditLogRepo, auditLog)
 
 	return operation, nil
 }
@@ -268,9 +262,7 @@ func (s *WorkspaceRollbackService) ApproveRollback(ctx context.Context, operatio
 		ActionResult:        models.ActionResultSuccess,
 		Timestamp:           time.Now(),
 	}
-	if err := s.auditRepo.Create(ctx, auditEntry); err != nil {
-		log.Printf("Failed to create audit entry: %v", err)
-	}
+	s.recordRollbackAudit(ctx, auditEntry)
 
 	return nil
 }
@@ -324,9 +316,7 @@ func (s *WorkspaceRollbackService) ExecuteRollback(ctx context.Context, operatio
 			ErrorMessage:        rollbackErr.Error(),
 			Timestamp:           time.Now(),
 		}
-		if createErr := s.auditRepo.Create(ctx, auditEntry); createErr != nil {
-			log.Printf("Failed to create audit entry: %v", createErr)
-		}
+		s.recordRollbackAudit(ctx, auditEntry)
 	} else {
 		// Run post-rollback validation
 		validationPassed, validationErr := s.runPostRollbackValidation(ctx, operation)
@@ -351,9 +341,7 @@ func (s *WorkspaceRollbackService) ExecuteRollback(ctx context.Context, operatio
 				ActionResult:        models.ActionResultSuccess,
 				Timestamp:           time.Now(),
 			}
-			if createErr := s.auditRepo.Create(ctx, auditEntry); createErr != nil {
-				log.Printf("Failed to create audit entry: %v", createErr)
-			}
+			s.recordRollbackAudit(ctx, auditEntry)
 		}
 	}
 
@@ -388,6 +376,14 @@ func (s *WorkspaceRollbackService) GetPendingApprovals(ctx context.Context) ([]*
 // CancelRollback cancels a rollback operation.
 func (s *WorkspaceRollbackService) CancelRollback(ctx context.Context, operationID, reason string) error {
 	return s.operationRepo.Cancel(ctx, operationID, reason)
+}
+
+// recordRollbackAudit writes a rollback audit trail entry; like recordAudit, a
+// failed write is logged and never fails the rollback.
+func (s *WorkspaceRollbackService) recordRollbackAudit(ctx context.Context, entry *models.WorkspaceRollbackAuditEntry) {
+	if err := s.auditRepo.Create(ctx, entry); err != nil {
+		log.Printf("Failed to record rollback audit entry %s: %v", entry.AuditAction, err)
+	}
 }
 
 // GetRollbackAuditTrail returns the audit trail for a rollback operation.

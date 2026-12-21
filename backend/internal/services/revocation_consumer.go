@@ -22,17 +22,12 @@ type RevocationConsumerUserRoleRepo interface {
 	UpdateProvisioningStatus(ctx context.Context, userID, roleID, status string) error
 }
 
-// RevocationConsumerAuditRepo provides audit log creation for revocation processing.
-type RevocationConsumerAuditRepo interface {
-	Create(ctx context.Context, log *models.AuditLog) error
-}
-
 // RevocationConsumer processes revocation events from the NATS JetStream
 // revocation stream and removes users from Google Workspace groups.
 type RevocationConsumer struct {
 	groupSvc     TerraformGroupService
 	mappingRepo  RevocationConsumerMappingRepo
-	auditRepo    RevocationConsumerAuditRepo
+	auditRepo    AuditLogWriter
 	userRoleRepo RevocationConsumerUserRoleRepo
 
 	consumerCtx jetstream.ConsumeContext
@@ -43,7 +38,7 @@ type RevocationConsumer struct {
 func NewRevocationConsumer(
 	groupSvc TerraformGroupService,
 	mappingRepo RevocationConsumerMappingRepo,
-	auditRepo RevocationConsumerAuditRepo,
+	auditRepo AuditLogWriter,
 	userRoleRepo RevocationConsumerUserRoleRepo,
 ) *RevocationConsumer {
 	return &RevocationConsumer{
@@ -144,9 +139,7 @@ func (c *RevocationConsumer) handleEvent(ctx context.Context, event models.Revoc
 		"user_email":         event.UserEmail,
 		"google_group_email": mapping.GoogleGroupEmail,
 	})
-	if err := c.auditRepo.Create(ctx, completedAudit); err != nil {
-		log.Printf("Failed to create completion audit log: %v", err)
-	}
+	recordAudit(ctx, c.auditRepo, completedAudit)
 
 	log.Printf("Revocation completed: user=%s group=%s", event.UserEmail, mapping.GoogleGroupEmail)
 	return nil
@@ -165,7 +158,5 @@ func (c *RevocationConsumer) createFailedAudit(ctx context.Context, event models
 		"error":          errMsg,
 		"attempts":       attempts,
 	})
-	if err := c.auditRepo.Create(ctx, failedAudit); err != nil {
-		log.Printf("Failed to create failure audit log: %v", err)
-	}
+	recordAudit(ctx, c.auditRepo, failedAudit)
 }
