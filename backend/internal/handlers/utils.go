@@ -8,6 +8,7 @@ import (
 
 	"github.com/yourorg/gatekeeper/internal/models"
 	"github.com/yourorg/gatekeeper/internal/repositories"
+	"github.com/yourorg/gatekeeper/pkg/response"
 )
 
 const (
@@ -65,6 +66,18 @@ func paginationMeta(page, perPage int, total int64) map[string]interface{} {
 		"has_next":     page < pages,
 		"has_prev":     page > 1,
 	}
+}
+
+// writeLookupError answers a failed repository lookup of a resource: 404 only
+// when the record does not exist; any other error (timeout, lost connection) is
+// logged and returned as 500 so an outage is not reported as a missing record.
+func writeLookupError(w http.ResponseWriter, err error, resource string) {
+	if repositories.IsNotFound(err) {
+		response.NotFound(w, resource+" not found")
+		return
+	}
+	log.Printf("Failed to look up %s: %v", resource, err)
+	response.InternalServerError(w, "failed to get "+resource)
 }
 
 // recordAudit writes an audit log entry. A failed write is logged, not
