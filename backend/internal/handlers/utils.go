@@ -15,10 +15,16 @@ const (
 	maxPerPage     = 100
 )
 
-// parsePageParams reads the page and per_page query parameters. Missing,
-// non-numeric or out-of-range values fall back to page 1 and fallbackPerPage
-// per page; per_page above 100 is ignored rather than clamped.
+// parsePageParams reads the page and per_page query parameters, accepting
+// per_page up to 100. See parsePageParamsUpTo.
 func parsePageParams(r *http.Request, fallbackPerPage int) (page, perPage int) {
+	return parsePageParamsUpTo(r, fallbackPerPage, maxPerPage)
+}
+
+// parsePageParamsUpTo reads the page and per_page query parameters. Missing,
+// non-numeric or out-of-range values fall back to page 1 and fallbackPerPage
+// per page; per_page above perPageLimit is ignored rather than clamped.
+func parsePageParamsUpTo(r *http.Request, fallbackPerPage, perPageLimit int) (page, perPage int) {
 	page = 1
 	perPage = fallbackPerPage
 
@@ -29,7 +35,7 @@ func parsePageParams(r *http.Request, fallbackPerPage int) (page, perPage int) {
 	}
 
 	if perPageStr := r.URL.Query().Get("per_page"); perPageStr != "" {
-		if p, err := strconv.Atoi(perPageStr); err == nil && p > 0 && p <= maxPerPage {
+		if p, err := strconv.Atoi(perPageStr); err == nil && p > 0 && p <= perPageLimit {
 			perPage = p
 		}
 	}

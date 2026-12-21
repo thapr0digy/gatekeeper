@@ -167,6 +167,29 @@ func TestRevocationHandler_GetEvents_DefaultPagination(t *testing.T) {
 	}
 }
 
+func TestRevocationHandler_GetEvents_PageBeyondIntRange(t *testing.T) {
+	stub := &stubRevocationMonitor{
+		result: &services.RevocationEventResult{
+			Events: []services.RevocationEventEntry{},
+			Total:  0,
+		},
+	}
+	handler := NewRevocationHandler(stub)
+
+	req := httptest.NewRequest(http.MethodGet, "/api/v1/admin/revocations/events?page=99999999999999999999", nil)
+	rr := httptest.NewRecorder()
+
+	handler.GetEvents(rr, req)
+
+	var resp response.APIResponse
+	if err := json.NewDecoder(rr.Body).Decode(&resp); err != nil {
+		t.Fatalf("failed to decode response: %v", err)
+	}
+	if resp.Meta.Page != 1 {
+		t.Errorf("expected out-of-range page to fall back to 1, got %d", resp.Meta.Page)
+	}
+}
+
 func TestRevocationHandler_GetEvent_Found(t *testing.T) {
 	now := time.Now()
 	stub := &stubRevocationMonitor{
