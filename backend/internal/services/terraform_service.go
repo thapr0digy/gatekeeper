@@ -229,10 +229,7 @@ func (s *TerraformService) SyncGitHubRoles(ctx context.Context, triggeredBy *str
 			"github_org":  s.config.GitHubOrg,
 		})
 
-		if err := s.auditRepo.Create(ctx, auditLog); err != nil {
-			// Log but don't fail
-			fmt.Printf("Failed to create audit log: %v\n", err)
-		}
+		recordAudit(ctx, s.auditRepo, auditLog)
 	}
 
 	return nil
@@ -285,8 +282,7 @@ func (s *TerraformService) RevokeUserAccess(ctx context.Context, githubUsername 
 		"github_username": githubUsername,
 		"github_org":      s.config.GitHubOrg,
 	})
-
-	s.auditRepo.Create(ctx, auditLog)
+	recordAudit(ctx, s.auditRepo, auditLog)
 
 	return nil
 }

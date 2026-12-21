@@ -144,9 +144,7 @@ func (c *RevocationConsumer) handleEvent(ctx context.Context, event models.Revoc
 		"user_email":         event.UserEmail,
 		"google_group_email": mapping.GoogleGroupEmail,
 	})
-	if err := c.auditRepo.Create(ctx, completedAudit); err != nil {
-		log.Printf("Failed to create completion audit log: %v", err)
-	}
+	recordAudit(ctx, c.auditRepo, completedAudit)
 
 	log.Printf("Revocation completed: user=%s group=%s", event.UserEmail, mapping.GoogleGroupEmail)
 	return nil
@@ -165,7 +163,5 @@ func (c *RevocationConsumer) createFailedAudit(ctx context.Context, event models
 		"error":          errMsg,
 		"attempts":       attempts,
 	})
-	if err := c.auditRepo.Create(ctx, failedAudit); err != nil {
-		log.Printf("Failed to create failure audit log: %v", err)
-	}
+	recordAudit(ctx, c.auditRepo, failedAudit)
 }
