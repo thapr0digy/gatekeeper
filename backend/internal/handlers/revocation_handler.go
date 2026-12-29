@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"net/http"
-	"strconv"
 	"time"
 
 	"github.com/yourorg/gatekeeper/internal/services"
@@ -46,14 +45,7 @@ func (h *RevocationHandler) GetSummary(w http.ResponseWriter, r *http.Request) {
 func (h *RevocationHandler) GetEvents(w http.ResponseWriter, r *http.Request) {
 	query := r.URL.Query()
 
-	page, _ := strconv.Atoi(query.Get("page"))
-	perPage, _ := strconv.Atoi(query.Get("per_page"))
-	if page < 1 {
-		page = 1
-	}
-	if perPage < 1 || perPage > 100 {
-		perPage = 20
-	}
+	page, perPage := parsePageParams(r, defaultPerPage)
 
 	filter := services.RevocationEventFilter{
 		Status:    query.Get("status"),

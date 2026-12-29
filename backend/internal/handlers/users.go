@@ -3,12 +3,14 @@ package handlers
 import (
 	"encoding/json"
 	"net/http"
-	"strconv"
 
 	"github.com/yourorg/gatekeeper/internal/middleware"
 	"github.com/yourorg/gatekeeper/internal/repositories"
 	"github.com/yourorg/gatekeeper/pkg/response"
 )
+
+// usersMaxPerPage lets the users page's hierarchy view load every user in one request.
+const usersMaxPerPage = 1000
 
 // UserHandler handles user-related HTTP requests.
 type UserHandler struct {
@@ -57,15 +59,7 @@ func (h *UserHandler) GetUser(w http.ResponseWriter, r *http.Request) {
 
 // ListUsers returns a paginated list of users.
 func (h *UserHandler) ListUsers(w http.ResponseWriter, r *http.Request) {
-	query := r.URL.Query()
-	page, _ := strconv.Atoi(query.Get("page"))
-	perPage, _ := strconv.Atoi(query.Get("per_page"))
-	if page < 1 {
-		page = 1
-	}
-	if perPage < 1 || perPage > 1000 {
-		perPage = 20
-	}
+	page, perPage := parsePageParamsUpTo(r, defaultPerPage, usersMaxPerPage)
 
 	users, total, err := h.userRepo.List(r.Context(), nil, page, perPage)
 	if err != nil {
