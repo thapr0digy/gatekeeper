@@ -44,9 +44,7 @@ func (s *logOnlyGroupService) AddUserToGroup(ctx context.Context, userEmail, gro
 			"user_email":  userEmail,
 			"group_email": groupEmail,
 		})
-	if err := s.auditRepo.Create(ctx, entry); err != nil {
-		log.Printf("Failed to create provisioning audit log: %v", err)
-	}
+	recordAudit(ctx, s.auditRepo, entry)
 	return nil
 }
 
@@ -59,9 +57,7 @@ func (s *logOnlyGroupService) RemoveUserFromGroup(ctx context.Context, userEmail
 			"user_email":  userEmail,
 			"group_email": groupEmail,
 		})
-	if err := s.auditRepo.Create(ctx, entry); err != nil {
-		log.Printf("Failed to create provisioning audit log: %v", err)
-	}
+	recordAudit(ctx, s.auditRepo, entry)
 	return nil
 }
 
@@ -188,7 +184,5 @@ func (s *directAccessEventService) audit(ctx context.Context, userID *string, ac
 			"application_id":     appID,
 			"role_id":            roleID,
 		})
-	if err := s.auditRepo.Create(ctx, entry); err != nil {
-		log.Printf("Failed to create audit log for %s: %v", action, err)
-	}
+	recordAudit(ctx, s.auditRepo, entry)
 }

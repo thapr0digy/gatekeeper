@@ -172,9 +172,7 @@ func (s *DriftDetectionService) RunScan(ctx context.Context) *ScanResult {
 		"errors":               result.Errors,
 		"duration_ms":          result.Duration.Milliseconds(),
 	})
-	if err := s.auditLogRepo.Create(ctx, scanAudit); err != nil {
-		log.Printf("Failed to create drift scan audit log: %v", err)
-	}
+	recordAudit(ctx, s.auditLogRepo, scanAudit)
 
 	return result
 }
@@ -329,9 +327,7 @@ func (s *DriftDetectionService) createDriftEvent(
 		"application_id":    mapping.ApplicationID,
 		"role_id":           mapping.RoleID,
 	})
-	if err := s.auditLogRepo.Create(ctx, auditLog); err != nil {
-		log.Printf("Failed to create audit log for drift event %s: %v", event.ID, err)
-	}
+	recordAudit(ctx, s.auditLogRepo, auditLog)
 
 	return true, nil
 }

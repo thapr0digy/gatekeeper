@@ -90,7 +90,7 @@ func (s *DeactivationService) DeactivateUser(ctx context.Context, userID string,
 					"role_name":  role.Name,
 					"reason":     "user_deactivation",
 				})
-				s.auditRepo.Create(ctx, auditLog)
+				recordAudit(ctx, s.auditRepo, auditLog)
 			}
 		}
 	}
@@ -134,7 +134,7 @@ func (s *DeactivationService) DeactivateUser(ctx context.Context, userID string,
 		"terraform_applied": result.TerraformApplied,
 		"errors":            result.Errors,
 	})
-	s.auditRepo.Create(ctx, auditLog)
+	recordAudit(ctx, s.auditRepo, auditLog)
 
 	result.CompletedAt = time.Now()
 	return result, nil

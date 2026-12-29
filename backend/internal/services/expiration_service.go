@@ -148,9 +148,7 @@ func (s *ExpirationService) processExpiredRole(ctx context.Context, userRole *mo
 		models.ResourceTypeRole,
 		&userRole.RoleID,
 	).WithMetadata(metadata)
-	if err := s.auditLogRepo.Create(ctx, auditLog); err != nil {
-		log.Printf("Failed to create audit log for expired role %s: %v", userRole.ID, err)
-	}
+	recordAudit(ctx, s.auditLogRepo, auditLog)
 
 	if userRole.Role.Application != nil {
 		s.enqueueRevocationIfNeeded(ctx, userRole)
@@ -194,9 +192,7 @@ func (s *ExpirationService) enqueueRevocationIfNeeded(ctx context.Context, userR
 			"reason":           "user has other active roles in application",
 			"other_role_count": otherRoleCount,
 		})
-		if err := s.auditLogRepo.Create(ctx, skipAudit); err != nil {
-			log.Printf("Failed to create skip audit log: %v", err)
-		}
+		recordAudit(ctx, s.auditLogRepo, skipAudit)
 		return
 	}
 
@@ -225,9 +221,7 @@ func (s *ExpirationService) enqueueRevocationIfNeeded(ctx context.Context, userR
 		"application_name": app.Name,
 		"role_id":          userRole.RoleID,
 	})
-	if err := s.auditLogRepo.Create(ctx, queueAudit); err != nil {
-		log.Printf("Failed to create queue audit log: %v", err)
-	}
+	recordAudit(ctx, s.auditLogRepo, queueAudit)
 
 	log.Printf("Published revocation event: user=%s app=%s", userRole.UserID, app.Name)
 }
