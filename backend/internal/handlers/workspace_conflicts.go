@@ -98,7 +98,7 @@ func (h *WorkspaceConflictHandler) GetConflict(w http.ResponseWriter, r *http.Re
 
 	conflict, err := h.conflictRepo.GetByID(r.Context(), conflictID)
 	if err != nil {
-		response.NotFound(w, "conflict not found")
+		writeLookupError(w, err, "conflict")
 		return
 	}
 
@@ -439,7 +439,7 @@ func (h *WorkspaceConflictHandler) GetConflictRule(w http.ResponseWriter, r *htt
 
 	rule, err := h.ruleRepo.GetByID(r.Context(), ruleID)
 	if err != nil {
-		response.NotFound(w, "rule not found")
+		writeLookupError(w, err, "rule")
 		return
 	}
 
@@ -537,7 +537,7 @@ func (h *WorkspaceConflictHandler) UpdateConflictRule(w http.ResponseWriter, r *
 	// Get existing rule
 	rule, err := h.ruleRepo.GetByID(r.Context(), ruleID)
 	if err != nil {
-		response.NotFound(w, "rule not found")
+		writeLookupError(w, err, "rule")
 		return
 	}
 
@@ -679,7 +679,7 @@ func (h *WorkspaceConflictHandler) MarkNotificationAsRead(w http.ResponseWriter,
 
 	notification, err := h.notificationRepo.GetByID(r.Context(), notificationID)
 	if err != nil {
-		response.NotFound(w, "notification not found")
+		writeLookupError(w, err, "notification")
 		return
 	}
 

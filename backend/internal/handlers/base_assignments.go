@@ -87,7 +87,7 @@ func (h *BaseAssignmentHandler) Create(w http.ResponseWriter, r *http.Request) {
 	// Verify application exists
 	app, err := h.appRepo.GetByID(r.Context(), req.ApplicationID)
 	if err != nil {
-		response.NotFound(w, "application not found")
+		writeLookupError(w, err, "application")
 		return
 	}
 
@@ -140,7 +140,7 @@ func (h *BaseAssignmentHandler) GetByID(w http.ResponseWriter, r *http.Request) 
 
 	assignment, err := h.assignmentRepo.GetByID(r.Context(), id)
 	if err != nil {
-		response.NotFound(w, "base assignment not found")
+		writeLookupError(w, err, "base assignment")
 		return
 	}
 
@@ -206,7 +206,7 @@ func (h *BaseAssignmentHandler) Update(w http.ResponseWriter, r *http.Request) {
 
 	assignment, err := h.assignmentRepo.GetByID(r.Context(), id)
 	if err != nil {
-		response.NotFound(w, "base assignment not found")
+		writeLookupError(w, err, "base assignment")
 		return
 	}
 
@@ -236,7 +236,7 @@ func (h *BaseAssignmentHandler) Delete(w http.ResponseWriter, r *http.Request) {
 
 	_, err := h.assignmentRepo.GetByID(r.Context(), id)
 	if err != nil {
-		response.NotFound(w, "base assignment not found")
+		writeLookupError(w, err, "base assignment")
 		return
 	}
 

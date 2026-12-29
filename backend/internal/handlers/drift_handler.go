@@ -114,7 +114,7 @@ func (h *DriftHandler) Remediate(w http.ResponseWriter, r *http.Request) {
 
 	event, err := h.driftRepo.GetByID(r.Context(), eventID)
 	if err != nil {
-		response.NotFound(w, "Drift event not found")
+		writeLookupError(w, err, "Drift event")
 		return
 	}
 	if event.RemediationStatus != models.DriftStatusPending {

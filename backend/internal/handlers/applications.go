@@ -64,7 +64,7 @@ func (h *ApplicationHandler) GetByID(w http.ResponseWriter, r *http.Request) {
 
 	app, err := h.appRepo.GetByID(r.Context(), id)
 	if err != nil {
-		response.NotFound(w, "application not found")
+		writeLookupError(w, err, "application")
 		return
 	}
 
@@ -202,7 +202,7 @@ func (h *ApplicationHandler) Update(w http.ResponseWriter, r *http.Request) {
 
 	app, err := h.appRepo.GetByID(r.Context(), id)
 	if err != nil {
-		response.NotFound(w, "application not found")
+		writeLookupError(w, err, "application")
 		return
 	}
 
@@ -295,7 +295,7 @@ func (h *ApplicationHandler) GenerateTerraform(w http.ResponseWriter, r *http.Re
 	}
 
 	if _, err := h.appRepo.GetByID(r.Context(), id); err != nil {
-		response.NotFound(w, "application not found")
+		writeLookupError(w, err, "application")
 		return
 	}
 
@@ -324,7 +324,7 @@ func (h *ApplicationHandler) Delete(w http.ResponseWriter, r *http.Request) {
 	// Check if application exists
 	app, err := h.appRepo.GetByID(r.Context(), id)
 	if err != nil {
-		response.NotFound(w, "application not found")
+		writeLookupError(w, err, "application")
 		return
 	}
 
